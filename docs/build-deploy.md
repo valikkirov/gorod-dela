@@ -52,6 +52,8 @@ npm run build:crazygames  # → dist-crazygames/ + gorod-dela-crazygames.zip
 
 Yandex Cloud Function (Node.js 22, без зависимостей) + закрытый бакет `gorod-dela-saves`.
 Вход через Telegram (`POST ?action=auth`), сохранение `GET/PUT/DELETE ?action=save`; прошлая копия — `saves/<id>.prev.json`.
+Приглашения без входа: `POST ?action=invite {ref, friend}` и `GET ?action=invites&ref=` — `invites/<ref>.json`,
+не больше 5 друзей, коды — `[a-z0-9]{6,32}`.
 Токен сессии — HMAC с ключом из токена бота. Разрешённые адреса — список `ORIGINS` в `index.js`.
 
 ## Секреты

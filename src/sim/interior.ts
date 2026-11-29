@@ -388,8 +388,18 @@ export function canPlace(slotId: string, id: FurnitureId, kind: HallKind = 'cafe
   return !!hallSlots(kind).find((s) => s.id === slotId)?.accepts.includes(id);
 }
 
+/** «Гирлянда дружбы»: награда за друзей, открывших своё заведение по ссылке игрока. Не продаётся */
+export const FRIENDS = {
+  /** Больше друзей не засчитываем: гирлянда полная */
+  max: 5,
+  /** Уюта за каждый фонарик гирлянды */
+  cozyEach: 1,
+} as const;
+
 export class Interior {
   layout: Layout = {};
+  /** Фонариков на гирлянде дружбы (0 — гирлянды нет). Общий для всех залов игрока, ставит City.setFriends */
+  friends = 0;
 
   /** kindOf — какой это зал: решает помещение кафе */
   constructor(private readonly kindOf: () => HallKind = () => 'cafe') {}
@@ -417,7 +427,7 @@ export class Interior {
   }
 
   get cozy(): number {
-    return this.items().reduce((sum, f) => sum + f.cozy, 0);
+    return this.items().reduce((sum, f) => sum + f.cozy, 0) + this.friends * FRIENDS.cozyEach;
   }
 
   /** 0…1 — насколько полно работает уют */

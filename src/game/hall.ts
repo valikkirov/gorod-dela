@@ -118,7 +118,23 @@ function finishHtml(layout: Partial<Record<string, FurnitureId>>): string {
   return layers.join('');
 }
 
-/** Висят над залом — поверх стены и вещей на стене; остальное стоит на полу и сортируется по глубине */
+/**
+ * «Гирлянда дружбы» (invite.ts): висит над левой частью задней стены, фонарик за каждого друга.
+ * Картинки friends-1…5 — та же гирлянда, обрезанная после n-го фонарика (art-src/v2/hall/friends-garland.png)
+ */
+const FRIENDS_AT = { x: 178, y: 20, w: 290 };
+/** Ширина картинок friends-1…5 в пикселях: доля от полной гирлянды */
+const FRIENDS_W = [129, 242, 353, 465, 580];
+function friendsHtml(n: number): string {
+  if (n <= 0) return '';
+  const k = Math.min(FRIENDS_W.length, n);
+  const src = ART[`./art/hall3/friends-${k}.webp`];
+  const share = FRIENDS_W[k - 1] / FRIENDS_W[FRIENDS_W.length - 1];
+  return `<img class="hall-piece hall-friends" src="${src}" alt="${L('Гирлянда дружбы')}"
+    style="left:${pct(FRIENDS_AT.x, HALL_ROOM.w)};top:${pct(FRIENDS_AT.y, HALL_ROOM.h)};width:${pct(FRIENDS_AT.w * share, HALL_ROOM.w)};z-index:4">`;
+}
+
+/** Висят над залом — поверх стены и вещей на стене; остальное стоит на полу и сортируется по глубине */
 const HANGING: FurnitureId[] = ['neon', 'rack', 'mirror', 'samovar', 'pendants', 'paperlamp', 'chandelier', 'garland'];
 
 /** Где вещь висит на особой отделке: на стене с панелями неон — внутри средней панели, не поверх молдинга */
@@ -341,6 +357,7 @@ export function hallTab(sim: Simulation, selected: string | null): string {
   return tr`
     <div class="hall" style="background-image:url(${roomUrl})">${
       finishHtml(layout) +
+      friendsHtml(hall.friends) +
       (kind === 'cafe' ? `${menuBoard(sim)}${sim.cafe.baristas > 0 ? baristaLayer : ''}` : layout['b-wall-r'] === 'menuboard' ? bistroBoard(sim) : '')
     }${things}</div>
     <button class="share-hall" data-action="share-hall">📸 Показать свой зал</button>

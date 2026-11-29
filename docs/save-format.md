@@ -27,6 +27,7 @@ interface CitySave {
   unlocked: boolean;       // открыт ли квартал
   carry?: number;          // остаток шага времени
   extras?: SaveData[];     // гостевые точки (пекарня)
+  friends?: number;        // фонарики гирлянды дружбы (0–5)
 }
 ```
 

@@ -8,6 +8,7 @@ import '@fontsource/rubik/600.css';
 import '@fontsource/nunito/400.css';
 import '@fontsource/nunito/700.css';
 import './style.css';
+import { checkFriends, invitesOn } from './game/invite';
 import { Hud } from './game/hud';
 import { StreetScene, type SceneHooks } from './game/StreetScene';
 import { SkyScene } from './game/sky';
@@ -94,6 +95,13 @@ const hud = new Hud(
   (r) => sceneOf(hud.current).select(r),
   challenge,
 );
+
+// Друзья по приглашению: сколько открыли заведения — при запуске и раз в пять минут (не в испытании)
+if (!challenge && invitesOn()) {
+  const poll = () => void checkFriends(city).then((n) => hud.friendsGained(n));
+  poll();
+  setInterval(poll, 5 * 60_000);
+}
 
 // Канвас — во всё место под карту, в физических пикселях экрана: на телефонах графика чёткая.
 // Что и в каком масштабе видно, решает камера сцены.

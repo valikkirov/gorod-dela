@@ -59,6 +59,8 @@ import { accountName, accountsOn, loginWithTelegram, logout, siteLoginOn } from 
 import { isTelegram } from './telegram';
 import { openFeedback } from './feedback';
 import { IS_PORTAL, PLATFORM } from './platform';
+import { friendOpened, invitesOn, sendInvite } from './invite';
+import { FRIENDS } from '../sim/interior';
 
 /** Страница игры на Boosty: только в веб-версии (на порталах внешних ссылок нет) */
 const BOOSTY_URL = 'https://boosty.to/goroddela';
@@ -339,6 +341,10 @@ export class Hud {
   /** Окно поверх игры: каталог меню и конструктор блюда — чтобы не открывались внизу длинной панели */
   private readonly modal = document.createElement('div');
   private modalHtml = '';
+  /** Окно «Позвать друга»: открыто ли, новость о новом друге, итог отправки */
+  private inviteOpen = false;
+  private inviteNews = 0;
+  private inviteStatus = '';
   private lastModal = '';
   private catalogOpen = false;
   /** Отчёт: за какой период и какой именно (null — последний) */
@@ -784,6 +790,21 @@ export class Hud {
     const sim = this.sim;
     this.firstDecision(action);
     switch (action) {
+      case 'invite-open':
+        this.inviteOpen = true;
+        this.inviteStatus = '';
+        break;
+      case 'invite-close':
+        this.inviteOpen = false;
+        this.inviteNews = 0;
+        break;
+      case 'invite-send':
+        void sendInvite().then((r) => {
+          this.inviteStatus =
+            r === 'copied' ? L('Ссылка скопирована — отправь её другу') : r === 'shared' ? L('Приглашение отправлено') : '';
+          this.render(true);
+        });
+        return;
       case 'go-district':
         this.onSwitch(item as DistrictId);
         return;
@@ -833,6 +854,7 @@ export class Hud {
       case 'open-cafe':
         if (sim.openCafe((item as PremisesId) ?? 'cafe')) {
           goal('open', { premises: item });
+          if (sim === this.city.main) friendOpened(this.city);
           if (sim !== this.city.main) goalOnce('second_point', { premises: item });
           // Первое заведение игрока — главный шаг воронки (вторая точка и пекарня сюда не считаются)
           if (sim === this.city.main) goalOnce('cafe_opened', { premises: item });
@@ -1313,6 +1335,7 @@ export class Hud {
   private render(force = false): void {
     OWN = this.sim.cafe.own;
     this.modalHtml = '';
+    if (this.inviteOpen) this.modalHtml = this.modalSheet(L('Позвать друга'), this.inviteBody(), 'invite-close');
     this.live = {};
     this.liveWidth = {};
     this.liveClass = {};
@@ -2525,7 +2548,7 @@ export class Hud {
           <div class="hire"><button class="small" data-action="restart-ask">Отмена</button>
           <button class="small danger" data-action="restart">Да, начать заново</button></div></div>`
       : IS_PORTAL
-        ? tr`<div class="links">
+        ? this.inviteTile() + tr`<div class="links">
            <button class="link" data-action="tutorial">Как играть</button>
            <button class="link" data-action="restart-ask">Начать заново</button>
          </div>
@@ -2540,6 +2563,7 @@ export class Hud {
          <small class="saved">${accountName() ? tr`Игра сохраняется в этом браузере и в облаке` : tr`Игра сохраняется автоматически в этом браузере`}</small>`
           : tr`<div class="foot">
          ${this.accountBlock()}
+         ${this.inviteTile()}
          <button class="foot-tile" data-action="challenge"><span class="foot-ico">🏆</span><span class="grow"><b>${CHALLENGE.title}</b><small>У всех один и тот же город — сравни свой итог с\u00a0другими</small></span><span class="foot-go">›</span></button>
          <a class="foot-tile boosty" href="${BOOSTY_URL}" target="_blank" rel="noopener"><span class="foot-ico">❤️</span><span class="grow"><b>Поддержать игру на Boosty</b><small>Помогает делать новые кварталы и\u00a0заведения</small></span><span class="foot-go">›</span></a>
          ${this.transfer ? this.transferBlock() : ''}
@@ -2551,6 +2575,40 @@ export class Hud {
          </div>
          <small class="saved">${accountName() ? tr`Игра сохраняется в этом браузере и в облаке` : tr`Игра сохраняется автоматически в этом браузере`}</small>
          </div>`;
+  }
+
+  /** Плашка «Позвать друга» внизу панели: сколько фонариков на гирлянде дружбы */
+  private inviteTile(): string {
+    if (!invitesOn()) return '';
+    const n = this.city.friends;
+    return tr`<button class="foot-tile invite" data-action="invite-open"><span class="foot-ico">🏮</span><span class="grow"><b>Позвать друга</b><small>${
+      n ? tr`Гирлянда дружбы: ${n} из ${FRIENDS.max} фонариков` : L('Друг открыл кафе — в зале загорается гирлянда дружбы')
+    }</small></span><span class="foot-go">›</span></button>`;
+  }
+
+  /** Друзья открыли заведения, пока игрока не было: показать новость в окне приглашения */
+  friendsGained(n: number): void {
+    if (n <= 0) return;
+    this.inviteNews = n;
+    this.inviteOpen = true;
+    this.render(true);
+  }
+
+  private inviteBody(): string {
+    const n = this.city.friends;
+    const news = this.inviteNews
+      ? `<p class="invite-news">${
+          this.inviteNews > 1 ? tr`🎉 Друзья открыли свои заведения: +${this.inviteNews} фонарика на гирлянде!` : L('🎉 Друг открыл своё заведение: +1 фонарик на гирлянде!')
+        }</p>`
+      : '';
+    const lamps = Array.from({ length: FRIENDS.max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
+    return tr`${news}
+      <div class="invite-lamps" aria-label="${tr`Фонариков: ${n} из ${FRIENDS.max}`}">${lamps}</div>
+      <p><b>Гирлянда дружбы: ${n} из ${FRIENDS.max}</b></p>
+      <p>Отправь другу свою ссылку. Когда он откроет в игре своё первое кафе или киоск, на гирлянде в твоём зале загорится фонарик — +1 уюта. У друга тоже появится гирлянда.</p>
+      <p class="muted">Гирлянды нет в магазине. Засчитываем до ${FRIENDS.max} друзей.</p>
+      <button class="primary" data-action="invite-send">Отправить приглашение</button>
+      ${this.inviteStatus ? `<p class="invite-status">${this.inviteStatus}</p>` : ''}`;
   }
 
   /** Облачное сохранение: вошёл — где хранится и выйти; нет — войти через Telegram (в Mini App вход сам) */

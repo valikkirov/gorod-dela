@@ -7,6 +7,8 @@
 //   GET  save  → {save, savedAt, day} или 404
 //   PUT  save  {save, savedAt, day} → {ok}; прежнее сохранение остаётся копией saves/<id>.prev.json
 //   DELETE save → {ok}
+//   POST invite {ref, friend} — друг по ссылке игрока ref открыл первое заведение (без входа) → {ok, count}
+//   GET  invites&ref=<id> → {count}: сколько друзей игрока открыли заведение (не больше MAX_FRIENDS)
 // Токен сессии — подпись HMAC, ключ выводится из токена бота: отдельный секрет не нужен.
 'use strict';
 const crypto = require('node:crypto');
@@ -91,6 +93,27 @@ async function accountFor(tg) {
   return id;
 }
 
+// ——— Приглашения друзей: invites/<ref>.json = {friends: [id друга…]} ———
+// Награда — только украшение зала, поэтому без входа: id — случайные коды устройств из ссылок
+const MAX_FRIENDS = 5;
+const CODE = /^[a-z0-9]{6,32}$/;
+
+async function addFriend(ref, friend) {
+  const key = `invites/${ref}.json`;
+  const data = (await s3('GET', key)) ?? { friends: [] };
+  const friends = Array.isArray(data.friends) ? data.friends : [];
+  if (!friends.includes(friend) && friends.length < MAX_FRIENDS) {
+    friends.push(friend);
+    await s3('PUT', key, JSON.stringify({ friends, updated: Date.now() }));
+  }
+  return friends.length;
+}
+
+async function friendsOf(ref) {
+  const data = await s3('GET', `invites/${ref}.json`);
+  return Array.isArray(data?.friends) ? Math.min(MAX_FRIENDS, data.friends.length) : 0;
+}
+
 // ——— Обработчик ———
 function reply(origin, status, data) {
   return {
@@ -123,6 +146,16 @@ async function handler(event, context) {
       if (!tg) return reply(origin, 401, { error: 'bad-signature' });
       const id = await accountFor(tg);
       return reply(origin, 200, { token: sign({ a: id, exp: Date.now() + SESSION_DAYS * 86_400_000 }), name: tg.username ? `@${tg.username}` : tg.name });
+    }
+    if (action === 'invite' && method === 'POST') {
+      const { ref, friend } = JSON.parse(raw || '{}');
+      if (!CODE.test(String(ref)) || !CODE.test(String(friend)) || ref === friend) return reply(origin, 400, { error: 'bad-code' });
+      return reply(origin, 200, { ok: true, count: await addFriend(ref, friend) });
+    }
+    if (action === 'invites' && method === 'GET') {
+      const ref = String(event.queryStringParameters?.ref ?? '');
+      if (!CODE.test(ref)) return reply(origin, 400, { error: 'bad-code' });
+      return reply(origin, 200, { count: await friendsOf(ref) });
     }
     const session = verifyToken((h.authorization ?? '').replace(/^Bearer /, ''));
     if (!session) return reply(origin, 401, { error: 'no-session' });

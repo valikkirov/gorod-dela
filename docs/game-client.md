@@ -55,6 +55,15 @@
   лентой и хэштегом. `?contest=on|off` — включить для проверки.
 - `challenge.ts` — испытание недели: общий seed, своё сохранение.
 
+## Позвать друга (`invite.ts`)
+
+У игрока своя ссылка с кодом устройства (`visitor().id`): сайт — `?ref=`, ВК — `vk.com/app54881745#ref=`,
+Telegram — `startapp=ref_…`. Код друга запоминается при первом заходе (`metrika.ts`, `source.ref`).
+Друг открыл первое заведение → `friendOpened`: себе фонарик-подарок и `POST ?action=invite` на сервер аккаунтов.
+Игрок раз в 5 минут спрашивает `GET ?action=invites` → `City.setFriends(друзья + подарок)`; новые друзья —
+окно «Позвать друга» с новостью. Плашка внизу панели, только сайт и ВК (`invitesOn`).
+Картинка гирлянды в зале — `art/hall3/friends-1…5.webp` (исходник `art-src/v2/hall/friends-garland.png`), место — `FRIENDS_AT` в `hall.ts`.
+
 ## Площадки (`platform.ts`)
 
 `PLATFORM` = `web | yandex | vk | crazygames` (из `VITE_PLATFORM`, режим сборки). `IS_PORTAL` — на площадке:

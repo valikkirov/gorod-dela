@@ -6,6 +6,7 @@ import { linkCommuters, syncCommuters } from './commute';
 import { uniqueNames } from './residents';
 import { placeCitizens } from './citizens';
 import { PREMISES } from './economy';
+import { FRIENDS } from './interior';
 import type { Resident } from './residents';
 import type { DistrictId } from './world';
 
@@ -25,6 +26,8 @@ export interface CitySave {
   carry?: number;
   /** Гостевые точки в районе главной: пекарня на Садовой (нет в старых сохранениях) */
   extras?: SaveData[];
+  /** Фонариков на гирлянде дружбы: друзья, открывшие заведение по ссылке игрока (нет — 0) */
+  friends?: number;
 }
 
 export interface UnlockProgress {
@@ -67,6 +70,18 @@ export class City {
     return this.unlocked && !this.bakery && this.main.cafe.opened && this.main.cash >= PREMISES.bakery.openingCost;
   }
 
+  /** Гирлянда дружбы: сколько фонариков (друзей) — одна на все залы игрока */
+  friends = 0;
+
+  /** Друзья игрока открыли заведения: гирлянда во всех залах, не больше FRIENDS.max, только растёт */
+  setFriends(n: number): boolean {
+    const next = Math.max(this.friends, Math.min(FRIENDS.max, Math.floor(n)));
+    const changed = next !== this.friends;
+    this.friends = next;
+    for (const p of this.points) p.cafe.interior.friends = next;
+    return changed;
+  }
+
   /** Открыть пекарню: новая точка в том же районе, жители выбирают между твоими точками */
   openBakery(): Simulation | null {
     if (!this.canOpenBakery()) return null;
@@ -77,6 +92,7 @@ export class City {
       return null;
     }
     this.extras.push(p);
+    p.cafe.interior.friends = this.friends;
     this.carry = 0;
     return p;
   }
@@ -161,6 +177,7 @@ export class City {
     const branch = new Simulation(this.main.seed * 31 + 7, this.main.time, 'delovoy');
     this.linkBranch(branch);
     this.branch = branch;
+    branch.cafe.interior.friends = this.friends;
     this.carry = 0;
     return branch;
   }
@@ -173,6 +190,7 @@ export class City {
       unlocked: this.unlocked,
       carry: this.carry,
       extras: this.extras.map((p) => p.serialize()),
+      friends: this.friends,
     };
   }
 
@@ -194,6 +212,7 @@ export class City {
       p.attachTo(main);
       city.extras.push(p);
     }
+    city.setFriends(d.friends ?? 0);
     return city;
   }
 }

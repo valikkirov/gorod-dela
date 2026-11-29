@@ -4209,3 +4209,39 @@ a.foot-tile:hover {
   border-radius: 4px;
   background: #c75a2e;
 }
+
+/* ——— «Позвать друга»: фонарики гирлянды дружбы ——— */
+.invite-lamps {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin: 6px 0 10px;
+  padding-top: 10px;
+  border-top: 2px dashed #9a6b4f;
+}
+
+.invite-lamps i {
+  width: 22px;
+  height: 26px;
+  margin-top: -14px;
+  border-radius: 50% 50% 45% 45%;
+  background: #d9cbb6;
+}
+
+.invite-lamps i.on {
+  background: radial-gradient(circle at 50% 40%, #fff3c4, #efa634 60%, #c75a2e);
+  box-shadow: 0 0 12px 3px rgba(239, 166, 52, 0.6);
+}
+
+.invite-news {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #eef7e9;
+  font-weight: 700;
+}
+
+.invite-status {
+  margin-top: 8px;
+  color: #5bbd42;
+  font-weight: 700;
+}

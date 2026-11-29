@@ -35,11 +35,11 @@ function widget(fields: Record<string, string | number>): Record<string, string 
   return { ...fields, hash: hmac(crypto.createHash('sha256').update(BOT).digest(), check).toString('hex') };
 }
 
-const call = (method: string, action: string, body?: unknown, token?: string) =>
+const call = (method: string, action: string, body?: unknown, token?: string, query: Record<string, string> = {}) =>
   api.handler(
     {
       httpMethod: method,
-      queryStringParameters: { action },
+      queryStringParameters: { action, ...query },
       headers: { Origin: 'https://www.gorod-dela.ru', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: body === undefined ? '' : JSON.stringify(body),
     },
@@ -80,5 +80,18 @@ describe('Сервер аккаунтов', () => {
     expect((await call('GET', 'save')).statusCode).toBe(401);
     const forged = api.sign({ a: 'x', exp: Date.now() + 1000 }).replace(/.$/, 'A');
     expect((await call('GET', 'save', undefined, forged)).statusCode).toBe(401);
+  });
+
+  it('приглашения: друг засчитывается один раз, не больше пяти, без входа', async () => {
+    const count = async () => JSON.parse((await call('GET', 'invites', undefined, undefined, { ref: 'abc123' })).body).count;
+    expect(await count()).toBe(0);
+    expect((await call('POST', 'invite', { ref: 'abc123', friend: 'fr0001' })).statusCode).toBe(200);
+    await call('POST', 'invite', { ref: 'abc123', friend: 'fr0001' });
+    expect(await count()).toBe(1);
+    for (let i = 2; i <= 8; i++) await call('POST', 'invite', { ref: 'abc123', friend: `fr000${i}` });
+    expect(await count()).toBe(5);
+    // Сам себя не пригласишь, мусор в кодах не принимаем
+    expect((await call('POST', 'invite', { ref: 'abc123', friend: 'abc123' })).statusCode).toBe(400);
+    expect((await call('POST', 'invite', { ref: '../x', friend: 'fr0009' })).statusCode).toBe(400);
   });
 });

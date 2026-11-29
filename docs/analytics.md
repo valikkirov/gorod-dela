@@ -32,6 +32,8 @@
 | `second_point` | открыл вторую точку (пекарню или в Деловом квартале) | once |
 | `day7_reached` | дошёл до 7-го игрового дня | once |
 | `share_hall` | поделился залом (`how`: shared / story / downloaded) | goal |
+| `invite_sent` | отправил приглашение другу (`how`: shared / copied) | goal |
+| `invite_accepted` | пришёл по приглашению и открыл первое заведение | once |
 | `contest_entry` | картинка на конкурс «Новогодний зал» | goal |
 | `tutorial_step`, `tutorial_done`, `tutorial_skip` | шаги пошагового обучения (`step`) | goal |
 | `first_step`, `first_steps_done` | «Первые шаги» | goal |
@@ -41,7 +43,7 @@
 
 Цели нужно завести в интерфейсе Метрики (условие «JavaScript-событие» с тем же идентификатором).
 Заведены: `game_start`, `cafe_opened`, `first_furniture`, `day3_reached`. Нужно добавить: `share_hall`, `contest_entry`,
-`menu_changed`, `price_changed`, `schedule_changed`, `staff_hired`, `stock_changed`, `report_opened`, `second_point`, `day7_reached`.
+`invite_sent`, `invite_accepted`, `menu_changed`, `price_changed`, `schedule_changed`, `staff_hired`, `stock_changed`, `report_opened`, `second_point`, `day7_reached`.
 
 Первые решения (`menu_changed` … `report_opened`) — таблица `FIRST_DECISION` в `src/game/hud.ts`: какое действие
 панели (`data-action`) какую цель отправляет. Воронка первого опыта: `game_start` → `cafe_opened` → первые решения →

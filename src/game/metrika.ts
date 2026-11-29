@@ -74,6 +74,16 @@ export function visitor(): { days: number; source: Record<string, string>; id: s
       const val = q.get(k);
       if (val) source[k] = val.slice(0, 64);
     }
+    // Код друга, который позвал: ?ref= на сайте, #ref= в ВК (хеш ссылки на приложение), startapp=ref_… в Telegram
+    if (!source.ref) {
+      const h = new URLSearchParams(location.hash.slice(1));
+      const start = h.get('tgWebAppStartParam') ?? new URLSearchParams(h.get('tgWebAppData') ?? '').get('start_param');
+      const ref = h.get('ref') ?? (start?.startsWith('ref_') ? start.slice(4) : null);
+      if (ref && /^[a-z0-9]{6,32}$/.test(ref)) {
+        source.ref = ref;
+        source.utm_source ??= 'invite';
+      }
+    }
     v = { first: now, source };
   }
   if (!v.id) {
