@@ -68,6 +68,32 @@ import { showEventCard } from './eventCard';
 import { hallPicker, hallTab } from './hall';
 import { INTERIOR, styleName, type FurnitureId, type PresetId, type StyleId } from '../sim/interior';
 import { goal, goalOnce } from './metrika';
+
+/** Первые решения игрока → цели Метрики «первый опыт» (docs/analytics.md) */
+const FIRST_DECISION: Record<string, string> = {
+  'add-item': 'menu_changed',
+  'remove-item': 'menu_changed',
+  'dish-create': 'menu_changed',
+  'price-up': 'price_changed',
+  'price-down': 'price_changed',
+  'dish-price-up': 'price_changed',
+  'dish-price-down': 'price_changed',
+  'open-at': 'schedule_changed',
+  'close-at': 'schedule_changed',
+  'hours-by-day': 'schedule_changed',
+  'owner-day': 'schedule_changed',
+  'owner-on': 'schedule_changed',
+  'owner-off': 'schedule_changed',
+  'staff-from': 'schedule_changed',
+  'staff-to': 'schedule_changed',
+  'staff-day': 'schedule_changed',
+  'hire-hourly': 'staff_hired',
+  'hire-shift': 'staff_hired',
+  order: 'stock_changed',
+  'keep-up': 'stock_changed',
+  'keep-down': 'stock_changed',
+  report: 'report_opened',
+};
 import { shareHall } from './shareHall';
 import { sound } from './sound';
 import { CHALLENGE, challengeUrl, resultIfFinished, savedResult, saveKeyFor, showChallengeResult } from './challenge';
@@ -658,6 +684,7 @@ export class Hud {
     const opened = this.sim.reports.filter((r) => r.opened).length;
     if ([1, 3, 7, 14, 28].includes(opened)) goal(`day_${opened}`, { premises: this.sim.cafe.premisesId });
     if (opened >= 3 && this.sim === this.city.main) goalOnce('day3_reached', { premises: this.sim.cafe.premisesId });
+    if (opened >= 7 && this.sim === this.city.main) goalOnce('day7_reached', { premises: this.sim.cafe.premisesId });
     for (const id of this.sim.reports.at(-1)?.milestones ?? []) goal('milestone', { id });
     sound.play('ui-day-end', 0.8);
     if (this.sim.reports.at(-1)?.milestones?.length) setTimeout(() => sound.play('ui-milestone'), 900);
@@ -743,12 +770,19 @@ export class Hud {
     this.render(true);
   }
 
+  /** Первый опыт для Метрики: какое решение игрок принял впервые (один раз на игрока) */
+  private firstDecision(action: string | undefined): void {
+    const name = action ? FIRST_DECISION[action] : undefined;
+    if (name) goalOnce(name, { premises: this.sim.cafe.premisesId });
+  }
+
   private onClick(ev: Event): void {
     const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-action]');
-    // Нажатие в поле ввода или списке — не действие: пересборка панели сбросила бы набранный текст и курсор
+    // Нажатие в поле ввода или списке — не действие: пересборка панели сбросила бы набранный текст и курсор
     if (!btn || btn.tagName === 'SELECT' || btn.tagName === 'INPUT' || btn.tagName === 'TEXTAREA') return;
     const { action, item } = btn.dataset;
     const sim = this.sim;
+    this.firstDecision(action);
     switch (action) {
       case 'go-district':
         this.onSwitch(item as DistrictId);
@@ -757,6 +791,7 @@ export class Hud {
         const b = this.city.openBakery();
         if (b) {
           goal('open', { premises: 'bakery' });
+          goalOnce('second_point', { premises: 'bakery' });
           this.show(b);
         }
         return;
@@ -798,6 +833,7 @@ export class Hud {
       case 'open-cafe':
         if (sim.openCafe((item as PremisesId) ?? 'cafe')) {
           goal('open', { premises: item });
+          if (sim !== this.city.main) goalOnce('second_point', { premises: item });
           // Первое заведение игрока — главный шаг воронки (вторая точка и пекарня сюда не считаются)
           if (sim === this.city.main) goalOnce('cafe_opened', { premises: item });
         }
@@ -1164,6 +1200,7 @@ export class Hud {
   }
 
   private onChange(ev: Event): void {
+    this.firstDecision((ev.target as HTMLElement).dataset?.action);
     const el = ev.target as HTMLSelectElement;
     const cafe = this.sim.cafe;
     if (el.dataset.action === 'save-import') {
