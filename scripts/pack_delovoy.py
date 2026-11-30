@@ -42,8 +42,8 @@ SPRITES = {
 }
 
 # Предметы без света: файл → кадр в art-src/v2/props и ширина (2× мира)
-PROPS = {
-    'statue': ('prop-statue-founder', 190),
+PROPS: dict[str, tuple[str, int]] = {
+    # 'statue': ('prop-statue-founder', 190) — памятник почистил Валентин вручную (art-src/v2/props), не перегенерировать
 }
 PROPS_DIR = ROOT / 'art-src' / 'v2' / 'props'
 
