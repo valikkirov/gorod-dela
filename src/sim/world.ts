@@ -336,8 +336,65 @@ const PROSPEKT = 'street-3';
 const PEREULOK = 'street-4';
 const KIOSK_PLACE = PLACES.find((p) => p.id === 'kiosk')!;
 const BUS_PLACE = PLACES.find((p) => p.id === 'bus')!;
-const PARK_PLACE = PLACES.find((p) => p.id === 'park')!;
 const METRO_PLACE = PLACES.find((p) => p.id === 'metro')!;
+
+/**
+ * Площадь Гордеева (Деловой квартал) — на месте большого сквера, кольцо дорожки то же (BIG_PARK, PARK_LOOP).
+ * Налоговая и бухгалтерия стоят над верхним рядом кольца, двери — на площадь. Памятник — в середине.
+ */
+export const PLAZA = { base: 280, statue: { x: 1060, y: 520 } } as const;
+
+/** Аллея — полоса деревьев под площадью, у прохода к Садовой; здесь гуляют те, кто в Кленовой шёл бы в маленький сквер */
+export const ALLEY: Rect = { x: 900, y: 650, w: 520, h: 190 };
+
+/** Здание над площадью: дверь на верхнем ряду кольца, к ней — по кольцу от входа с проспекта или от прохода с Садовой */
+function plazaBuilding(id: string, kind: PlaceKind, name: string, x: number, w: number, doorX: number, territoryId: string): Place {
+  const door = { x: x + doorX, y: PLAZA.base + DOOR_OFFSET };
+  const ring = PARK_LOOP[0].y;
+  const toDoor = { x: door.x, y: ring };
+  // Левая половина площади ближе к столбцу x 760, правая — к x 1360
+  const side = door.x < 1060 ? PARK_LOOP[0].x : PARK_LOOP[4].x;
+  const fromProspekt: Entrance = {
+    door,
+    front: { x: SIDEWALK.rightX, y: 740 },
+    via: [{ x: 720, y: 740 }, { x: 760, y: 740 }, { x: 760, y: 620 }, { x: 760, y: ring }, toDoor],
+  };
+  const fromSadovaya: Entrance = {
+    door,
+    front: { x: 880, y: SAD_SIDEWALK.northY },
+    via: [{ x: 880, y: 860 }, { x: 880, y: 620 }, { x: side, y: 620 }, { x: side, y: ring }, toDoor],
+  };
+  return {
+    id,
+    kind,
+    name,
+    territoryId,
+    side: 'center',
+    rect: { x, y: PLAZA.base - 240, w, h: 240 },
+    door,
+    front: fromProspekt.front,
+    via: fromProspekt.via,
+    entrances: [fromProspekt, fromSadovaya],
+    indoor: true,
+  };
+}
+
+/** Аллея: вход с прохода к Садовой */
+function alley(name: string, territoryId: string): Place {
+  const door = { x: ALLEY.x + 10, y: 740 };
+  return {
+    id: 'park',
+    kind: 'park',
+    name,
+    territoryId,
+    side: 'center',
+    rect: ALLEY,
+    door,
+    front: { x: 880, y: SAD_SIDEWALK.northY },
+    via: [{ x: 880, y: 860 }, { x: 880, y: 740 }],
+    indoor: false,
+  };
+}
 
 export const DELOVOY_PLACES: Place[] = [
   { ...METRO_PLACE, name: L('Метро «Деловая»'), territoryId: PROSPEKT },
@@ -351,8 +408,15 @@ export const DELOVOY_PLACES: Place[] = [
   building('shop', 'shop', L('Магазин «Перекус»'), 'right', 388, 526, 25, PROSPEKT),
   building('apart-1', 'home', L('Апартаменты «Сити»'), 'right', 566, 734, 45, PROSPEKT),
   { ...BUS_PLACE, territoryId: PROSPEKT },
-  { ...PARK_PLACE, name: L('Площадь с\u00a0фонтаном'), territoryId: PEREULOK },
-  bigPark(L('Сквер «Деловой»'), PEREULOK),
+  // Вместо маленького сквера — старые дома купеческого квартала, вместо большого — площадь с памятником
+  building('house-1', 'home', L('Особняк Гордеева'), 'right', 770, 880, 70, PEREULOK),
+  sadovaya('house-2', 'home', L('Доходный дом'), 590, 120, 140, 60, PEREULOK),
+  sadovaya('house-3', 'home', L('Дом с\u00a0арками'), 730, 130, 140, 65, PEREULOK),
+  // Здания и аллея — раньше площади: нажатие выбирает первое место под пальцем
+  plazaBuilding('tax', 'office', L('Налоговая инспекция'), 760, 280, 140, PEREULOK),
+  plazaBuilding('accounting', 'office', L('Бухгалтерия «Баланс»'), 1100, 260, 130, PEREULOK),
+  alley(L('Аллея'), PEREULOK),
+  bigPark(L('Площадь Гордеева'), PEREULOK),
   sadovaya('bc-east', 'office', L('БЦ «Восток»'), 900, 240, 168, 120, PEREULOK),
   sadovaya('bc-bank', 'office', L('Банк и\u00a0офисы'), 1180, 240, 168, 120, PEREULOK),
   sadovayaSouth('school', 'school', L('Институт экономики'), 20, 240, 167, 118, 280, PEREULOK),

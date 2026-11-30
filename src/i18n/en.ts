@@ -1612,5 +1612,12 @@ export const EN: Record<string, string> = {
  "🎉 Друг открыл своё заведение: +1 фонарик на гирлянде!": "🎉 A friend opened their place: +1 lantern on the garland!",
  "{0}\n      <div class=\"invite-lamps\" aria-label=\"{1}\">{2}</div>\n      <p><b>Гирлянда дружбы: {3} из {4}</b></p>\n      <p>Отправь другу свою ссылку. Когда он откроет в игре своё первое кафе или киоск, на гирлянде в твоём зале загорится фонарик — +1 уюта. У друга тоже появится гирлянда.</p>\n      <p class=\"muted\">Гирлянды нет в магазине. Засчитываем до {5} друзей.</p>\n      <button class=\"primary\" data-action=\"invite-send\">Отправить приглашение</button>\n      {6}": "{0}\n      <div class=\"invite-lamps\" aria-label=\"{1}\">{2}</div>\n      <p><b>Friendship garland: {3} of {4}</b></p>\n      <p>Send a friend your link. When they open their first café or kiosk in the game, a lantern lights up on the garland in your hall — +1 coziness. Your friend gets a garland too.</p>\n      <p class=\"muted\">The garland isn't sold in the shop. Up to {5} friends count.</p>\n      <button class=\"primary\" data-action=\"invite-send\">Send invitation</button>\n      {6}",
  "Фонариков: {0} из {1}": "Lanterns: {0} of {1}",
- "Открой своё кафе в «Городе дела» — живой город, где каждый гость со своим характером. Играем вместе?": "Open your own café in Cornerstone Cafe — a living town where every guest has a character of their own. Play with me?"
+ "Открой своё кафе в «Городе дела» — живой город, где каждый гость со своим характером. Играем вместе?": "Open your own café in Cornerstone Cafe — a living town where every guest has a character of their own. Play with me?",
+ "Особняк Гордеева": "Gordon House",
+ "Доходный дом": "Old Tenement House",
+ "Дом с арками": "Arch House",
+ "Налоговая инспекция": "Tax Office",
+ "Бухгалтерия «Баланс»": "Balance Accounting",
+ "Аллея": "Gordon Walk",
+ "Площадь Гордеева": "Gordon Plaza"
 };

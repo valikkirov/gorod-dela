@@ -8,7 +8,7 @@ import { WANT_LABEL } from '../sim/demand';
 import { formatMoney, PREMISES, type PremisesId } from '../sim/economy';
 import { Borders, BORDER } from './borders';
 import type { SkyScene } from './sky';
-import { BIG_PARK, CROSSWALK_Y, DISTRICTS, GRID, place, ROAD, SAD_SOUTH, SADOVAYA, SQUARE, WORLD, type DistrictId, type Place } from '../sim/world';
+import { BIG_PARK, CROSSWALK_Y, DISTRICTS, GRID, place, PLAZA, ROAD, SAD_SOUTH, SADOVAYA, SQUARE, WORLD, type DistrictId, type Place } from '../sim/world';
 import type { City } from '../sim/city';
 import { COLORS } from './palette';
 import type { FxKind } from './weatherFx';
@@ -149,6 +149,11 @@ const DELOVOY_SPRITE: Record<string, string> = {
   gym: 'building-dl-gym',
   'apart-2': 'building-dl-apart-2',
   'bc-glass': 'building-dl-glass',
+  tax: 'building-dl-tax',
+  accounting: 'building-dl-accounting',
+  'house-1': 'building-dl-house-1',
+  'house-2': 'building-dl-house-2',
+  'house-3': 'building-dl-house-3',
 };
 
 const SPRITES: Record<DistrictId, Record<string, string>> = { klenovaya: BUILDING_SPRITE, delovoy: DELOVOY_SPRITE };
@@ -283,8 +288,62 @@ const PROPS: [string, number, number][] = [
   ...parkFence(),
 ];
 
-/** Деловой квартал: улица и площадь как на Кленовой, за домами — офисный сквер без пруда и ограды */
-const DELOVOY_PROPS: [string, number, number][] = PROPS.filter(([f]) => f !== 'prop-pond' && !f.startsWith('prop-fence'));
+/**
+ * Деловой квартал: улица как на Кленовой, но вместо большого сквера — площадь Гордеева с памятником,
+ * над ней налоговая и бухгалтерия, под ней аллея; вместо маленького сквера — три старых дома.
+ */
+const inBigPark = (x: number, y: number) => x >= 700 && y <= 842;
+const inSquare = (x: number, y: number) => x >= SQUARE.x && x <= SQUARE.x + SQUARE.w && y >= SQUARE.y && y <= SQUARE.y + SQUARE.h;
+const DELOVOY_PROPS: [string, number, number][] = [
+  ...PROPS.filter(([f, x, y]) => f === 'prop-bus-stop' || (!f.startsWith('prop-fence') && !inBigPark(x, y) && !inSquare(x, y))),
+  // Площадь: памятник основателю посередине, вокруг клумбы, скамейки и фонари
+  ['prop-statue-founder', PLAZA.statue.x, PLAZA.statue.y],
+  ['prop-flowerbed', 880, 410],
+  ['prop-flowerbed', 1240, 410],
+  ['prop-flowerbed', 880, 560],
+  ['prop-flowerbed', 1240, 560],
+  ['prop-bench', 990, 372],
+  ['prop-bench', 1130, 372],
+  ['prop-bench', 990, 592],
+  ['prop-bench', 1130, 592],
+  ['prop-lamp', 800, 352],
+  ['prop-lamp', 1320, 352],
+  ['prop-lamp', 800, 592],
+  ['prop-lamp', 1320, 592],
+  // У зданий площади: кадки у дверей
+  ['prop-planter', 852, 278],
+  ['prop-planter', 948, 278],
+  ['prop-planter', 1182, 278],
+  ['prop-planter', 1278, 278],
+  // По краям площади — деревья
+  ['prop-bush', 720, 140],
+  ['prop-bush', 720, 470],
+  ['prop-tree-round', 1410, 180],
+  ['prop-tree-tall', 1410, 470],
+  ['prop-tree-round', 720, 620],
+  // Аллея: ряд деревьев и скамейки под ними
+  ['prop-tree-tall', 940, 700],
+  ['prop-tree-round', 1060, 690],
+  ['prop-tree-tall', 1180, 700],
+  ['prop-tree-round', 1300, 690],
+  ['prop-tree-tall', 1410, 700],
+  ['prop-bench', 1000, 772],
+  ['prop-bench', 1240, 772],
+  ['prop-bin', 1120, 770],
+  ['prop-lamp', 1120, 836],
+  ['prop-tree-round', 940, 840],
+  ['prop-tree-tall', 1060, 842],
+  ['prop-tree-round', 1300, 840],
+  ['prop-tree-round', 1410, 842],
+  // Между особняком и проходом — газон с деревьями
+  ['prop-tree-round', 750, 800],
+  ['prop-tree-tall', 820, 760],
+  ['prop-bush', 790, 872],
+  ['prop-tree-round', 820, 690],
+  // Двор у старых домов
+  ['prop-planter', 714, 1040],
+  ['prop-bin', 584, 1036],
+];
 
 const DISTRICT_PROPS: Record<DistrictId, [string, number, number][]> = { klenovaya: PROPS, delovoy: DELOVOY_PROPS };
 
@@ -469,10 +528,10 @@ export class StreetScene extends Phaser.Scene {
     this.noCoffee = this.prop('prop-sign-no-coffee', c.rect.x + 204 - 30, cBase + 6).setDepth(cBase + 0.4);
     // Новогодняя ёлка — в сквере, у фонтана со стороны Садовой
     if (this.hooks.sim.holiday && this.district === 'klenovaya') this.prop('prop-city-tree', 700, 960);
-    // В деловом квартале — посреди большой площади, где на Кленовой пруд
-    if (this.hooks.sim.holiday && this.district === 'delovoy') this.prop('prop-city-tree', 1033, 560);
-    // Палатка фестиваля — в сквере у входа с улицы
-    this.tent = this.prop('prop-festival-tent', SQUARE.x + 300, SQUARE.y + 150);
+    // В деловом квартале — на площади Гордеева, слева от памятника
+    if (this.hooks.sim.holiday && this.district === 'delovoy') this.prop('prop-city-tree', 900, 500);
+    // Палатка фестиваля — в сквере у входа с улицы (в деловом квартале — на площади справа)
+    this.tent = this.district === 'delovoy' ? this.prop('prop-festival-tent', 1230, 520) : this.prop('prop-festival-tent', SQUARE.x + 300, SQUARE.y + 150);
     for (const [frame, x, y] of props) {
       if (frame !== 'prop-lamp') continue;
       this.pools.push(this.light('light-lamp-pool', x, y + 6));
@@ -1321,7 +1380,9 @@ export class StreetScene extends Phaser.Scene {
     for (let row = 0; row < rows; row++)
       for (let col = 0; col < cols; col++) cells.push({ x: col * GRID.size - GRID.offsetX, y: row * GRID.size, size: GRID.size });
     // Полоса над миром продолжает верхний ряд клеток (улица уходит за край)
-    paintGround(this, ctx, S, cells, (x, y) => groundTile(x, Math.max(0, y + top)));
+    const district = this.district;
+    paintGround(this, ctx, S, cells, (x, y) => groundTile(x, Math.max(0, y + top), district));
+    if (district === 'delovoy') paintPlaza(ctx, S);
     canvas.refresh();
     this.add.image(0, top, key).setOrigin(0).setScale(1 / S).setDepth(DEPTH.ground);
   }
@@ -1389,7 +1450,7 @@ const BAG_MINUTES = 40;
  * Кленовая — дорога x 300–420 до перекрёстка; Садовая — дорога y 1080–1200 во всю ширину;
  * переходы — продолжение тротуаров; стоп-линии — перед переходами по ходу движения.
  */
-function groundTile(x: number, y: number): string {
+function groundTile(x: number, y: number, district: DistrictId = 'klenovaya'): string {
   const S = GRID.size;
   // Садовая и перекрёсток
   if (y >= SADOVAYA.top && y < SADOVAYA.bottom) {
@@ -1420,6 +1481,10 @@ function groundTile(x: number, y: number): string {
   if (x === ROAD.left - S) return 'tile-sidewalk-curb-left';
   if (x === ROAD.right) return 'tile-sidewalk-curb-right';
   if (x < GRID.offsetX) return 'tile-grass';
+  if (district === 'delovoy') {
+    const t = delovoyTile(x, y);
+    if (t) return t;
+  }
   // Сквер и дворы за Кленовой; у домов Садовой — мощёный двор
   if (x >= SQUARE.x && x < SQUARE.x + SQUARE.w && y >= SQUARE.y) {
     // Дорожки сквера: от входа с Кленовой вдоль и от Садовой к площадке с фонтаном
@@ -1429,6 +1494,43 @@ function groundTile(x: number, y: number): string {
   if (x >= 700 && y < 840 && onBigParkPath(x, y)) return 'tile-sidewalk';
   if (x >= 700) return x >= 860 && y >= 840 ? 'tile-sidewalk' : 'tile-grass';
   return 'tile-sidewalk';
+}
+
+/** Деловой квартал за домами проспекта: двор старых домов, площадь Гордеева, аллея. null — как на Кленовой */
+function delovoyTile(x: number, y: number): string | null {
+  // На месте маленького сквера — мощёный двор старых домов, у прохода к площади — газон
+  if (x >= SQUARE.x && x < SQUARE.x + SQUARE.w && y >= SQUARE.y) return x >= 700 && y < 880 ? 'tile-grass' : 'tile-sidewalk';
+  if (x < 700 || y >= 840) return null;
+  if (onBigParkPath(x, y)) return 'tile-sidewalk';
+  // Перед налоговой и бухгалтерией — плитка до верхнего ряда кольца
+  if (y < PLAZA.base && x >= 740 && x < 1380) return 'tile-sidewalk';
+  // Внутри кольца — сама площадь
+  if (x > 740 && x < 1340 && y > PLAZA.base && y < 600) return 'tile-plaza';
+  return 'tile-grass';
+}
+
+/** Площадь Гордеева: плитка теплее тротуара, вокруг памятника — круг из тёмного камня */
+function paintPlaza(ctx: CanvasRenderingContext2D, S: number): void {
+  const { x, y } = PLAZA.statue;
+  const cy = y - 40;
+  ctx.save();
+  ctx.fillStyle = 'rgba(140, 104, 70, 0.10)';
+  ctx.fillRect(780 * S, 320 * S, 560 * S, 280 * S);
+  ctx.strokeStyle = 'rgba(96, 74, 56, 0.35)';
+  ctx.lineWidth = 6 * S;
+  for (const [rx, ry] of [
+    [130, 82],
+    [96, 60],
+  ]) {
+    ctx.beginPath();
+    ctx.ellipse(x * S, cy * S, rx * S, ry * S, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(120, 92, 66, 0.12)';
+  ctx.beginPath();
+  ctx.ellipse(x * S, cy * S, 96 * S, 60 * S, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 /** Клетка — на дорожке большого сквера */

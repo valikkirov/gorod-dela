@@ -54,47 +54,47 @@
   },
   {
    "key": "хочет {0}",
-   "at": "src/game/StreetScene.ts:923"
+   "at": "src/game/StreetScene.ts:982"
   },
   {
    "key": "заметил кафе",
-   "at": "src/game/StreetScene.ts:930"
+   "at": "src/game/StreetScene.ts:989"
   },
   {
    "key": "узнал о кафе",
-   "at": "src/game/StreetScene.ts:930"
+   "at": "src/game/StreetScene.ts:989"
   },
   {
    "key": "Открылся конкурент",
-   "at": "src/game/StreetScene.ts:942"
+   "at": "src/game/StreetScene.ts:1001"
   },
   {
    "key": "У конкурента акция",
-   "at": "src/game/StreetScene.ts:942"
+   "at": "src/game/StreetScene.ts:1001"
   },
   {
    "key": "🥐 Сдаётся под пекарню",
-   "at": "src/game/StreetScene.ts:1060"
+   "at": "src/game/StreetScene.ts:1119"
   },
   {
    "key": "Сдаётся",
-   "at": "src/game/StreetScene.ts:1060"
+   "at": "src/game/StreetScene.ts:1119"
   },
   {
    "key": "🎀 открытие!",
-   "at": "src/game/StreetScene.ts:1062"
+   "at": "src/game/StreetScene.ts:1121"
   },
   {
    "key": "открыто",
-   "at": "src/game/StreetScene.ts:1062"
+   "at": "src/game/StreetScene.ts:1121"
   },
   {
    "key": "конкурент · {0}",
-   "at": "src/game/StreetScene.ts:1062"
+   "at": "src/game/StreetScene.ts:1121"
   },
   {
    "key": "открыть · {0}",
-   "at": "src/game/StreetScene.ts:1062"
+   "at": "src/game/StreetScene.ts:1121"
   },
   {
    "key": "Испытание недели №2",
@@ -6150,83 +6150,103 @@
   },
   {
    "key": "Метро «Деловая»",
-   "at": "src/sim/world.ts:343"
+   "at": "src/sim/world.ts:400"
   },
   {
    "key": "БЦ «Альфа»",
-   "at": "src/sim/world.ts:346"
+   "at": "src/sim/world.ts:403"
   },
   {
    "key": "Помещение под бистро",
-   "at": "src/sim/world.ts:347"
+   "at": "src/sim/world.ts:404"
   },
   {
    "key": "Коворкинг «Улей»",
-   "at": "src/sim/world.ts:348"
+   "at": "src/sim/world.ts:405"
   },
   {
    "key": "БЦ «Меридиан»",
-   "at": "src/sim/world.ts:349"
+   "at": "src/sim/world.ts:406"
   },
   {
    "key": "Башня «Деловая»",
-   "at": "src/sim/world.ts:350"
+   "at": "src/sim/world.ts:407"
   },
   {
    "key": "Магазин «Перекус»",
-   "at": "src/sim/world.ts:351"
+   "at": "src/sim/world.ts:408"
   },
   {
    "key": "Апартаменты «Сити»",
-   "at": "src/sim/world.ts:352"
+   "at": "src/sim/world.ts:409"
   },
   {
-   "key": "Площадь с фонтаном",
-   "at": "src/sim/world.ts:354"
+   "key": "Особняк Гордеева",
+   "at": "src/sim/world.ts:412"
   },
   {
-   "key": "Сквер «Деловой»",
-   "at": "src/sim/world.ts:355"
+   "key": "Доходный дом",
+   "at": "src/sim/world.ts:413"
+  },
+  {
+   "key": "Дом с арками",
+   "at": "src/sim/world.ts:414"
+  },
+  {
+   "key": "Налоговая инспекция",
+   "at": "src/sim/world.ts:416"
+  },
+  {
+   "key": "Бухгалтерия «Баланс»",
+   "at": "src/sim/world.ts:417"
+  },
+  {
+   "key": "Аллея",
+   "at": "src/sim/world.ts:418"
+  },
+  {
+   "key": "Площадь Гордеева",
+   "at": "src/sim/world.ts:419"
   },
   {
    "key": "БЦ «Восток»",
-   "at": "src/sim/world.ts:356"
+   "at": "src/sim/world.ts:420"
   },
   {
    "key": "Банк и офисы",
-   "at": "src/sim/world.ts:357"
+   "at": "src/sim/world.ts:421"
   },
   {
    "key": "Институт экономики",
-   "at": "src/sim/world.ts:358"
+   "at": "src/sim/world.ts:422"
   },
   {
    "key": "Метро «Деловая», второй выход",
-   "at": "src/sim/world.ts:359"
+   "at": "src/sim/world.ts:423"
   },
   {
    "key": "Фитнес-клуб",
-   "at": "src/sim/world.ts:360"
+   "at": "src/sim/world.ts:424"
   },
   {
    "key": "Жилой дом",
-   "at": "src/sim/world.ts:361"
+   "at": "src/sim/world.ts:425"
   },
   {
    "key": "БЦ «Стекло»",
-   "at": "src/sim/world.ts:362"
+   "at": "src/sim/world.ts:426"
   },
   {
    "key": "Садовая",
-   "at": "src/sim/world.ts:377"
+   "at": "src/sim/world.ts:441"
   },
   {
    "key": "Деловой проспект",
-   "at": "src/sim/world.ts:378"
+   "at": "src/sim/world.ts:442"
   },
   {
    "key": "Банковский переулок",
-   "at": "src/sim/world.ts:378"
+   "at": "src/sim/world.ts:442"
   }
  ],
  "skipped": [
@@ -6902,7 +6922,7 @@
   },
   {
    "key": "Неизвестное место: {0}",
-   "at": "src/sim/world.ts:388",
+   "at": "src/sim/world.ts:452",
    "why": "arg:Error"
   }
  ]

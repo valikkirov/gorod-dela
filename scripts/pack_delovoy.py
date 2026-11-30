@@ -33,11 +33,23 @@ SPRITES = {
     'gym': ('building-dl-gym', 480),
     'apart-2': ('building-dl-apart-2', 480),
     'bc-glass': ('building-dl-glass', 480),
+    # Площадь Гордеева (декабрь 2026): налоговая и бухгалтерия над площадью, три старых дома на месте сквера
+    'tax': ('building-dl-tax', 560),
+    'accounting': ('building-dl-accounting', 520),
+    'house-1': ('building-dl-house-1', 480),
+    'house-2': ('building-dl-house-2', 240),
+    'house-3': ('building-dl-house-3', 260),
 }
+
+# Предметы без света: файл → кадр в art-src/v2/props и ширина (2× мира)
+PROPS = {
+    'statue': ('prop-statue-founder', 190),
+}
+PROPS_DIR = ROOT / 'art-src' / 'v2' / 'props'
 
 
 # Не выше, чем позволяет место (в мире): иначе крыша залезет на соседа или на улицу
-MAX_H = {'building-dl-cowork': 182, 'building-dl-apart-1': 190, 'building-dl-apart-2': 180}
+MAX_H = {'building-dl-cowork': 182, 'building-dl-apart-1': 190, 'building-dl-apart-2': 180, 'building-dl-house-1': 116, 'building-dl-tax': 262, 'building-dl-accounting': 262}
 
 
 def cut(im: Image.Image) -> Image.Image:
@@ -87,6 +99,15 @@ def main() -> None:
         b = b.resize((width, h), Image.LANCZOS)
         b.save(BUILD / f'{frame}.png')
         lights(b).save(LIGHTS / f'{frame}-lights.png')
+        print(frame, b.size)
+    for src, (frame, width) in PROPS.items():
+        f = RAW / f'{src}.png'
+        if not f.exists():
+            print('нет', f.name)
+            continue
+        b = cut(Image.open(f))
+        b = b.resize((width, round(b.height * width / b.width)), Image.LANCZOS)
+        b.save(PROPS_DIR / f'{frame}.png')
         print(frame, b.size)
 
 

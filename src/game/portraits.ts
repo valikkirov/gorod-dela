@@ -72,6 +72,8 @@ const INTERIOR_OF: Record<string, string> = {
   'delovoy:shop': 'snack',
   'delovoy:school': 'institute',
   'delovoy:gym': 'gym',
+  'delovoy:tax': 'tax',
+  'delovoy:accounting': 'accounting',
   'delovoy:apart-1': 'apart-lobby',
   'delovoy:apart-2': 'entrance-f',
 };

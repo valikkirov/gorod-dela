@@ -16,6 +16,10 @@
   `art-src/v2/vehicles/*.png` → `python3 scripts/pack_vehicles.py` (размеры в мире — таблица SIZE, влево — зеркало).
 - **Животные:** на вид — ряд поз, все смотрят вправо; `art-src/v2/animals/*.png` → `python3 scripts/pack_animals.py`.
 
+- **Деловой квартал:** здание на белом фоне (GPT 2 с образцом `style-buildings-v2`) → `art-src/v2/delovoy/raw/<имя>.png`
+  → `python3 scripts/pack_delovoy.py` (вырезает, подгоняет ширину под место, делает свет; памятник — в `props/`),
+  затем `pack_v2.py`, зимняя правка в `winter/buildings/` и `pack_winter.py`, вывески — `en_signs.py`.
+  Ideogram отдаёт зимнюю правку квадратом — перед `pack_winter.py` верни ей размер заготовки из `winter/buildings/src/`.
 - **Границы района** (лес, насыпь, путепровод, электричка, набережная, ограда и пруд): листы на белом фоне в
   `art-src/v2/borders/raw/` → `python3 scripts/pack_borders.py` (режет и подгоняет размеры в `props/` и `textures/`),
   затем `pack_v2.py`. Расстановка — `src/game/borders.ts`.

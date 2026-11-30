@@ -26,7 +26,7 @@ export function paintGround(
   // Узор привязан к началу холста, поэтому соседние клетки стыкуются без швов
   cells.forEach(({ x, y, size }, i) => {
     const kind = kinds[i];
-    ctx.fillStyle = kind === 'tile-grass' ? grass : kind.startsWith('tile-sidewalk') || kind.startsWith('tile-curb') ? sidewalk : asphalt;
+    ctx.fillStyle = kind === 'tile-grass' ? grass : kind.startsWith('tile-sidewalk') || kind.startsWith('tile-curb') || kind === 'tile-plaza' ? sidewalk : asphalt;
     ctx.fillRect(x * S, y * S, size * S, size * S);
   });
   // Бордюр со стороны дороги и тень от него на асфальт

@@ -436,11 +436,14 @@ interface Template {
 /** Деловой квартал: почти все приезжают на метро работать и учиться, жильцов мало */
 const DELOVOY_OFFICES = ['bc-alfa', 'cowork', 'bc-meridian', 'bc-tower', 'bc-east', 'bc-bank', 'bc-glass'];
 const DELOVOY_HOMES = ['apart-1', 'apart-2'];
+/** Старые купеческие дома у площади Гордеева */
+const DELOVOY_OLD_HOMES = ['house-1', 'house-2', 'house-3'];
 
 function delovoyTemplates(rng: Rng): Template[] {
   const office = () => rng.pick(DELOVOY_OFFICES);
   const home = () => rng.pick(DELOVOY_HOMES);
   const metro = () => 'metro';
+  const oldTown = () => rng.pick(DELOVOY_OLD_HOMES);
   return [
     { kind: 'office', count: 150, home: metro, work: office },
     { kind: 'office', count: 10, home, work: office },
@@ -453,6 +456,13 @@ function delovoyTemplates(rng: Rng): Template[] {
     { kind: 'passenger', count: 15, home: metro, work: () => 'bus' },
     { kind: 'youth', count: 3, home, work: metro },
     { kind: 'visitor', count: 6, home: metro, work: metro },
+    // Площадь Гордеева (декабрь 2026): в конце списка — прежние жители по тому же seed остаются прежними
+    { kind: 'office', count: 14, home: metro, work: () => 'tax' },
+    { kind: 'office', count: 9, home: metro, work: () => 'accounting' },
+    { kind: 'office', count: 5, home: oldTown, work: () => rng.pick(['tax', 'accounting', ...DELOVOY_OFFICES]) },
+    { kind: 'pensioner', count: 5, home: oldTown, work: metro },
+    { kind: 'remote', count: 3, home: oldTown, work: metro },
+    { kind: 'student', count: 2, home: oldTown, work: () => 'school' },
   ];
 }
 
