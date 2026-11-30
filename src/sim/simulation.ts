@@ -18,7 +18,7 @@ import { addNote, LOYAL, newsLine, STATUS_WINDOW, pickRegulars, statusOf, type R
 import { FIRST_STEPS, STEP_GUESTS, STEP_REVENUE, type StepId } from './firstSteps';
 import { MILESTONES, upgrade, UPGRADE_EFFECT, type MilestoneId, type UpgradeId } from './milestones';
 import { card, EVENTS, resultLine, supplierPrice, type EventId, type PendingEvent } from './events';
-import { dayCost, dayPay, lineQty, newOrgState, ORG, ORG_IDS, ORGS, type OrgId, type OrgLine, type OrgState } from './orgs';
+import { dayCost, dayPay, lineQty, newOrgState, ORG, ORG_IDS, ORGS, PREPAY_DAYS, type OrgId, type OrgLine, type OrgState } from './orgs';
 import { PARK_SKIP, rollWeather, toSummer, toWinter, windFor, type Weather } from './weather';
 import { HOLIDAY, type HolidayDay } from './holiday';
 import {
@@ -2127,7 +2127,7 @@ export class Simulation {
 
   /** Организации, чьи здания есть в районе этой точки */
   get orgIds(): OrgId[] {
-    return ORG_IDS.filter((id) => DISTRICTS[this.district].places.some((p) => p.id === ORGS[id].placeId));
+    return ORG_IDS.filter((id) => ORGS[id].district === this.district && DISTRICTS[this.district].places.some((p) => p.id === ORGS[id].placeId));
   }
 
   orgState(id: OrgId): OrgState {
@@ -2146,10 +2146,9 @@ export class Simulation {
     const grow = Math.min(ORG.maxGrow, renewals * ORG.grow);
     const out: OrgLine[] = [];
     for (const l of def.lines) {
-      const item =
-        (l.kind === 'lunch' ? this.cafe.menu.find((m) => m.id === 'lunch') : undefined) ?? this.cafe.menu.find((m) => m.kind === l.kind && !m.bakery);
+      const item = (l.prefer ? this.cafe.menu.find((m) => m.id === l.prefer) : undefined) ?? this.cafe.menu.find((m) => m.kind === l.kind && !m.bakery);
       if (!item) return null;
-      out.push({ itemId: item.id, name: item.name, qty: l.qty + grow, price: item.price, cost: Math.round(recipeCost(item.id) * 100) / 100 });
+      out.push({ itemId: item.id, name: item.name, qty: l.qty + grow, price: def.fixedPrice ?? item.price, cost: Math.round(recipeCost(item.id) * 100) / 100 });
     }
     return out;
   }
@@ -2170,7 +2169,7 @@ export class Simulation {
         st.owed = st.owed.filter((o) => o.day > this.day);
         this.cash += sum;
         t.revenue += sum;
-        (t.events ??= []).push(tr`${def.icon} ${def.name} оплатила заказы: +${formatMoney(sum)}`);
+        (t.events ??= []).push(tr`${def.icon} ${def.name}: пришла оплата за\u00a0заказы, +${formatMoney(sum)}`);
       }
       const deal = st.deal;
       if (!deal || this.day < deal.from) continue;
@@ -2184,6 +2183,15 @@ export class Simulation {
         continue;
       }
       if (wd > 4) continue;
+      // Абонемент: неделя вперёд
+      if (def.prepay && !deal.prepaid) {
+        const days = Math.min(PREPAY_DAYS, deal.left);
+        const sum = days * dayPay(def, deal.lines, this.day);
+        deal.prepaid = days;
+        this.cash += sum;
+        t.revenue += sum;
+        (t.events ??= []).push(tr`${def.icon} ${def.name}: абонемент на\u00a0${days}\u00a0дн. оплачен вперёд, +${formatMoney(sum)}`);
+      }
       deal.left -= 1;
       const cost = dayCost(def, deal.lines, this.day);
       this.cash -= cost;
@@ -2226,16 +2234,26 @@ export class Simulation {
       if (!cafe.isOpenAt(minute) || nobody || busy || missing) {
         st.trust = Math.max(0, st.trust - ORG.trust.miss);
         if (st.deal) st.deal.missed += 1;
+        // Абонемент: за сорванный день деньги возвращаем
+        if (def.prepay && st.deal?.prepaid) {
+          st.deal.prepaid -= 1;
+          this.cash -= e.pay;
+          t.revenue -= e.pay;
+        }
         const why = !cafe.isOpenAt(minute) ? L('точка закрыта') : nobody ? L('за\u00a0стойкой никого') : busy ? L('стойка занята другим заказом') : tr`в\u00a0меню нет «${itemName(missing!.itemId, cafe.own)}»`;
         if (st.trust < ORG.trust.drop) {
+          // Оплаченные вперёд дни тоже возвращаем
+          const back = def.prepay ? (st.deal?.prepaid ?? 0) * e.pay : 0;
+          this.cash -= back;
+          t.revenue -= back;
           st.deal = null;
           st.ban = this.day + ORG.banDays;
-          (t.events ??= []).push(tr`${def.icon} ${def.name} расторгла договор: заказ снова сорван (${why}). Месяц не\u00a0обратится`);
+          (t.events ??= []).push(tr`${def.icon} ${def.name}: договор расторгнут, заказ снова сорван (${why}). Месяц не\u00a0обратятся`);
         } else (t.events ??= []).push(tr`${def.icon} ${def.name}: заказ сорван, ${why}. Доверие ${st.trust} из\u00a0100`);
         continue;
       }
       const qty = e.lines.reduce((a, l) => a + l.qty, 0);
-      const prep = Math.ceil((qty * cafe.serviceMinutes * 0.5) / cafe.counters);
+      const prep = Math.ceil((qty * cafe.serviceMinutes * ORG.prepFactor) / cafe.counters);
       cafe.prepUntil = Math.max(cafe.prepUntil, Math.floor(minute)) + prep;
       st.trust = Math.min(100, st.trust + ORG.trust.ok);
       for (const l of e.lines) {
@@ -2247,7 +2265,10 @@ export class Simulation {
         st.deal.earned += e.pay;
       }
       const what = e.lines.map((l) => `${l.qty}\u00a0× ${itemName(l.itemId, cafe.own)}`).join(', ');
-      if (def.payDelay > 0) {
+      if (def.prepay) {
+        if (st.deal?.prepaid) st.deal.prepaid -= 1;
+        (t.events ??= []).push(tr`${def.icon} ${def.name}: ${what} по\u00a0абонементу. Стойка была занята ${prep}\u00a0мин`);
+      } else if (def.payDelay > 0) {
         st.owed.push({ day: this.day + def.payDelay, amount: e.pay });
         (t.events ??= []).push(tr`${def.icon} ${def.name}: ${what}. Оплата ${formatMoney(e.pay)} придёт через ${def.payDelay}\u00a0дней. Стойка была занята ${prep}\u00a0мин`);
       } else {

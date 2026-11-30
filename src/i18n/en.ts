@@ -1645,5 +1645,10 @@ export const EN: Record<string, string> = {
  "{0} {1} расторгла договор: заказ снова сорван ({2}). Месяц не обратится": "{0} {1} cancelled the contract: another missed order ({2}). They won’t call for a month",
  "{0} {1}: заказ сорван, {2}. Доверие {3} из 100": "{0} {1}: order missed, {2}. Trust {3} of 100",
  "{0} {1}: {2}. Оплата {3} придёт через {4} дней. Стойка была занята {5} мин": "{0} {1}: {2}. Payment {3} arrives in {4} days. Counter busy for {5} min",
- "{0} {1}: {2}, +{3}. Стойка была занята {4} мин": "{0} {1}: {2}, +{3}. Counter busy for {4} min"
+ "{0} {1}: {2}, +{3}. Стойка была занята {4} мин": "{0} {1}: {2}, +{3}. Counter busy for {4} min",
+ "Платят {0} за день ({1} за любую порцию) за неделю вперёд. Сорванный день возвращаем.": "They pay {0} a day ({1} for any portion), a week in advance. A missed day is refunded.",
+ "{0} {1}: пришла оплата за заказы, +{2}": "{0} {1}: payment for orders arrived, +{2}",
+ "{0} {1}: абонемент на {2} дн. оплачен вперёд, +{3}": "{0} {1}: pass prepaid for {2} days, +{3}",
+ "{0} {1}: договор расторгнут, заказ снова сорван ({2}). Месяц не обратятся": "{0} {1}: contract cancelled, another missed order ({2}). They won’t call for a month",
+ "{0} {1}: {2} по абонементу. Стойка была занята {3} мин": "{0} {1}: {2} on the pass. Counter busy for {3} min"
 };

@@ -279,7 +279,9 @@ export function card(e: PendingEvent): EventCard {
       const def = ORGS[e.orgId!];
       const what = e.orgLines!.map((l) => `${l.qty}\u00a0× ${l.name}`).join(L(' и\u00a0'));
       const time = `${Math.floor(def.minute / 60)}:${String(def.minute % 60).padStart(2, '0')}`;
-      const pay = def.payDelay
+      const pay = def.prepay
+        ? tr`Платят ${money(e.pay!)} за\u00a0день (${money(def.fixedPrice ?? 0)} за\u00a0любую порцию) за\u00a0неделю вперёд. Сорванный день возвращаем.`
+        : def.payDelay
         ? tr`Платят ${money(e.pay!)} за\u00a0день, без скидки, но\u00a0деньги приходят через ${def.payDelay}\u00a0дней после заказа.`
         : tr`Платят ${money(e.pay!)} за\u00a0день (со\u00a0скидкой ${Math.round(def.discount * 100)}\u00a0%) сразу.`;
       const rush = def.rush ? tr` Каждую четвёртую неделю\u00a0— отчётность, заказ в\u00a0${def.rush}\u00a0раза больше.` : '';

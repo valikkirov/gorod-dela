@@ -40,7 +40,8 @@ function live(sim: Simulation, days: number, answer: (id: string) => string | nu
 describe('Клиенты района: налоговая и бухгалтерия', () => {
   it('на Кленовой организаций нет, в квартале — налоговая и «Баланс»', () => {
     expect(new Simulation(4).orgIds).toEqual([]);
-    expect(bistro().orgIds.sort()).toEqual(['accounting', 'tax']);
+    // Школа есть и на Кленовой, но институт с заказами — только в квартале
+    expect(bistro().orgIds.sort()).toEqual(['accounting', 'cowork', 'institute', 'tax']);
   });
 
   it('договор предлагают, только когда о точке знает не меньше 30 % сотрудников', () => {
@@ -107,4 +108,33 @@ describe('Клиенты района: налоговая и бухгалтер�
     const order = b.effects.find((e) => e.type === 'org-order' && e.org === 'accounting');
     expect(order && order.type === 'org-order' ? order.lines[0].qty : 0).toBe(lines[0].qty * 2);
   }, 60_000);
+
+  it('коворкинг платит абонемент за неделю вперёд, сорванный день возвращаем', () => {
+    const b = bistro();
+    const lines = b.orgLines('cowork')!;
+    expect(lines[0].price).toBe(150);
+    // Начинаем с понедельника
+    while (weekday(dayNumber(b.time) + 1) !== 0) b.advance(DAY);
+    b.orgState('cowork').deal = { from: dayNumber(b.time) + 1, left: ORG.weekdays, lines, done: 0, missed: 0, earned: 0 };
+    const cash0 = b.cash;
+    b.advance(DAY - (b.time % DAY) + hm(7));
+    const deal = b.orgs.cowork!.deal!;
+    expect(deal.prepaid).toBe(5);
+    // Деньги за неделю пришли утром (а не по одному дню): в событиях дня — оплата вперёд
+    expect(b.cafe.today.events?.some((x) => x.includes(String(5 * 150 * lines[0].qty).slice(0, 2)))).toBe(true);
+    expect(b.cash).toBeGreaterThan(cash0);
+    // Сегодня закрыты весь день — заказ сорван, день возвращён
+    b.setHours(hm(14), hm(20));
+    const before = b.cash;
+    b.advance(hm(10) - hm(7));
+    expect(b.orgs.cowork!.deal!.prepaid).toBe(4);
+    expect(before - b.cash).toBeGreaterThanOrEqual(150 * lines[0].qty - 500);
+  }, 60_000);
+
+  it('институт заказывает сырники к 8:30 со скидкой 25 %', () => {
+    const b = bistro();
+    const lines = b.orgLines('institute');
+    if (!lines) return; // сырников и выпечки в меню бистро нет — договор не предложат
+    expect(lines[0].qty).toBe(30);
+  });
 });

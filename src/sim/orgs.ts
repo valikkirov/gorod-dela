@@ -3,13 +3,15 @@
 // Организация узнаёт о точке через сотрудников: когда о ней знает доля aware работающих там жителей,
 // приходит предложение договора. Доверие (0–100) растёт за заказы вовремя и падает за срывы.
 import { L } from './i18n';
+import type { DistrictId } from './world';
 
-export type OrgId = 'tax' | 'accounting';
+export type OrgId = 'tax' | 'accounting' | 'cowork' | 'institute';
 export type OrgLineKind = 'lunch' | 'coffee' | 'snack';
 
 export interface OrgDef {
   id: OrgId;
-  /** Здание на карте района — там работают сотрудники */
+  /** Район и здание на карте — там работают сотрудники (школа есть и на Кленовой, но институт — только в квартале) */
+  district: DistrictId;
   placeId: string;
   name: string;
   icon: string;
@@ -18,8 +20,12 @@ export interface OrgDef {
   /** Сколько минут можно опоздать: стойка занята дольше — заказ сорван */
   grace: number;
   /** Что заказывают каждый будний день */
-  lines: { kind: OrgLineKind; qty: number }[];
+  lines: { kind: OrgLineKind; qty: number; prefer?: string }[];
   discount: number;
+  /** Цена порции по договору — одна на любое блюдо вида (абонемент); нет — цена меню */
+  fixedPrice?: number;
+  /** Платят за неделю вперёд; сорванный день возвращаем */
+  prepay?: boolean;
   /** Через сколько дней после заказа приходят деньги (0 — сразу) */
   payDelay: number;
   /** Неделя отчётности (каждая четвёртая): заказ во столько раз больше */
@@ -41,22 +47,26 @@ export const ORG = {
   /** Продлили — на столько порций больше в каждой строке (до maxGrow сверху исходного) */
   grow: 2,
   maxGrow: 6,
+  /** Сборка заказа: минут на порцию в долях от обслуживания гостя (без скидки за партию — заказ правда занимает стойку) */
+  prepFactor: 1,
 } as const;
 
 export const ORGS: Record<OrgId, OrgDef> = {
   tax: {
     id: 'tax',
+    district: 'delovoy',
     placeId: 'tax',
     name: L('Налоговая инспекция'),
     icon: '🏛️',
     minute: 12 * 60 + 30,
     grace: 15,
-    lines: [{ kind: 'lunch', qty: 14 }],
+    lines: [{ kind: 'lunch', qty: 14, prefer: 'lunch' }],
     discount: 0,
     payDelay: 5,
   },
   accounting: {
     id: 'accounting',
+    district: 'delovoy',
     placeId: 'accounting',
     name: L('Бухгалтерия «Баланс»'),
     icon: '📒',
@@ -70,7 +80,37 @@ export const ORGS: Record<OrgId, OrgDef> = {
     payDelay: 0,
     rush: 2,
   },
+  cowork: {
+    id: 'cowork',
+    district: 'delovoy',
+    placeId: 'cowork',
+    name: L('Коворкинг «Улей»'),
+    icon: '💻',
+    minute: 9 * 60 + 30,
+    // Абонемент: участники ждать не любят
+    grace: 5,
+    lines: [{ kind: 'coffee', qty: 20 }],
+    discount: 0,
+    fixedPrice: 150,
+    payDelay: 0,
+    prepay: true,
+  },
+  institute: {
+    id: 'institute',
+    district: 'delovoy',
+    placeId: 'school',
+    name: L('Институт экономики'),
+    icon: '🎓',
+    minute: 8 * 60 + 30,
+    grace: 15,
+    lines: [{ kind: 'snack', qty: 30, prefer: 'syrniki' }],
+    discount: 0.25,
+    payDelay: 0,
+  },
 };
+
+/** Сколько будних заказов оплачивают вперёд за раз */
+export const PREPAY_DAYS = 5;
 
 export const ORG_IDS = Object.keys(ORGS) as OrgId[];
 
@@ -91,6 +131,8 @@ export interface OrgDeal {
   done: number;
   missed: number;
   earned: number;
+  /** Сколько заказов уже оплачено вперёд (абонемент) */
+  prepaid?: number;
 }
 
 export interface OrgState {
