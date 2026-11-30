@@ -657,13 +657,52 @@ export class StreetScene extends Phaser.Scene {
     const v = this.view;
     const to = DISTRICT_X[district] + (v.zoom <= this.baseZoom() + 0.01 && !this.hooks.wide() ? KLENOVAYA_WIDTH / 2 : WORLD.width / 2);
     const from = v.cx;
-    this.tweens.addCounter({
+    this.flight?.stop();
+    this.flight = this.tweens.addCounter({
       from: 0,
       to: 1,
       duration: Math.min(1400, 500 + Math.abs(to - from) * 0.4),
       ease: 'Sine.easeInOut',
       onUpdate: (t) => {
         v.cx = from + (to - from) * (t.getValue() ?? 0);
+        this.applyView();
+      },
+    });
+  }
+
+  private flight?: Phaser.Tweens.Tween;
+
+  /** «📍»: плавно поставить здание в центр кадра (в своём или соседнем районе) */
+  lookAt(r: { x: number; y: number; w: number; h: number }): void {
+    if (this.host) {
+      this.host.lookAt({ ...r, x: r.x + this.offset });
+      return;
+    }
+    const v = this.view;
+    const cam = this.cameras.main;
+    const b = this.bounds;
+    const fx = v.cx;
+    const fy = v.cy;
+    const fz = v.zoom;
+    const tx = r.x + r.w / 2;
+    const ty = r.y + r.h / 2;
+    // У края карты камера упирается в границу: чтобы здание встало в центр, кадр нужно сузить — приближаем
+    const room = Math.min(tx - b.left, b.right - tx);
+    const roomY = Math.min(ty - b.top, b.bottom - ty);
+    const need = Math.max(cam.width / (2 * Math.max(1, room)), cam.height / (2 * Math.max(1, roomY)));
+    const tz = Phaser.Math.Clamp(Math.max(fz, need), ...this.zoomLimits());
+    if (tz !== fz) v.auto = false;
+    this.flight?.stop();
+    this.flight = this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: Math.min(1200, 400 + Math.hypot(tx - fx, ty - fy) * 0.4),
+      ease: 'Sine.easeInOut',
+      onUpdate: (t) => {
+        const k = t.getValue() ?? 0;
+        v.zoom = fz + (tz - fz) * k;
+        v.cx = fx + (tx - fx) * k;
+        v.cy = fy + (ty - fy) * k;
         this.applyView();
       },
     });
@@ -905,7 +944,7 @@ export class StreetScene extends Phaser.Scene {
     this.hooks.onSelect(resident);
   }
 
-  selectPlace(p: Place | null, notify = true): void {
+  selectPlace(p: Place | null, notify = true, reveal = true): void {
     this.selectedPlace = p;
     const g = this.highlight;
     g.clear();
@@ -916,7 +955,7 @@ export class StreetScene extends Phaser.Scene {
       g.lineStyle(3, COLORS.outline, 1);
       g.strokeRoundedRect(r.x - 6, r.y - 6, r.w + 12, r.h + 12, 12);
     }
-    if (p) this.reveal(p.rect);
+    if (p && reveal) this.reveal(p.rect);
     if (notify) {
       if (p) this.selected = null;
       this.hooks.onPlace(p);

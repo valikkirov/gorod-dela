@@ -22,7 +22,8 @@
 (`atlas.ts`, кадры — `atlasFrames.ts`, сгенерированы скриптами), жители и герои (`walkerFrame`), транспорт
 (`traffic.ts`, декорация), животные (`animals.ts`), границы района (`borders.ts`), туман (`fog.ts`), погода (`weatherFx.ts`).
 Камера: зум, перетаскивание, `reveal(rect)` — показать место, `viewDistrict()` — какой район на экране.
-`selectPlace(place, notify)` — рамка вокруг здания; с `notify=false` карточка не открывается (так работает 📍).
+`selectPlace(place, notify, reveal)` — рамка вокруг здания; с `notify=false` карточка не открывается. 📍 вызывает
+`selectPlace(place, false, false)` и `lookAt(rect)` — плавный перелёт с зданием в центре кадра (у края карты — с приближением).
 Земля — `groundTile(x, y, district)`: в Деловом квартале своя раскладка (`delovoyTile`) и `paintPlaza` — тёплая плитка
 площади и круг вокруг памятника. Предметы — `PROPS` (Кленовая) и `DELOVOY_PROPS` (площадь Гордеева, аллея, двор старых домов).
 
