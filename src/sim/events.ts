@@ -5,6 +5,7 @@
 import { ECONOMY, formatMoney } from './economy';
 import { isFemale } from './residents';
 import { ingredient, type IngredientId } from './stock';
+import { ORG, ORGS, type OrgId, type OrgLine } from './orgs';
 
 import { L, tr } from './i18n';
 export type EventId =
@@ -21,7 +22,9 @@ export type EventId =
   | 'complaint'
   | 'fridge'
   | 'inspection'
-  | 'farm';
+  | 'farm'
+  | 'org-offer'
+  | 'org-renew';
 
 export const EVENTS = {
   /** С какого дня работы начинаются события */
@@ -91,6 +94,9 @@ export interface PendingEvent {
   residentId?: number;
   residentName?: string;
   topic?: ComplaintTopic;
+  /** Клиенты района: какая организация и что заказывает */
+  orgId?: OrgId;
+  orgLines?: OrgLine[];
 }
 
 /** На что жалуется гость: из того, как ему запомнился вчерашний визит */
@@ -266,6 +272,36 @@ export function card(e: PendingEvent): EventCard {
           { id: 'stop', label: L('Закончить'), hint: L('Договор завершится, офис останется доволен') },
         ],
         fallback: 'stop',
+      };
+    }
+    case 'org-offer':
+    case 'org-renew': {
+      const def = ORGS[e.orgId!];
+      const what = e.orgLines!.map((l) => `${l.qty}\u00a0× ${l.name}`).join(L(' и\u00a0'));
+      const time = `${Math.floor(def.minute / 60)}:${String(def.minute % 60).padStart(2, '0')}`;
+      const pay = def.payDelay
+        ? tr`Платят ${money(e.pay!)} за\u00a0день, без скидки, но\u00a0деньги приходят через ${def.payDelay}\u00a0дней после заказа.`
+        : tr`Платят ${money(e.pay!)} за\u00a0день (со\u00a0скидкой ${Math.round(def.discount * 100)}\u00a0%) сразу.`;
+      const rush = def.rush ? tr` Каждую четвёртую неделю\u00a0— отчётность, заказ в\u00a0${def.rush}\u00a0раза больше.` : '';
+      const strict = tr`Условие: в\u00a0${time} точка открыта и\u00a0стойка свободна (допуск ${def.grace}\u00a0мин). Срыв\u00a0— минус доверие, два срыва\u00a0— договор расторгнут.`;
+      const renew = e.id === 'org-renew';
+      return {
+        icon: def.icon,
+        title: renew ? tr`${def.name} хочет продлить договор` : tr`${def.name} предлагает договор`,
+        text: renew
+          ? tr`Две недели без серьёзных срывов: теперь ${what} каждый будний день к\u00a0${time}. ${pay}${rush}`
+          : tr`Сотрудники уже ходят к\u00a0вам и\u00a0рассказали в\u00a0офисе. Предлагают договор на\u00a0две недели: ${what} каждый будний день к\u00a0${time}. ${pay}${rush} ${strict}`,
+        stake: tr`Стабильные деньги каждый будний день, но\u00a0в\u00a0${time} стойка занята заказом`,
+        options: renew
+          ? [
+              { id: 'renew', label: L('Продлить'), hint: tr`+${money(e.pay!)} в\u00a0будни, продукты −${money(e.ingredientCost!)} в\u00a0день` },
+              { id: 'stop', label: L('Закончить'), hint: L('Договор завершится, организация останется довольна') },
+            ]
+          : [
+              { id: 'sign', label: L('Подписать'), hint: tr`+${money(e.pay!)} в\u00a0будни, продукты −${money(e.ingredientCost!)} в\u00a0день` },
+              { id: 'decline', label: L('Отказаться'), hint: tr`Предложат снова через ${ORG.declineDays}\u00a0дней` },
+            ],
+        fallback: renew ? 'stop' : 'decline',
       };
     }
     case 'complaint': {

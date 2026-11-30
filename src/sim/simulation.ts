@@ -18,9 +18,11 @@ import { addNote, LOYAL, newsLine, STATUS_WINDOW, pickRegulars, statusOf, type R
 import { FIRST_STEPS, STEP_GUESTS, STEP_REVENUE, type StepId } from './firstSteps';
 import { MILESTONES, upgrade, UPGRADE_EFFECT, type MilestoneId, type UpgradeId } from './milestones';
 import { card, EVENTS, resultLine, supplierPrice, type EventId, type PendingEvent } from './events';
+import { dayCost, dayPay, lineQty, newOrgState, ORG, ORG_IDS, ORGS, type OrgId, type OrgLine, type OrgState } from './orgs';
 import { PARK_SKIP, rollWeather, toSummer, toWinter, windFor, type Weather } from './weather';
 import { HOLIDAY, type HolidayDay } from './holiday';
 import {
+  DISTRICTS,
   entrancesOf,
   nearestFront,
   place,
@@ -95,6 +97,8 @@ export interface SaveData {
   groupWas?: Record<number, boolean>;
   officeOrders?: number;
   contractBan?: number;
+  /** Клиенты района: доверие, договор, долги (нет — ни одна организация ещё не обращалась) */
+  orgs?: Partial<Record<OrgId, OrgState>>;
   eventRng?: number;
   /** Прогулки по большому скверу — свой генератор, чтобы не сдвигать остальную жизнь */
   parkRng?: number;
@@ -186,7 +190,9 @@ export type Effect =
   /** Подлатанный холодильник встанет в ночь перед этим днём */
   | { type: 'relapse'; day: number }
   /** Санитарная проверка придёт в этот день и минуту; fail — найдут нарушения (если не готовились) */
-  | { type: 'inspection'; day: number; minute: number; ready: boolean; fail: boolean };
+  | { type: 'inspection'; day: number; minute: number; ready: boolean; fail: boolean }
+  /** Заказ организации района по договору: в minute забирают порции по строкам */
+  | { type: 'org-order'; day: number; minute: number; org: OrgId; lines: { itemId: string; qty: number }[]; pay: number };
 
 /** Договор с фермой: продукт дешевле до until, в дни bad партия приезжает испорченной */
 export interface FarmDeal {
@@ -280,6 +286,8 @@ export class Simulation {
   private officeOrders = 0;
   /** До какого дня офис не предлагает договор после расторжения */
   private contractBan = 0;
+  /** Клиенты района (налоговая, бухгалтерия): только у организаций, чьи здания есть на карте района */
+  orgs: Partial<Record<OrgId, OrgState>> = {};
   /** Свой генератор для событий: они не сдвигают жизнь жителей */
   private readonly eventRng: Rng;
   private readonly parkRng: Rng;
@@ -448,6 +456,7 @@ export class Simulation {
       groupWas: this.groupWas,
       officeOrders: this.officeOrders,
       contractBan: this.contractBan,
+      orgs: this.orgs,
       eventRng: this.eventRng.snapshot,
       parkRng: this.parkRng.snapshot,
       loan: this.loan,
@@ -516,6 +525,7 @@ export class Simulation {
     sim.groupWas = { ...(d.groupWas ?? {}) };
     sim.officeOrders = d.officeOrders ?? 0;
     sim.contractBan = d.contractBan ?? 0;
+    sim.orgs = structuredClone(d.orgs ?? {});
     if (d.eventRng !== undefined) sim.eventRng.snapshot = d.eventRng;
     if (d.parkRng !== undefined) sim.parkRng.snapshot = d.parkRng;
     sim.loan = d.loan ?? null;
@@ -925,6 +935,7 @@ export class Simulation {
     const peak = this.cafe.specialty && minute >= SPECIALTY.peakFrom && minute < SPECIALTY.peakTo ? SPECIALTY.speed : 1;
     this.cafe.serviceFactor = broken * peak;
     this.fulfilOrders(minute);
+    this.fulfilOrgOrders(minute);
     this.inspect(minute);
     const { sales, failed } = this.cafe.tick(dt, minute);
     for (const sale of sales) this.onSale(sale.residentId, sale.price, sale.itemId);
@@ -1439,6 +1450,7 @@ export class Simulation {
     this.resolveBlogger();
     this.resolveLater();
     this.runContract();
+    this.runOrgs();
     this.rollEvent();
   }
 
@@ -1964,6 +1976,16 @@ export class Simulation {
           earned: 0,
         };
         break;
+      case 'org-offer:sign':
+      case 'org-renew:renew': {
+        const st = this.orgState(e.orgId!);
+        st.deal = { from: e.day + 1, left: ORG.weekdays, lines: e.orgLines!.map((l) => ({ ...l })), done: 0, missed: 0, earned: 0 };
+        if (e.id === 'org-renew') st.renewals += 1;
+        break;
+      }
+      case 'org-offer:decline':
+        this.orgState(e.orgId!).ban = e.day + ORG.declineDays;
+        break;
       case 'blogger:treat':
         this.spend(EVENTS.blogger.cost);
         this.effects.push({ type: 'blogger', day: e.day + 1, success: this.eventRng.chance(EVENTS.blogger.success) });
@@ -2032,8 +2054,8 @@ export class Simulation {
         this.contractStrike();
         continue;
       }
-      // Обеды для заказа готовят партией — вдвое быстрее, чем по одному
-      const prep = Math.ceil((e.qty * cafe.serviceMinutes * 0.5) / cafe.counters);
+      // Обеды для заказа готовят партией — вдвое быстрее, чем по одному (за стойкой никого — готовит один человек, а не бесконечно)
+      const prep = Math.ceil((e.qty * cafe.serviceMinutes * 0.5) / Math.max(1, cafe.counters));
       cafe.prepUntil = Math.floor(minute) + prep;
       const t = cafe.today;
       const name = itemName(e.itemId, cafe.own);
@@ -2099,6 +2121,141 @@ export class Simulation {
       this.contractBan = this.day + ct.banDays;
       (t.events ??= []).push(tr`🤝 «Север» расторг договор: в\u00a011:00 кафе было закрыто уже ${c.strikes}\u00a0раза`);
     } else (t.events ??= []).push(tr`🤝 Заказ «Севера» сорван: в\u00a011:00 кафе закрыто, продукты пропали. Ещё срыв\u00a0— и\u00a0договор расторгнут`);
+  }
+
+  // ——— Клиенты района ———
+
+  /** Организации, чьи здания есть в районе этой точки */
+  get orgIds(): OrgId[] {
+    return ORG_IDS.filter((id) => DISTRICTS[this.district].places.some((p) => p.id === ORGS[id].placeId));
+  }
+
+  orgState(id: OrgId): OrgState {
+    return (this.orgs[id] ??= newOrgState());
+  }
+
+  /** Сколько сотрудников организации знают о точке (доля от 0 до 1) */
+  orgAware(id: OrgId): number {
+    const staff = this.residents.filter((r) => r.workId === ORGS[id].placeId);
+    return staff.length ? staff.filter((r) => r.aware).length / staff.length : 0;
+  }
+
+  /** Что организация закажет из нынешнего меню: по строке на вид, самое ходовое (первое в меню). null — нечего заказать */
+  orgLines(id: OrgId, renewals = this.orgs[id]?.renewals ?? 0): OrgLine[] | null {
+    const def = ORGS[id];
+    const grow = Math.min(ORG.maxGrow, renewals * ORG.grow);
+    const out: OrgLine[] = [];
+    for (const l of def.lines) {
+      const item =
+        (l.kind === 'lunch' ? this.cafe.menu.find((m) => m.id === 'lunch') : undefined) ?? this.cafe.menu.find((m) => m.kind === l.kind && !m.bakery);
+      if (!item) return null;
+      out.push({ itemId: item.id, name: item.name, qty: l.qty + grow, price: item.price, cost: Math.round(recipeCost(item.id) * 100) / 100 });
+    }
+    return out;
+  }
+
+  /** Утро: деньги за прошлые заказы, закупка под сегодняшние, конец срока, новые предложения */
+  private runOrgs(): void {
+    if (this.host) return;
+    const t = this.cafe.today;
+    const wd = weekday(this.day);
+    for (const id of this.orgIds) {
+      const st = this.orgs[id];
+      if (!st) continue;
+      const def = ORGS[id];
+      // Оплата с задержкой: пришли деньги за отгруженное
+      const due = st.owed.filter((o) => o.day <= this.day);
+      if (due.length) {
+        const sum = due.reduce((a, o) => a + o.amount, 0);
+        st.owed = st.owed.filter((o) => o.day > this.day);
+        this.cash += sum;
+        t.revenue += sum;
+        (t.events ??= []).push(tr`${def.icon} ${def.name} оплатила заказы: +${formatMoney(sum)}`);
+      }
+      const deal = st.deal;
+      if (!deal || this.day < deal.from) continue;
+      if (deal.left <= 0) {
+        if (st.trust >= ORG.trust.renew && this.pendingEvent) continue;
+        st.deal = null;
+        (t.events ??= []).push(tr`${def.icon} ${def.name}: договор закончился, ${deal.done} заказов, +${formatMoney(deal.earned)}`);
+        // Без срывов (или почти) — предлагают продлить и берут больше
+        const grown = st.trust >= ORG.trust.renew ? this.orgLines(id, st.renewals + 1) : null;
+        if (grown) this.startEvent({ id: 'org-renew', day: this.day, orgId: id, orgLines: grown, pay: dayPay(def, grown, this.day + 1), ingredientCost: dayCost(def, grown, this.day + 1) });
+        continue;
+      }
+      if (wd > 4) continue;
+      deal.left -= 1;
+      const cost = dayCost(def, deal.lines, this.day);
+      this.cash -= cost;
+      t.purchases += cost;
+      t.orderCost = (t.orderCost ?? 0) + cost;
+      const lines = deal.lines.map((l) => ({ itemId: l.itemId, qty: lineQty(def, l, this.day) }));
+      this.effects.push({ type: 'org-order', day: this.day, minute: def.minute, org: id, lines, pay: dayPay(def, deal.lines, this.day) });
+    }
+    this.offerOrg();
+  }
+
+  /** Предложение договора: сотрудники уже знают о точке, договора нет, не в обиде. Одно предложение за утро */
+  private offerOrg(): void {
+    if (this.pendingEvent || !this.cafe.opened || this.day < this.openedDay + ORG.fromDay) return;
+    for (const id of this.orgIds) {
+      const st = this.orgs[id];
+      if (st?.deal || this.day < (st?.ban ?? 0)) continue;
+      if (this.orgAware(id) < ORG.aware) continue;
+      const lines = this.orgLines(id);
+      if (!lines) continue;
+      const def = ORGS[id];
+      this.orgState(id);
+      this.startEvent({ id: 'org-offer', day: this.day, orgId: id, orgLines: lines, pay: dayPay(def, lines, this.day + 1), ingredientCost: dayCost(def, lines, this.day + 1) });
+      return;
+    }
+  }
+
+  /** Заказ организации: вовремя — доверие растёт; закрыто, стойка занята дольше допуска или блюда нет — срыв */
+  private fulfilOrgOrders(minute: number): void {
+    for (const e of [...this.effects]) {
+      if (e.type !== 'org-order' || e.day !== this.day || minute < e.minute) continue;
+      this.effects.splice(this.effects.indexOf(e), 1);
+      const def = ORGS[e.org];
+      const st = this.orgState(e.org);
+      const cafe = this.cafe;
+      const t = cafe.today;
+      const missing = e.lines.find((l) => !cafe.hasItem(l.itemId));
+      const busy = cafe.prepUntil > Math.floor(minute) + def.grace;
+      const nobody = cafe.counters === 0;
+      if (!cafe.isOpenAt(minute) || nobody || busy || missing) {
+        st.trust = Math.max(0, st.trust - ORG.trust.miss);
+        if (st.deal) st.deal.missed += 1;
+        const why = !cafe.isOpenAt(minute) ? L('точка закрыта') : nobody ? L('за\u00a0стойкой никого') : busy ? L('стойка занята другим заказом') : tr`в\u00a0меню нет «${itemName(missing!.itemId, cafe.own)}»`;
+        if (st.trust < ORG.trust.drop) {
+          st.deal = null;
+          st.ban = this.day + ORG.banDays;
+          (t.events ??= []).push(tr`${def.icon} ${def.name} расторгла договор: заказ снова сорван (${why}). Месяц не\u00a0обратится`);
+        } else (t.events ??= []).push(tr`${def.icon} ${def.name}: заказ сорван, ${why}. Доверие ${st.trust} из\u00a0100`);
+        continue;
+      }
+      const qty = e.lines.reduce((a, l) => a + l.qty, 0);
+      const prep = Math.ceil((qty * cafe.serviceMinutes * 0.5) / cafe.counters);
+      cafe.prepUntil = Math.max(cafe.prepUntil, Math.floor(minute)) + prep;
+      st.trust = Math.min(100, st.trust + ORG.trust.ok);
+      for (const l of e.lines) {
+        t.sold[l.itemId] = (t.sold[l.itemId] ?? 0) + l.qty;
+        cafe.countItem(l.itemId, Math.round((e.pay * l.qty) / qty), 0);
+      }
+      if (st.deal) {
+        st.deal.done += 1;
+        st.deal.earned += e.pay;
+      }
+      const what = e.lines.map((l) => `${l.qty}\u00a0× ${itemName(l.itemId, cafe.own)}`).join(', ');
+      if (def.payDelay > 0) {
+        st.owed.push({ day: this.day + def.payDelay, amount: e.pay });
+        (t.events ??= []).push(tr`${def.icon} ${def.name}: ${what}. Оплата ${formatMoney(e.pay)} придёт через ${def.payDelay}\u00a0дней. Стойка была занята ${prep}\u00a0мин`);
+      } else {
+        this.cash += e.pay;
+        t.revenue += e.pay;
+        (t.events ??= []).push(tr`${def.icon} ${def.name}: ${what}, +${formatMoney(e.pay)}. Стойка была занята ${prep}\u00a0мин`);
+      }
+    }
   }
 
   /** Жалоба: вчерашний гость этой точки, которому визит запомнился хуже всех (оценка ниже порога) */

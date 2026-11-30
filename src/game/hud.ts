@@ -100,6 +100,7 @@ import { shareHall } from './shareHall';
 import { sound } from './sound';
 import { CHALLENGE, challengeUrl, resultIfFinished, savedResult, saveKeyFor, showChallengeResult } from './challenge';
 import { card, EVENTS } from '../sim/events';
+import { lineQty, ORG, ORGS } from '../sim/orgs';
 import cardKiosk from './art/cards/card-kiosk.webp';
 import cardCafe from './art/cards/card-cafe.webp';
 import cardBakery from './art/cards/card-bakery.webp';
@@ -1717,6 +1718,7 @@ export class Hud {
       <p class="hint-line" data-live="stock-warn"></p>
       ${this.rivalCard()}
       ${this.contractLine()}
+      ${this.orgsBlock()}
       ${this.laterLine()}
       ${this.bakeryBlock()}
       ${this.otherPoints()}
@@ -2217,7 +2219,31 @@ export class Hud {
     return tr`<p class="hint-line">🤝 Договор с «Севером»: ${c.qty} × ${name} в будни к 11:00, осталось заказов: ${c.left}${strikes}. В 11:00 кафе должно быть открыто.</p>`;
   }
 
-  /** Что решили раньше и что ещё впереди: проверка, договор с фермой */
+  /** Клиенты района: договоры организаций, доверие, деньги в пути; без договора — сколько сотрудников о тебе знает */
+  private orgsBlock(): string {
+    const sim = this.sim;
+    const ids = sim.orgIds;
+    if (!ids.length || !sim.cafe.opened) return '';
+    const day = dayNumber(sim.time);
+    const rows = ids.map((id) => {
+      const def = ORGS[id];
+      const st = sim.orgs[id];
+      const time = `${Math.floor(def.minute / 60)}:${String(def.minute % 60).padStart(2, '0')}`;
+      const owed = st?.owed.reduce((a, o) => a + o.amount, 0) ?? 0;
+      const wait = owed ? tr` · ждём оплату ${money(owed)}` : '';
+      const head = `${def.icon} <b>${def.name}</b>`;
+      if (st?.deal) {
+        const what = st.deal.lines.map((l) => `${lineQty(def, l, day)}\u00a0× ${l.name}`).join(', ');
+        return tr`<li>${head}: ${what} в\u00a0будни к\u00a0${time} · осталось заказов ${st.deal.left} · доверие ${st.trust}\u00a0из\u00a0100${wait}</li>`;
+      }
+      if (st && day < st.ban) return tr`<li>${head}: снова обратится через ${st.ban - day}\u00a0дн.${wait}</li>`;
+      const pct = Math.round(sim.orgAware(id) * 100);
+      return tr`<li>${head}: о\u00a0тебе знают ${pct}\u00a0% сотрудников, договор предложат от\u00a0${Math.round(ORG.aware * 100)}\u00a0%${wait}</li>`;
+    });
+    return `<div class="org-block"><h5>${L('Клиенты района')}</h5><ul class="org-list">${rows.join('')}</ul></div>`;
+  }
+
+  /** Что решили раньше и что ещё впереди: проверка, договор с фермой */
   private laterLine(): string {
     const sim = this.sim;
     const out: string[] = [];
