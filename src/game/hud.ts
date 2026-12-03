@@ -2074,6 +2074,16 @@ export class Hud {
   }
 
   /** Бариста: статус, дни недели, для почасового — часы и разовый вызов */
+  /** Свой бариста гостя (или ушёл к конкуренту — и гость тянется туда) */
+  private tieLine(r: Resident): string {
+    const t = r.tie;
+    if (!t) return '';
+    if (t.left !== undefined) return t.left > this.sim.today ? `<div class="taste">${L('Свой бариста ушёл к\u00a0конкуренту\u00a0— тянет туда')}</div>` : '';
+    const b = this.sim.cafe.staff.find((x) => x.id === t.staffId);
+    if (!b?.name || t.visits < STAFF.tieVisits) return '';
+    return tr`<div class="taste"><span>Свой бариста:</span> ${b.name}</div>`;
+  }
+
   /** Человек за стойкой: скорость с опытом, ставка, настроение, усталость */
   private personLine(st: Barista): string {
     if (st.residentId === undefined) return '';
@@ -2081,7 +2091,9 @@ export class Hud {
     const speed = Math.round(cafe.staffSpeed(st) * 100);
     const she = femaleName(st.name ?? '');
     const tired = cafe.isTired(st) ? (she ? tr` · <span class="warn-text">устала: ${st.streak}\u00a0дн. без выходного</span>` : tr` · <span class="warn-text">устал: ${st.streak}\u00a0дн. без выходного</span>`) : '';
-    return tr`<small>скорость ${speed}\u00a0% · опыт ${st.xp ?? 0}\u00a0дн. · ${money(cafe.staffRate(st))}/ч · ${moodLabel(st.mood ?? STAFF.mood.start, she)}${tired}</small>`;
+    const tied = this.sim.tiedGuests(st.id).length;
+    const own = tied ? tr` · своих гостей ${tied}` : '';
+    return tr`<small>скорость ${speed}\u00a0% · опыт ${st.xp ?? 0}\u00a0дн. · ${money(cafe.staffRate(st))}/ч · ${moodLabel(st.mood ?? STAFF.mood.start, she)}${own}${tired}</small>`;
   }
 
   /** Кандидаты в бариста: жители района, их скорость, ставка и когда свободны */
@@ -3490,7 +3502,8 @@ export class Hud {
     return tr`<div class="character">
         ${traits.length ? `<div class="traits">${traits.map((t) => `<span class="badge">${t}</span>`).join('')}</div>` : ''}
         <div class="taste"><span>Вкус:</span> ${taste}</div>
-        ${memory ? tr`<div class="taste"><span>Помнит о твоём кафе:</span></div><ul class="memory">${memory}</ul>` : ''}
+        ${memory ? tr`<div class="taste"><span>Помнит о твоём кафе:</span></div><ul class="memory">${memory}</ul>` : ''}
+        ${this.tieLine(r)}
       </div>`;
   }
 }

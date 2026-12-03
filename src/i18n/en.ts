@@ -1682,5 +1682,14 @@ export const EN: Record<string, string> = {
  "неспешная": "unhurried",
  "довольна": "happy",
  "настроение так себе": "so-so mood",
- "недовольна": "unhappy"
+ "недовольна": "unhappy",
+ "Свой бариста ушёл к конкуренту — тянет туда": "Their barista left for the competitor; drawn there now",
+ "<div class=\"taste\"><span>Свой бариста:</span> {0}</div>": "<div class=\"taste\"><span>Their barista:</span> {0}</div>",
+ " · своих гостей {0}": " · own regulars {0}",
+ "<small>скорость {0} % · опыт {1} дн. · {2}/ч · {3}{4}{5}</small>": "<small>speed {0}% · experience {1} d · {2}/h · {3}{4}{5}</small>",
+ "<div class=\"character\">\n        {0}\n        <div class=\"taste\"><span>Вкус:</span> {1}</div>\n        {2}\n        {3}\n      </div>": "<div class=\"character\">\n        {0}\n        <div class=\"taste\"><span>Taste:</span> {1}</div>\n        {2}\n        {3}\n      </div>",
+ "{0} зовёт к себе и обещает больше. {1} Удержать можно прибавкой: {2}/ч.{3}{4}": "{0} is offering more. {1} A raise could keep them: {2}/h.{3}{4}",
+ " Для {0} постоянных гостей это «свой» бариста — часть уйдёт следом.": " For {0} regulars this is “their” barista; some will follow.",
+ "🧑‍🍳 {0} ушла к конкуренту, за ней потянулись постоянные гости: {1}": "🧑‍🍳 {0} left for the competitor, and regulars followed: {1}",
+ "🧑‍🍳 {0} ушёл к конкуренту, за ним потянулись постоянные гости: {1}": "🧑‍🍳 {0} left for the competitor, and regulars followed: {1}"
 };

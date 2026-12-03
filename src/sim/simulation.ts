@@ -115,6 +115,7 @@ export interface SaveData {
     entry: [number, number];
     visit: Resident['visit'];
     rivalVisit?: Resident['rivalVisit'];
+    tie?: Resident['tie'];
     activity: Resident['activity'];
     path: Point[];
     walking: boolean;
@@ -472,6 +473,7 @@ export class Simulation {
           entry: (listed ? [weekend ? 1 : 0, (weekend ? r.weekend : r.weekday).indexOf(r.entry)] : [2, r.schedule.indexOf(r.entry)]) as [number, number],
           visit: r.visit,
           rivalVisit: r.rivalVisit,
+          tie: r.tie,
           activity: r.activity,
           path: r.path,
           walking: r.walking,
@@ -543,6 +545,7 @@ export class Simulation {
         entry: list[s.entry[1]] ?? r.schedule[0],
         visit: s.visit,
         rivalVisit: s.rivalVisit ?? null,
+        tie: s.tie,
         activity: s.activity,
         path: s.path,
         walking: s.walking,
@@ -668,9 +671,11 @@ export class Simulation {
     return b !== null;
   }
 
-  fireBarista(id: number): void {
+  fireBarista(id: number, left = false): void {
     const b = this.cafe.staff.find((x) => x.id === id);
     if (!b) return;
+    // Уволил сам — свои гости скучают (ушёл к конкуренту — уже посчитано)
+    if (!left) this.staffLeft(id, false);
     this.cafe.fire(id);
     if (b.residentId !== undefined) (this.host ?? this).applyDaySchedules();
     const list = this.cafe.today.changes ?? [];
@@ -1116,8 +1121,14 @@ export class Simulation {
     const pP = offer.item ? Math.min(1, offer.p * this.boost * this.cozyPull(r, want) * special) : 0;
     // Фирменное блюдо по вкусу есть только здесь — конкурент переманивает вдвое реже
     const signature = offer.item && isDish(offer.item.id) && offer.match >= SIGNATURE_MATCH ? DISH_EFFECT.rivalPull : 1;
-    const pR = this.rivalChance(r, want, entry, minute) * signature;
-    return { offer, pP, pR };
+    let pR = this.rivalChance(r, want, entry, minute) * signature;
+    let pPp = pP;
+    // Ушёл свой бариста к конкуренту — пару недель тянет туда
+    if (r.tie?.left !== undefined && this.day < r.tie.left) {
+      pR = Math.min(1, pR * 2);
+      pPp = pP * 0.6;
+    }
+    return { offer, pP: pPp, pR };
   }
 
   /**
@@ -1249,7 +1260,7 @@ export class Simulation {
     const gain = (card ? 0.15 : 0.1) * Math.min(1.5, Math.max(0.3, 0.9 + 0.6 * rated.score));
     // Уютный зал привязывает сильнее: постоянные гости приходят всё чаще, потолок привязанности выше
     const cap = (card ? 0.5 : 0.4) + (hall ? INTERIOR.loyaltyCap * hall.cozyLevel : 0);
-    r.loyalty = Math.max(0, Math.min(cap, r.loyalty + gain + cozy));
+    r.loyalty = Math.max(0, Math.min(cap, r.loyalty + gain + cozy + this.serveTie(r)));
     r.lastVisit = this.day;
     this.noteRegular(r, true, undefined, itemId);
     // Карта лояльности: каждый N-й кофе — в подарок
@@ -2004,7 +2015,17 @@ export class Simulation {
       }
       case 'staff-poach:let': {
         const b = this.cafe.staff.find((x) => x.id === e.staffId);
-        if (b) this.fireBarista(b.id);
+        if (!b) break;
+        const followed = this.staffLeft(b.id, true);
+        this.fireBarista(b.id, true);
+        if (followed) {
+          const who = b.name ?? L('Бариста');
+          (this.cafe.today.events ??= []).push(
+            isFemale(who)
+              ? tr`🧑‍🍳 ${who} ушла к\u00a0конкуренту, за\u00a0ней потянулись постоянные гости: ${followed}`
+              : tr`🧑‍🍳 ${who} ушёл к\u00a0конкуренту, за\u00a0ним потянулись постоянные гости: ${followed}`,
+          );
+        }
         break;
       }
       case 'org-offer:decline':
@@ -2704,6 +2725,40 @@ export class Simulation {
     return out;
   }
 
+  /**
+   * Кто из людей за стойкой обслужил гостя: гость запоминает его. После STAFF.tieVisits визитов подряд — «свой»,
+   * и пока свой на смене, визит привязывает сильнее. Возвращает прибавку к привязанности.
+   */
+  private serveTie(r: Resident): number {
+    const working = this.cafe.staff.filter((b) => b.residentId !== undefined && this.cafe.isWorking(b));
+    if (!working.length) return 0;
+    const b = working[r.id % working.length];
+    const same = r.tie?.staffId === b.id;
+    r.tie = { staffId: b.id, visits: same ? (r.tie?.visits ?? 0) + 1 : 1 };
+    return r.tie.visits >= STAFF.tieVisits ? STAFF.tieBonus : 0;
+  }
+
+  /** Гости, для которых этот бариста — свой */
+  tiedGuests(staffId: number): Resident[] {
+    return this.residents.filter((r) => r.tie?.staffId === staffId && r.tie.visits >= STAFF.tieVisits);
+  }
+
+  /** Бариста ушёл: к конкуренту — часть своих гостей идёт за ним, остальные скучают. Сколько ушло */
+  private staffLeft(staffId: number, toRival: boolean): number {
+    let followed = 0;
+    for (const r of this.tiedGuests(staffId)) {
+      if (toRival && this.rng.chance(STAFF.followShare)) {
+        r.loyalty = Math.max(0, r.loyalty - STAFF.followLoss);
+        r.tie = { staffId: -1, visits: 0, left: this.day + STAFF.followDays };
+        followed += 1;
+      } else {
+        r.loyalty = Math.max(0, r.loyalty - STAFF.missLoss);
+        r.tie = undefined;
+      }
+    }
+    return followed;
+  }
+
   /** Утро: недовольного сотрудника зовёт конкурент — прибавка или уйдёт */
   private poachStaff(): void {
     if (this.pendingEvent || !this.rival || this.day < this.rival.opensDay) return;
@@ -2712,7 +2767,16 @@ export class Simulation {
       if (!this.eventRng.chance(STAFF.mood.poachChance)) continue;
       const rate = this.cafe.staffRate(b);
       const raised = Math.round((rate * (1 + STAFF.mood.raise)) / 10) * 10;
-      this.startEvent({ id: 'staff-poach', day: this.day, staffId: b.id, staffName: b.name, staffRate: raised, rivalName: this.rival.t.name, tired: this.cafe.isTired(b) });
+      this.startEvent({
+        id: 'staff-poach',
+        day: this.day,
+        staffId: b.id,
+        staffName: b.name,
+        staffRate: raised,
+        rivalName: this.rival.t.name,
+        tired: this.cafe.isTired(b),
+        tied: this.tiedGuests(b.id).length,
+      });
       return;
     }
   }

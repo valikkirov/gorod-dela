@@ -98,6 +98,11 @@ export interface Resident {
   visit: Visit | null;
   /** Ушёл к конкуренту: until — когда уйдёт от него (null — ещё идёт туда) */
   rivalVisit: { until: number | null; dwell: number } | null;
+  /**
+   * «Свой» бариста: кто обслуживал этого гостя и сколько раз подряд (staff.ts).
+   * left — бариста ушёл к конкуренту, и гость до этого дня тоже тянется туда.
+   */
+  tie?: { staffId: number; visits: number; left?: number };
   activity: Activity;
   path: Point[];
   walking: boolean;

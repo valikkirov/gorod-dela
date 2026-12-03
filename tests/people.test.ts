@@ -128,4 +128,70 @@ describe('Персонал из жителей района', () => {
     expect(now.entry.placeId).toBe(was.entry.placeId);
     expect(now.entry.start).toBe(was.entry.start);
   });
+
+  it('гость, которого трижды обслужил один бариста, считает его своим; ушёл к конкуренту — часть гостей тянется туда', () => {
+    const s = cafe(13);
+    const c = s.staffCandidates()[0];
+    s.hireCandidate('hourly', c.residentId);
+    const b = s.cafe.staff[0];
+    // Привязываем десяток гостей напрямую: три визита подряд к этому бариста
+    const guests = s.residents.filter((r) => r.id !== c.residentId).slice(0, 10);
+    for (const r of guests) {
+      r.tie = { staffId: b.id, visits: STAFF.tieVisits };
+      r.loyalty = 0.35;
+    }
+    expect(s.tiedGuests(b.id).length).toBe(10);
+    // Конкурент переманил, отпустили
+    b.mood = 0;
+    let done = false;
+    for (let i = 0; i < 40 && !done; i++) {
+      s.advance(DAY / 4);
+      const e = s.pendingEvent;
+      if (e?.id === 'staff-poach') {
+        expect(e.tied).toBeGreaterThanOrEqual(10);
+        s.chooseEvent('let');
+        done = true;
+      } else if (e) s.chooseEvent(card(e).fallback);
+      b.mood = 0;
+      s.advance((DAY * 3) / 4);
+    }
+    expect(done).toBe(true);
+    const followed = guests.filter((r) => r.tie?.left !== undefined);
+    expect(followed.length).toBeGreaterThan(0);
+    expect(followed.length).toBeLessThan(10);
+    for (const r of followed) expect(r.loyalty).toBeLessThan(0.35);
+    for (const r of guests.filter((g) => !followed.includes(g))) expect(r.tie).toBeUndefined();
+    // Тех, кого тянет к конкуренту, мы теряем чаще
+    expect(s.tiedGuests(b.id).length).toBe(0);
+  }, 120_000);
+
+  it('уволил сам — свои гости только скучают, никто не уходит к конкуренту', () => {
+    const s = cafe(13);
+    const c = s.staffCandidates()[0];
+    s.hireCandidate('hourly', c.residentId);
+    const b = s.cafe.staff[0];
+    const guests = s.residents.filter((r) => r.id !== c.residentId).slice(0, 5);
+    for (const r of guests) {
+      r.tie = { staffId: b.id, visits: STAFF.tieVisits };
+      r.loyalty = 0.3;
+    }
+    s.fireBarista(b.id);
+    for (const r of guests) {
+      expect(r.tie).toBeUndefined();
+      expect(r.loyalty).toBeCloseTo(0.3 - STAFF.missLoss);
+    }
+  });
+
+  it('гости запоминают, кто их обслуживает: за день работы у бариста появляются знакомые', () => {
+    const s = cafe(13);
+    const c = s.staffCandidates().find((x) => x.kind !== 'student' && x.kind !== 'pensioner') ?? s.staffCandidates()[0];
+    s.hireCandidate('shift', c.residentId);
+    for (const r of s.residents) r.aware = true;
+    s.advance(DAY * 3);
+    const b = s.cafe.staff[0];
+    expect(s.residents.some((r) => r.tie?.staffId === b.id)).toBe(true);
+    // Сохранение помнит связь
+    const r2 = Simulation.restore(JSON.parse(JSON.stringify(s.serialize())))!;
+    expect(r2.residents.filter((r) => r.tie).length).toBe(s.residents.filter((r) => r.tie).length);
+  }, 120_000);
 });

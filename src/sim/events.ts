@@ -104,6 +104,8 @@ export interface PendingEvent {
   staffRate?: number;
   rivalName?: string;
   tired?: boolean;
+  /** Сколько постоянных гостей считают его своим */
+  tied?: number;
 }
 
 /** На что жалуется гость: из того, как ему запомнился вчерашний визит */
@@ -287,7 +289,7 @@ export function card(e: PendingEvent): EventCard {
       return {
         icon: '🧑‍🍳',
         title: tr`${name} думает уйти`,
-        text: tr`${e.rivalName ?? L('Конкурент')} зовёт к\u00a0себе и\u00a0обещает больше. ${why} Удержать можно прибавкой: ${money(e.staffRate!)}/ч.${e.tired ? tr` И\u00a0дай выходной\u00a0— иначе через неделю всё повторится.` : ''}`,
+        text: tr`${e.rivalName ?? L('Конкурент')} зовёт к\u00a0себе и\u00a0обещает больше. ${why} Удержать можно прибавкой: ${money(e.staffRate!)}/ч.${e.tired ? tr` И\u00a0дай выходной\u00a0— иначе через неделю всё повторится.` : ''}${e.tied ? tr` Для ${e.tied} постоянных гостей это «свой» бариста\u00a0— часть уйдёт следом.` : ''}`,
         stake: L('Опытный человек за\u00a0стойкой работает быстрее новичка'),
         options: [
           { id: 'raise', label: L('Прибавить'), hint: tr`${money(e.staffRate!)}/ч, настроение +25` },
