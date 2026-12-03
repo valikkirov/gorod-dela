@@ -1,6 +1,6 @@
 import { heldInMetro } from './commute';
 import { canPlace, FINISH_SLOTS, SEASON_SLOTS, furniture, type FurnitureId, hallStyle, Interior, INTERIOR, preset, type PresetId, styleName, styleSet, type StyleId } from './interior';
-import { Cafe, CATALOG, hours24, ownerShiftText, scheduleText, validWindow, weekHoursText, type DayHours, type StaffSchedule, MAX_QUEUE, MARKDOWN_DEFAULT, SPECIALTY, type CafeSave, type Change, type Markdown, type Contract, type DayReport, type RejectReason, type MenuItem } from './cafe';
+import { Cafe, CATALOG, hours24, ownerShiftText, scheduleText, windowOn, type Barista, validWindow, weekHoursText, type DayHours, type StaffSchedule, MAX_QUEUE, MARKDOWN_DEFAULT, SPECIALTY, type CafeSave, type Change, type Markdown, type Contract, type DayReport, type RejectReason, type MenuItem } from './cafe';
 import { emptyHistory, LOAN, LOAN_LABEL, LOAN_TERMS, weeklyPayment, type Loan, type LoanHistory, type Offer as LoanOffer, type LoanSource } from './loans';
 import { DISH_EFFECT, isDish, SIGNATURE_MATCH, type AddInId, type BaseId } from './dishes';
 import { tasteMatch } from './character';
@@ -18,6 +18,7 @@ import { addNote, LOYAL, newsLine, STATUS_WINDOW, pickRegulars, statusOf, type R
 import { FIRST_STEPS, STEP_GUESTS, STEP_REVENUE, type StepId } from './firstSteps';
 import { MILESTONES, upgrade, UPGRADE_EFFECT, type MilestoneId, type UpgradeId } from './milestones';
 import { card, EVENTS, resultLine, supplierPrice, type EventId, type PendingEvent } from './events';
+import { candidateTraits, STAFF, type Candidate } from './staff';
 import { dayCost, dayPay, lineQty, newOrgState, ORG, ORG_IDS, ORGS, PREPAY_DAYS, type OrgId, type OrgLine, type OrgState } from './orgs';
 import { PARK_SKIP, rollWeather, toSummer, toWinter, windFor, type Weather } from './weather';
 import { HOLIDAY, type HolidayDay } from './holiday';
@@ -463,10 +464,12 @@ export class Simulation {
       loanHistory: this.loanHistory,
       residents: this.residents.map((r) => {
         const weekend = r.weekend.includes(r.entry);
+        const listed = weekend || r.weekday.includes(r.entry);
         return {
           pos: r.pos,
           placeId: r.placeId,
-          entry: [weekend ? 1 : 0, (weekend ? r.weekend : r.weekday).indexOf(r.entry)] as [number, number],
+          // 2 — своё расписание на сегодня (работа у игрока, пятница с друзьями): номер занятия в нём
+          entry: (listed ? [weekend ? 1 : 0, (weekend ? r.weekend : r.weekday).indexOf(r.entry)] : [2, r.schedule.indexOf(r.entry)]) as [number, number],
           visit: r.visit,
           rivalVisit: r.rivalVisit,
           activity: r.activity,
@@ -533,7 +536,7 @@ export class Simulation {
     sim.applyDaySchedules();
     d.residents.forEach((s, i) => {
       const r = sim.residents[i];
-      const list = s.entry[0] ? r.weekend : r.weekday;
+      const list = s.entry[0] === 2 ? r.schedule : s.entry[0] ? r.weekend : r.weekday;
       Object.assign(r, {
         pos: s.pos,
         placeId: s.placeId,
@@ -669,6 +672,7 @@ export class Simulation {
     const b = this.cafe.staff.find((x) => x.id === id);
     if (!b) return;
     this.cafe.fire(id);
+    if (b.residentId !== undefined) (this.host ?? this).applyDaySchedules();
     const list = this.cafe.today.changes ?? [];
     const hired = list.findIndex((c) => c.key === `staff:${id}`);
     // Нанял и уволил в тот же день — в истории ничего не было
@@ -837,7 +841,9 @@ export class Simulation {
 
   /** Сколько гостей сейчас внутри кафе: в очереди и за столиками */
   get guestsInside(): number {
-    return this.residents.filter((r) => r.placeId === this.shopId && !r.walking).length;
+    // Свой бариста за стойкой — не гость
+    const staff = new Set(this.cafe.staff.map((b) => b.residentId));
+    return this.residents.filter((r) => r.placeId === this.shopId && !r.walking && !staff.has(r.id)).length;
   }
 
   /** Место в районе этой точки */
@@ -867,6 +873,8 @@ export class Simulation {
     this.groupOf.clear();
     this.rival = null;
     if (!host.guests.includes(this)) host.guests.push(this);
+    // Нанятые жители гостевой точки тоже ходят на работу — их водит главная
+    if (this.cafe.staff.some((b) => b.residentId !== undefined)) host.applyDaySchedules();
   }
 
   /** Гостевая точка: жителей ведёт главная */
@@ -1451,6 +1459,7 @@ export class Simulation {
     this.resolveLater();
     this.runContract();
     this.runOrgs();
+    this.poachStaff();
     this.rollEvent();
   }
 
@@ -1648,6 +1657,8 @@ export class Simulation {
   // ——— Деньги ———
 
   private closeDay(nextDay: number): void {
+    // Персонал: опыт, серия без выходных, настроение
+    this.cafe.endStaffDay();
     // Если кафе работает через полночь, гости остаются — день меняется только в отчёте
     if (!this.cafe.isOpenAt(0)) for (const id of this.cafe.flush()) this.dropVisit(this.residents[id], 'closed');
     // Конец дня: скоропорт — в списание, автозаказ — на утро
@@ -1981,6 +1992,19 @@ export class Simulation {
         const st = this.orgState(e.orgId!);
         st.deal = { from: e.day + 1, left: ORG.weekdays, lines: e.orgLines!.map((l) => ({ ...l })), done: 0, missed: 0, earned: 0 };
         if (e.id === 'org-renew') st.renewals += 1;
+        break;
+      }
+      case 'staff-poach:raise': {
+        const b = this.cafe.staff.find((x) => x.id === e.staffId);
+        if (b) {
+          b.rate = e.staffRate!;
+          b.mood = Math.min(100, (b.mood ?? STAFF.mood.start) + STAFF.mood.raiseMood);
+        }
+        break;
+      }
+      case 'staff-poach:let': {
+        const b = this.cafe.staff.find((x) => x.id === e.staffId);
+        if (b) this.fireBarista(b.id);
         break;
       }
       case 'org-offer:decline':
@@ -2608,12 +2632,101 @@ export class Simulation {
   }
 
   /** Будни или выходные: каждому жителю — расписание на сегодня */
-  private applyDaySchedules(): void {
+  applyDaySchedules(): void {
     this.cafe.day = this.day;
     this.cafe.weekday = weekday(this.day);
     const weekend = isWeekend(this.day);
     for (const r of this.residents) r.schedule = weekend ? r.weekend : r.weekday;
     if (this.cafe.weekday === FRIENDS.weekday) this.fridayPlans();
+    this.staffRoutines();
+  }
+
+  /**
+   * Нанятые жители ходят на работу: в свой рабочий день — из дома к точке к началу смены, после — домой.
+   * Жителями управляет точка, которая их водит (своя и гостевые точки на этой карте).
+   */
+  private staffRoutines(): void {
+    if (this.host) return;
+    const wd = weekday(this.day);
+    for (const point of [this, ...this.guests]) {
+      const cafe = point.cafe;
+      for (const b of cafe.staff) {
+        if (b.residentId === undefined) continue;
+        const r = this.residents[b.residentId];
+        if (!r) continue;
+        const w = point.staffWindow(b, wd);
+        if (!w) continue;
+        r.schedule = [
+          { start: 0, placeId: r.homeId, activity: 'home' },
+          { start: Math.max(1, w.from - 20), placeId: point.shopId, activity: 'work' },
+          { start: Math.min(MINUTES_PER_DAY - 1, w.to), placeId: r.homeId, activity: 'home' },
+        ];
+      }
+    }
+  }
+
+  /** Окно работы человека в этот день недели: по графику, в часы точки и в его свободное время. null — не выходит */
+  staffWindow(b: Barista, wd: number): { from: number; to: number } | null {
+    const cafe = this.cafe;
+    const h = cafe.hoursOn(wd);
+    if (!h || !b.schedule.days[wd]) return null;
+    let from: number;
+    let to: number;
+    if (b.contract === 'shift') {
+      from = h.openAt;
+      to = Math.min(h.closeAt, h.openAt + ECONOMY.shiftHours * 60);
+    } else {
+      const w = windowOn(b.schedule, wd);
+      if (!w) return null;
+      from = Math.max(w.from, h.openAt);
+      to = Math.min(w.to, h.closeAt);
+    }
+    if (b.avail?.weekdayFrom !== undefined && wd < 5) from = Math.max(from, b.avail.weekdayFrom);
+    if (b.avail?.to !== undefined) to = Math.min(to, b.avail.to);
+    return to > from ? { from, to: Math.min(to, MINUTES_PER_DAY - 1) } : null;
+  }
+
+  /** Кто сейчас ищет работу: жители района, у которых есть свободное время. Каждый день и после каждого найма — новые */
+  staffCandidates(): Candidate[] {
+    const owner = this.host ?? this;
+    const taken = new Set<number>();
+    for (const p of [owner, ...owner.guests]) for (const b of p.cafe.staff) if (b.residentId !== undefined) taken.add(b.residentId);
+    const pool = owner.residents.filter(
+      (r) => STAFF.kinds.includes(r.kind) && r.homeId !== 'metro' && !taken.has(r.id) && !owner.regularById.has(r.id),
+    );
+    const rng = new Rng((this.seed * 31 + this.day * 7919 + this.cafe.nextStaffId * 104729) >>> 0);
+    const out: Candidate[] = [];
+    const left = [...pool];
+    while (out.length < STAFF.candidates && left.length) {
+      const r = left.splice(rng.int(0, left.length - 1), 1)[0];
+      out.push({ residentId: r.id, name: r.name, kind: r.kind, ...candidateTraits(this.seed, r.id, r.kind) });
+    }
+    return out;
+  }
+
+  /** Утро: недовольного сотрудника зовёт конкурент — прибавка или уйдёт */
+  private poachStaff(): void {
+    if (this.pendingEvent || !this.rival || this.day < this.rival.opensDay) return;
+    for (const b of this.cafe.staff) {
+      if (b.residentId === undefined || (b.mood ?? STAFF.mood.start) >= STAFF.mood.poachBelow) continue;
+      if (!this.eventRng.chance(STAFF.mood.poachChance)) continue;
+      const rate = this.cafe.staffRate(b);
+      const raised = Math.round((rate * (1 + STAFF.mood.raise)) / 10) * 10;
+      this.startEvent({ id: 'staff-poach', day: this.day, staffId: b.id, staffName: b.name, staffRate: raised, rivalName: this.rival.t.name, tired: this.cafe.isTired(b) });
+      return;
+    }
+  }
+
+  /** Нанять жителя из кандидатов */
+  hireCandidate(contract: Contract, residentId: number): boolean {
+    const c = this.staffCandidates().find((x) => x.residentId === residentId);
+    if (!c) return false;
+    const b = this.cafe.hire(contract, { residentId: c.residentId, name: c.name, skill: c.skill, rate: c.rate, avail: c.avail });
+    if (!b) return false;
+    this.note(`staff:${b.id}`, tr`Нанят: ${c.name}`, undefined, contract === 'shift' ? L('на смену') : L('почасово'));
+    // Сегодня же идёт на работу (если по графику)
+    (this.host ?? this).applyDaySchedules();
+    return true;
   }
 
   /** Пятница: у компании друзей общий вечер — собираются в одно время, потом расходятся по домам */

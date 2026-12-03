@@ -1,3 +1,4 @@
+import { STAFF, type Avail, moodTarget, shiftPrice } from './staff';
 import { Interior, type Layout, preset } from './interior';
 import { hm, MINUTES_PER_DAY } from './clock';
 import { CURRENCY, ECONOMY, EQUIPMENT, equipmentFor, PREMISES, type Currency, type EquipmentId, type Premises, type PremisesId } from './economy';
@@ -298,6 +299,20 @@ export interface Barista {
   shiftMinutes: number;
   /** Сменный: оплачена ли текущая смена */
   shiftPaid: boolean;
+  // ——— Человек (staff.ts). Нет residentId — безымянный бариста из старой версии: всё как раньше ———
+  residentId?: number;
+  name?: string;
+  /** Скорость (1 — как раньше) и ставка ₽/ч */
+  skill?: number;
+  rate?: number;
+  avail?: Avail;
+  /** Отработанных дней — опыт */
+  xp?: number;
+  /** Дней подряд без выходного */
+  streak?: number;
+  mood?: number;
+  /** Выходил ли сегодня (для опыта и усталости) */
+  workedToday?: boolean;
 }
 
 export const ALL_DAYS = (): boolean[] => new Array<boolean>(7).fill(true);
@@ -474,7 +489,7 @@ export class Cafe {
   prepUntil = -1;
   /** Цена в момент продажи (счастливые часы) — подставляет симуляция */
   pricing: (price: number, minute: number) => number = (p) => p;
-  private nextStaffId = 1;
+  nextStaffId = 1;
   /** Календарный день и день недели — их выставляет симуляция */
   day = 1;
   weekday = 0;
@@ -803,7 +818,7 @@ export class Cafe {
     return true;
   }
 
-  hire(contract: Contract): Barista | null {
+  hire(contract: Contract, person?: Pick<Barista, 'residentId' | 'name' | 'skill' | 'rate' | 'avail'>): Barista | null {
     if (this.staff.length >= this.premises.maxBaristas) return null;
     // По умолчанию — каждый день; почасовой — на все часы работы кафе, игрок сужает окно до пиков
     const b: Barista = {
@@ -815,6 +830,7 @@ export class Cafe {
       shiftMinutes: 0,
       shiftPaid: false,
     };
+    if (person?.residentId !== undefined) Object.assign(b, person, { xp: 0, streak: 0, mood: STAFF.mood.start });
     this.staff.push(b);
     return b;
   }
@@ -853,9 +869,52 @@ export class Cafe {
   isWorking(b: Barista): boolean {
     // Разовое решение на сегодня — вызвать почасового или отпустить любого (отгул)
     if (b.override && b.override.day === this.day && !b.override.on) return false;
+    // Человек свободен не всегда: студент в будни после пар, пенсионер до вечера
+    if (!this.availableNow(b)) return false;
     if (b.contract === 'shift') return b.shiftActive && b.shiftMinutes < ECONOMY.shiftHours * 60;
     if (b.override && b.override.day === this.day) return b.override.on;
     return this.scheduledNow(b);
+  }
+
+  /** Может ли человек работать в эту минуту (студент — после пар, пенсионер — до вечера) */
+  availableNow(b: Barista, minute = this.nowMinute): boolean {
+    const a = b.avail;
+    if (!a) return true;
+    const m = Math.floor(minute) % MINUTES_PER_DAY;
+    if (a.weekdayFrom !== undefined && this.weekday < 5 && m < a.weekdayFrom) return false;
+    if (a.to !== undefined && m >= a.to) return false;
+    return true;
+  }
+
+  /** Устал: STAFF.tiredStreak дней подряд без выходного */
+  isTired(b: Barista): boolean {
+    return (b.streak ?? 0) >= STAFF.tiredStreak;
+  }
+
+  /** Скорость человека сейчас: своя + опыт, усталость отнимает */
+  staffSpeed(b: Barista): number {
+    if (b.residentId === undefined) return 1;
+    const skill = (b.skill ?? 1) + Math.min(STAFF.xpMax, (b.xp ?? 0) * STAFF.xpPerDay);
+    return skill * (this.isTired(b) ? STAFF.tiredSpeed : 1);
+  }
+
+  /** Ставка в час (безымянный — рыночная из экономики) */
+  staffRate(b: Barista): number {
+    return b.rate ?? ECONOMY.baristaWagePerHour;
+  }
+
+  /** Конец дня у персонала: опыт за отработанный день, серия без выходных, настроение */
+  endStaffDay(): void {
+    for (const b of this.staff) {
+      if (b.residentId === undefined) continue;
+      if (b.workedToday) {
+        b.xp = (b.xp ?? 0) + 1;
+        b.streak = (b.streak ?? 0) + 1;
+      } else b.streak = 0;
+      b.workedToday = false;
+      const mood = b.mood ?? STAFF.mood.start;
+      b.mood = Math.round(mood + (moodTarget(this.staffRate(b), this.isTired(b)) - mood) * STAFF.mood.toward);
+    }
   }
 
   /** Сколько бариста сейчас за стойкой */
@@ -865,7 +924,10 @@ export class Cafe {
 
   /** Минут на одного гостя у одного «места за стойкой» */
   get serviceMinutes(): number {
-    const base = this.baristas > 0 ? 2 : 4;
+    // Средняя скорость тех, кто за стойкой: быстрый бариста обслуживает за меньшее время
+    const working = this.staff.filter((b) => this.isWorking(b));
+    const speed = working.length ? working.reduce((a, b) => a + this.staffSpeed(b), 0) / working.length : 1;
+    const base = this.baristas > 0 ? 2 / speed : 4;
     const terminal = this.has('terminal') ? UPGRADE_EFFECT.terminalService : 1;
     return (this.has('machine') ? base * UPGRADE_EFFECT.machineService : base) * terminal * this.serviceFactor * this.menuSlowdown;
   }
@@ -999,14 +1061,17 @@ export class Cafe {
     const shiftHourly = ECONOMY.shiftWage / (ECONOMY.shiftHours * 60);
     for (const b of this.staff) {
       if (!this.isWorking(b)) continue;
+      b.workedToday = true;
+      // Смена — у человека своя цена: дороже ставка, дороже смена
+      const k = this.staffRate(b) / ECONOMY.baristaWagePerHour;
       if (b.contract === 'hourly') {
-        this.wagesToday += (ECONOMY.baristaWagePerHour * (1 + night)) / 60;
+        this.wagesToday += (this.staffRate(b) * (1 + night)) / 60;
       } else {
         if (!b.shiftPaid) {
-          this.wagesToday += ECONOMY.shiftWage;
+          this.wagesToday += shiftPrice(ECONOMY.shiftWage, this.staffRate(b), ECONOMY.baristaWagePerHour);
           b.shiftPaid = true;
         }
-        this.wagesToday += shiftHourly * night;
+        this.wagesToday += shiftHourly * k * night;
         b.shiftMinutes += 1;
       }
     }

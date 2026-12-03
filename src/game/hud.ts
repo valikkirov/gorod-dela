@@ -90,6 +90,7 @@ const FIRST_DECISION: Record<string, string> = {
   'staff-to': 'schedule_changed',
   'staff-day': 'schedule_changed',
   'hire-hourly': 'staff_hired',
+  'hire-c': 'staff_hired',
   'hire-shift': 'staff_hired',
   order: 'stock_changed',
   'keep-up': 'stock_changed',
@@ -101,6 +102,7 @@ import { sound } from './sound';
 import { CHALLENGE, challengeUrl, resultIfFinished, savedResult, saveKeyFor, showChallengeResult } from './challenge';
 import { card, EVENTS } from '../sim/events';
 import { lineQty, ORG, ORGS } from '../sim/orgs';
+import { moodLabel, shiftPrice, skillLabel, STAFF } from '../sim/staff';
 import cardKiosk from './art/cards/card-kiosk.webp';
 import cardCafe from './art/cards/card-cafe.webp';
 import cardBakery from './art/cards/card-bakery.webp';
@@ -1054,6 +1056,9 @@ export class Hud {
       case 'card':
         sim.setLoyaltyCard(!sim.marketing.loyaltyCard);
         break;
+      case 'hire-c':
+        sim.hireCandidate(btn.dataset.contract === 'shift' ? 'shift' : 'hourly', Number(item));
+        break;
       case 'hire-shift':
         sim.hireBarista('shift');
         break;
@@ -1769,11 +1774,9 @@ export class Hud {
       <ul class="menu staff">${staffRows}</ul>
       ${
         cafe.staff.length < cafe.premises.maxBaristas
-          ? tr`<div class="hire">
-        <button class="small" data-action="hire-shift">На смену · ${money(ECONOMY.shiftWage)}</button>
-        <button class="small" data-action="hire-hourly">Почасово · ${money(ECONOMY.baristaWagePerHour)}/ч</button>
-      </div>
-      <small>Смена — до ${ECONOMY.shiftHours} часов с открытия, платишь всю сумму в дни по графику. Почасовой работает в окне графика — сузь его до пиков.</small>`
+          ? tr`<h5 class="cand-head">Ищут работу</h5>
+      <ul class="menu candidates">${this.candidateRows()}</ul>
+      <small>Смена — до ${ECONOMY.shiftHours} часов с открытия, платишь всю сумму в дни по графику. Почасовой работает в окне графика — сузь его до пиков. Без выходных человек устаёт, недовольного переманит конкурент.</small>`
           : ''
       }
       <p class="wages">Сегодня на зарплату: <b data-live="wages"></b> <small>ночью (22:00–6:00) +20 %</small></p>`;
@@ -2071,6 +2074,37 @@ export class Hud {
   }
 
   /** Бариста: статус, дни недели, для почасового — часы и разовый вызов */
+  /** Человек за стойкой: скорость с опытом, ставка, настроение, усталость */
+  private personLine(st: Barista): string {
+    if (st.residentId === undefined) return '';
+    const cafe = this.sim.cafe;
+    const speed = Math.round(cafe.staffSpeed(st) * 100);
+    const she = femaleName(st.name ?? '');
+    const tired = cafe.isTired(st) ? (she ? tr` · <span class="warn-text">устала: ${st.streak}\u00a0дн. без выходного</span>` : tr` · <span class="warn-text">устал: ${st.streak}\u00a0дн. без выходного</span>`) : '';
+    return tr`<small>скорость ${speed}\u00a0% · опыт ${st.xp ?? 0}\u00a0дн. · ${money(cafe.staffRate(st))}/ч · ${moodLabel(st.mood ?? STAFF.mood.start, she)}${tired}</small>`;
+  }
+
+  /** Кандидаты в бариста: жители района, их скорость, ставка и когда свободны */
+  private candidateRows(): string {
+    const sim = this.sim;
+    const list = sim.staffCandidates();
+    if (!list.length) return `<li><small>${L('Сейчас никто не\u00a0ищет работу')}</small></li>`;
+    return list
+      .map((c) => {
+        const shift = shiftPrice(ECONOMY.shiftWage, c.rate, ECONOMY.baristaWagePerHour);
+        const she = femaleName(c.name);
+        const when = c.avail?.weekdayFrom !== undefined ? L(' · в\u00a0будни после 14:00') : c.avail?.to !== undefined ? L(' · до\u00a016:00') : '';
+        return tr`<li class="staff-card cand">
+          <div class="row"><div class="grow"><b>${c.name}</b><small>${KIND_LABEL[c.kind]} · ${skillLabel(c.skill, she)} (${Math.round(c.skill * 100)}\u00a0%)${when}</small></div></div>
+          <div class="hire">
+            <button class="small" data-action="hire-c" data-contract="shift" data-item="${c.residentId}">На смену · ${money(shift)}</button>
+            <button class="small" data-action="hire-c" data-contract="hourly" data-item="${c.residentId}">Почасово · ${money(c.rate)}/ч</button>
+          </div>
+        </li>`;
+      })
+      .join('');
+  }
+
   private staffRow(st: Barista, i: number, open: boolean): string {
     const cafe = this.sim.cafe;
     const working = cafe.isWorking(st);
@@ -2131,8 +2165,8 @@ export class Hud {
            <button class="small ${working ? 'ghost' : ''}" data-action="duty" data-item="${st.id}">${working ? L('Отпустить сейчас') : L('Вызвать сейчас')}</button></div>`
         : '';
     return tr`<li class="staff-card">
-      <div class="row"><div class="grow"><b>Бариста ${i + 1} · ${st.contract === 'shift' ? L('на смене') : L('почасово')}</b>
-        <small data-live="staff-${st.id}"></small></div>
+      <div class="row"><div class="grow"><b>${st.name ?? tr`Бариста ${i + 1}`} · ${st.contract === 'shift' ? L('на смене') : L('почасово')}</b>
+        <small data-live="staff-${st.id}"></small>${this.personLine(st)}</div>
         <button class="icon" data-action="fire" data-item="${st.id}" aria-label="Уволить">✕</button></div>
       <div class="chips">${days}</div>
       ${hourly}

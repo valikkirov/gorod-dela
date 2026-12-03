@@ -4250,3 +4250,8 @@ a.foot-tile:hover {
 .org-block h5 { margin: 10px 0 4px; }
 .org-list { list-style: none; margin: 0 0 8px; padding: 0; font-size: 13px; line-height: 1.4; }
 .org-list li { margin: 4px 0; }
+
+/* Персонал из жителей: кандидаты и человек за стойкой */
+.cand-head { margin: 12px 0 4px; }
+.candidates .staff-card small { display: block; }
+.staff-card .warn-text { color: var(--danger, #b3412e); font-weight: 600; }

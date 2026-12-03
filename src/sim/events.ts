@@ -24,7 +24,8 @@ export type EventId =
   | 'inspection'
   | 'farm'
   | 'org-offer'
-  | 'org-renew';
+  | 'org-renew'
+  | 'staff-poach';
 
 export const EVENTS = {
   /** С какого дня работы начинаются события */
@@ -97,6 +98,12 @@ export interface PendingEvent {
   /** Клиенты района: какая организация и что заказывает */
   orgId?: OrgId;
   orgLines?: OrgLine[];
+  /** Переманивают сотрудника: кого, какая ставка удержит, кто зовёт, устал ли */
+  staffId?: number;
+  staffName?: string;
+  staffRate?: number;
+  rivalName?: string;
+  tired?: boolean;
 }
 
 /** На что жалуется гость: из того, как ему запомнился вчерашний визит */
@@ -272,6 +279,21 @@ export function card(e: PendingEvent): EventCard {
           { id: 'stop', label: L('Закончить'), hint: L('Договор завершится, офис останется доволен') },
         ],
         fallback: 'stop',
+      };
+    }
+    case 'staff-poach': {
+      const name = e.staffName ?? L('Бариста');
+      const why = e.tired ? L('Давно без выходных, сил уже нет.') : L('Считает, что платят мало.');
+      return {
+        icon: '🧑‍🍳',
+        title: tr`${name} думает уйти`,
+        text: tr`${e.rivalName ?? L('Конкурент')} зовёт к\u00a0себе и\u00a0обещает больше. ${why} Удержать можно прибавкой: ${money(e.staffRate!)}/ч.${e.tired ? tr` И\u00a0дай выходной\u00a0— иначе через неделю всё повторится.` : ''}`,
+        stake: L('Опытный человек за\u00a0стойкой работает быстрее новичка'),
+        options: [
+          { id: 'raise', label: L('Прибавить'), hint: tr`${money(e.staffRate!)}/ч, настроение +25` },
+          { id: 'let', label: L('Отпустить'), hint: L('Уйдёт сегодня, место освободится') },
+        ],
+        fallback: 'let',
       };
     }
     case 'org-offer':
