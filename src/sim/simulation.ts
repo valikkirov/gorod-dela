@@ -19,6 +19,7 @@ import { FIRST_STEPS, STEP_GUESTS, STEP_REVENUE, type StepId } from './firstStep
 import { MILESTONES, upgrade, UPGRADE_EFFECT, type MilestoneId, type UpgradeId } from './milestones';
 import { card, EVENTS, resultLine, supplierPrice, type EventId, type PendingEvent } from './events';
 import { candidateTraits, STAFF, type Candidate } from './staff';
+import { landlord, LEASE, leaseRise, newLease, renewLease, type LeaseState, type LeaseTerm } from './lease';
 import { dayCost, dayPay, lineQty, newOrgState, ORG, ORG_IDS, ORGS, PREPAY_DAYS, type OrgId, type OrgLine, type OrgState } from './orgs';
 import { PARK_SKIP, rollWeather, toSummer, toWinter, windFor, type Weather } from './weather';
 import { HOLIDAY, type HolidayDay } from './holiday';
@@ -100,6 +101,8 @@ export interface SaveData {
   contractBan?: number;
   /** Клиенты района: доверие, договор, долги (нет — ни одна организация ещё не обращалась) */
   orgs?: Partial<Record<OrgId, OrgState>>;
+  /** Договор аренды (нет — старое сохранение: договор начнётся с загрузки) */
+  lease?: LeaseState;
   eventRng?: number;
   /** Прогулки по большому скверу — свой генератор, чтобы не сдвигать остальную жизнь */
   parkRng?: number;
@@ -290,6 +293,8 @@ export class Simulation {
   private contractBan = 0;
   /** Клиенты района (налоговая, бухгалтерия): только у организаций, чьи здания есть на карте района */
   orgs: Partial<Record<OrgId, OrgState>> = {};
+  /** Договор аренды точки (lease.ts). null — точка не открыта */
+  lease: LeaseState | null = null;
   /** Свой генератор для событий: они не сдвигают жизнь жителей */
   private readonly eventRng: Rng;
   private readonly parkRng: Rng;
@@ -459,6 +464,7 @@ export class Simulation {
       officeOrders: this.officeOrders,
       contractBan: this.contractBan,
       orgs: this.orgs,
+      lease: this.lease ?? undefined,
       eventRng: this.eventRng.snapshot,
       parkRng: this.parkRng.snapshot,
       loan: this.loan,
@@ -531,6 +537,8 @@ export class Simulation {
     sim.officeOrders = d.officeOrders ?? 0;
     sim.contractBan = d.contractBan ?? 0;
     sim.orgs = structuredClone(d.orgs ?? {});
+    sim.lease = d.lease ? structuredClone(d.lease) : sim.cafe.opened ? newLease(sim.cafe.premises.rentPerDay, sim.day) : null;
+    sim.cafe.leaseRent = sim.lease?.rent ?? null;
     if (d.eventRng !== undefined) sim.eventRng.snapshot = d.eventRng;
     if (d.parkRng !== undefined) sim.parkRng.snapshot = d.parkRng;
     sim.loan = d.loan ?? null;
@@ -583,6 +591,8 @@ export class Simulation {
     this.cash -= pr.openingCost;
     this.cafe.premisesId = premisesId;
     this.cafe.opened = true;
+    this.lease = newLease(pr.rentPerDay, this.day);
+    this.cafe.leaseRent = this.lease.rent;
     // Два столика входят в открытие кафе; у киоска зала нет
     if (PREMISES[premisesId].seats) this.cafe.interior.load(preset('standard', this.cafe.interior.kind).layout);
     for (const e of pr.equipped ?? []) if (!this.cafe.equipment.includes(e)) this.cafe.equipment.push(e);
@@ -810,9 +820,8 @@ export class Simulation {
     const last = this.reports.at(-1);
     const shiftWages = this.cafe.staff.filter((b) => b.contract === 'shift').length * ECONOMY.shiftWage;
     const wages = last?.opened ? Math.max(last.wages, shiftWages) : shiftWages;
-    const pr = this.cafe.premises;
     const daily =
-      pr.rentPerDay + this.cafe.utilitiesPerDay + wages + (this.marketing.flyers ? MARKETING.flyersPerDay : 0);
+      this.cafe.rentPerDay + this.cafe.utilitiesPerDay + wages + (this.marketing.flyers ? MARKETING.flyersPerDay : 0);
     return {
       daily,
       days: this.cash > 0 ? Math.floor(this.cash / daily) : 0,
@@ -1471,6 +1480,7 @@ export class Simulation {
     this.runContract();
     this.runOrgs();
     this.poachStaff();
+    this.runLease();
     this.rollEvent();
   }
 
@@ -2003,6 +2013,23 @@ export class Simulation {
         const st = this.orgState(e.orgId!);
         st.deal = { from: e.day + 1, left: ORG.weekdays, lines: e.orgLines!.map((l) => ({ ...l })), done: 0, missed: 0, earned: 0 };
         if (e.id === 'org-renew') st.renewals += 1;
+        break;
+      }
+      case 'lease-renew:month':
+      case 'lease-renew:long':
+        if (this.lease) this.lease.next = { term: optionId as LeaseTerm, rise: e.rise ?? 0 };
+        break;
+      case 'lease-renew:haggle': {
+        if (!this.lease) break;
+        const ok = this.eventRng.chance(LEASE.haggleChance);
+        const rise = ok ? (e.rise ?? 0) / 2 : (e.rise ?? 0) + LEASE.haggleFail;
+        this.lease.next = { term: 'month', rise };
+        const rent = renewLease(this.lease, rise, 'month', this.lease.until).rent;
+        (this.cafe.today.events ??= []).push(
+          ok
+            ? tr`🔑 ${e.landlord ?? ''} уступил: с\u00a0нового срока ${formatMoney(rent)} в\u00a0день`
+            : tr`🔑 ${e.landlord ?? ''} не\u00a0уступил и\u00a0обиделся: с\u00a0нового срока ${formatMoney(rent)} в\u00a0день`,
+        );
         break;
       }
       case 'staff-poach:raise': {
@@ -2757,6 +2784,41 @@ export class Simulation {
       }
     }
     return followed;
+  }
+
+  // ——— Аренда (lease.ts) ———
+
+  /** Насколько поднимут аренду при следующем продлении */
+  get leaseRise(): number {
+    const owner = this.host ?? this;
+    const share = owner.residents.length ? owner.loyalCount / owner.residents.length : 0;
+    return leaseRise(this.district, share);
+  }
+
+  /** Утро: за неделю до конца срока — разговор о продлении; срок вышел — новый договор */
+  private runLease(): void {
+    const l = this.lease;
+    if (!l || !this.cafe.opened) return;
+    const lord = landlord(this.district);
+    if (this.day >= l.until) {
+      // Договорились заранее — как договорились; нет — помесячно по новой цене
+      const next = l.next ?? { term: 'month' as LeaseTerm, rise: this.leaseRise };
+      const was = l.rent;
+      this.lease = renewLease(l, next.rise, next.term, this.day);
+      this.cafe.leaseRent = this.lease.rent;
+      (this.cafe.today.events ??= []).push(
+        next.term === 'long'
+          ? tr`🔑 Новый договор аренды на\u00a012 недель: ${formatMoney(this.lease.rent)} в\u00a0день (было ${formatMoney(was)})`
+          : tr`🔑 Аренда продлена на\u00a04 недели: ${formatMoney(this.lease.rent)} в\u00a0день (было ${formatMoney(was)})`,
+      );
+      return;
+    }
+    if (l.asked || this.pendingEvent || this.day < l.until - LEASE.noticeDays) return;
+    l.asked = true;
+    const rise = this.leaseRise;
+    const month = renewLease(l, rise, 'month', l.until).rent;
+    const long = renewLease(l, rise, 'long', l.until).rent;
+    this.startEvent({ id: 'lease-renew', day: this.day, landlord: lord.name, person: lord.person, rentNow: l.rent, rentMonth: month, rentLong: long, rise, daysLeft: l.until - this.day });
   }
 
   /** Утро: недовольного сотрудника зовёт конкурент — прибавка или уйдёт */

@@ -6,6 +6,8 @@ import { ECONOMY, formatMoney } from './economy';
 import { isFemale } from './residents';
 import { ingredient, type IngredientId } from './stock';
 import { ORG, ORGS, type OrgId, type OrgLine } from './orgs';
+import { LEASE } from './lease';
+const LEASE_NOTICE = LEASE.noticeDays;
 
 import { L, tr } from './i18n';
 export type EventId =
@@ -25,7 +27,8 @@ export type EventId =
   | 'farm'
   | 'org-offer'
   | 'org-renew'
-  | 'staff-poach';
+  | 'staff-poach'
+  | 'lease-renew';
 
 export const EVENTS = {
   /** С какого дня работы начинаются события */
@@ -106,6 +109,14 @@ export interface PendingEvent {
   tired?: boolean;
   /** Сколько постоянных гостей считают его своим */
   tied?: number;
+  /** Продление аренды: кто сдаёт, человек ли (торг), цены сейчас/помесячно/на 12 недель, рост, дней до конца */
+  landlord?: string;
+  person?: boolean;
+  rentNow?: number;
+  rentMonth?: number;
+  rentLong?: number;
+  rise?: number;
+  daysLeft?: number;
 }
 
 /** На что жалуется гость: из того, как ему запомнился вчерашний визит */
@@ -281,6 +292,28 @@ export function card(e: PendingEvent): EventCard {
           { id: 'stop', label: L('Закончить'), hint: L('Договор завершится, офис останется доволен') },
         ],
         fallback: 'stop',
+      };
+    }
+    case 'lease-renew': {
+      const pct = Math.round((e.rise ?? 0) * 100);
+      const why = e.person
+        ? pct > 0
+          ? tr`Улица ожила, своих гостей у\u00a0тебя прибавилось\u00a0— хозяин хочет +${pct}\u00a0%.`
+          : L('Улица пока тихая\u00a0— хозяин готов оставить прежнюю цену.')
+        : tr`Город индексирует аренду на\u00a0${pct}\u00a0% по\u00a0правилу, торга нет.`;
+      const options: EventOption[] = [
+        { id: 'month', label: L('На\u00a04\u00a0недели'), hint: tr`${money(e.rentMonth!)} в\u00a0день, потом снова пересмотр` },
+        { id: 'long', label: L('На\u00a012\u00a0недель'), hint: tr`${money(e.rentLong!)} в\u00a0день, цена закреплена` },
+      ];
+      // Торговаться есть о чём, только если хозяин хочет поднять
+      if (e.person && pct > 0) options.push({ id: 'haggle', label: L('Поторговаться'), hint: L('Может уступить половину, а может обидеться') });
+      return {
+        icon: '🔑',
+        title: e.person ? tr`${e.landlord ?? ''} о\u00a0продлении аренды` : L('Город о\u00a0продлении аренды'),
+        text: tr`Договор кончается через ${e.daysLeft ?? LEASE_NOTICE}\u00a0дн. Сейчас ${money(e.rentNow!)} в\u00a0день. ${why} На\u00a012 недель дешевле на\u00a010\u00a0%, но\u00a0цена закреплена и\u00a0съехать раньше нельзя.`,
+        stake: L('Аренда\u00a0— самая большая постоянная трата'),
+        options,
+        fallback: 'month',
       };
     }
     case 'staff-poach': {

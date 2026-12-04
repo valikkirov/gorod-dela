@@ -733,6 +733,14 @@ export class Cafe {
     return price;
   }
 
+  /** Аренда по договору (lease.ts); нет договора — цена помещения */
+  leaseRent: number | null = null;
+
+  /** Аренда в день */
+  get rentPerDay(): number {
+    return this.leaseRent ?? this.premises.rentPerDay;
+  }
+
   /** Коммуналка за день при текущих часах работы */
   get utilitiesPerDay(): number {
     return this.utilitiesOn(this.weekday);
@@ -1096,7 +1104,7 @@ export class Cafe {
     if (this.opened) {
       r.opened = true;
       if (this.dayOff) r.dayOff = true;
-      r.rent = this.premises.rentPerDay;
+      r.rent = this.rentPerDay;
       r.utilities = this.utilitiesPerDay;
       r.wages = Math.round(this.wagesToday);
       r.tax = Math.round(r.revenue * ECONOMY.taxRate);

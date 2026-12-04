@@ -103,6 +103,7 @@ import { CHALLENGE, challengeUrl, resultIfFinished, savedResult, saveKeyFor, sho
 import { card, EVENTS } from '../sim/events';
 import { lineQty, ORG, ORGS } from '../sim/orgs';
 import { moodLabel, shiftPrice, skillLabel, STAFF } from '../sim/staff';
+import { landlord } from '../sim/lease';
 import cardKiosk from './art/cards/card-kiosk.webp';
 import cardCafe from './art/cards/card-cafe.webp';
 import cardBakery from './art/cards/card-bakery.webp';
@@ -1723,6 +1724,7 @@ export class Hud {
       <p class="hint-line" data-live="stock-warn"></p>
       ${this.rivalCard()}
       ${this.contractLine()}
+      ${this.leaseLine()}
       ${this.orgsBlock()}
       ${this.laterLine()}
       ${this.bakeryBlock()}
@@ -1797,7 +1799,7 @@ export class Hud {
     const t = cafe.today;
     // Итог «на сейчас»: аренда и коммуналка за весь день уже вычтены, чтобы утренний плюс не обманывал
     const running = Math.round(
-      t.revenue - foodCost(t) - cafe.wagesSoFar - t.revenue * ECONOMY.taxRate - t.marketing - (t.other ?? 0) - cafe.premises.rentPerDay - cafe.utilitiesPerDay,
+      t.revenue - foodCost(t) - cafe.wagesSoFar - t.revenue * ECONOMY.taxRate - t.marketing - (t.other ?? 0) - cafe.rentPerDay - cafe.utilitiesPerDay,
     );
     this.live['biz-result'] = `${running > 0 ? '+' : ''}${money(running)}`;
     this.live['biz-guests'] = `${t.guests}${NB}${plural(t.guests, 'гость', 'гостя', 'гостей')}`;
@@ -2263,6 +2265,18 @@ export class Hud {
     const name = this.sim.cafe.menu.find((m) => m.id === c.itemId)?.name ?? itemName(c.itemId);
     const strikes = c.strikes ? tr` · срывов ${c.strikes} из${NB}${EVENTS.contract.strikes}` : '';
     return tr`<p class="hint-line">🤝 Договор с «Севером»: ${c.qty} × ${name} в будни к 11:00, осталось заказов: ${c.left}${strikes}. В 11:00 кафе должно быть открыто.</p>`;
+  }
+
+  /** Договор аренды: цена, срок, кто сдаёт, о чём договорились на следующий срок */
+  private leaseLine(): string {
+    const sim = this.sim;
+    const l = sim.lease;
+    if (!l || !sim.cafe.opened) return '';
+    const lord = landlord(sim.district);
+    const term = l.term === 'long' ? L('на\u00a012 недель') : L('помесячно');
+    const left = l.until - dayNumber(sim.time);
+    const next = l.next ? tr` · договорились: ${l.next.term === 'long' ? L('12 недель') : L('4 недели')}` : '';
+    return tr`<p class="hint-line">🔑 Аренда ${money(l.rent)} в\u00a0день, ${term}, ещё ${left}\u00a0дн. · ${lord.person ? tr`хозяин улицы ${lord.name}` : lord.name}${next}</p>`;
   }
 
   /** Клиенты района: договоры организаций, доверие, деньги в пути; без договора — сколько сотрудников о тебе знает */
