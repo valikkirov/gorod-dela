@@ -39,6 +39,10 @@ SPRITES = {
     'house-1': ('building-dl-house-1', 480),
     'house-2': ('building-dl-house-2', 240),
     'house-3': ('building-dl-house-3', 260),
+    # Новые заведения в свободном помещении (slot.ts): тот же размер, что «Помещение на Садовой»
+    'newcomer-patisserie': ('building-newcomer-patisserie', 480),
+    'newcomer-canteen': ('building-newcomer-canteen', 480),
+    'newcomer-trendy': ('building-newcomer-trendy', 480),
 }
 
 # Предметы без света: файл → кадр в art-src/v2/props и ширина (2× мира)
@@ -49,7 +53,7 @@ PROPS_DIR = ROOT / 'art-src' / 'v2' / 'props'
 
 
 # Не выше, чем позволяет место (в мире): иначе крыша залезет на соседа или на улицу
-MAX_H = {'building-dl-cowork': 182, 'building-dl-apart-1': 190, 'building-dl-apart-2': 180, 'building-dl-house-1': 116, 'building-dl-tax': 262, 'building-dl-accounting': 262}
+MAX_H = {'building-dl-cowork': 182, 'building-dl-apart-1': 190, 'building-dl-apart-2': 180, 'building-dl-house-1': 116, 'building-dl-tax': 262, 'building-dl-accounting': 262, 'building-newcomer-patisserie': 152, 'building-newcomer-canteen': 152, 'building-newcomer-trendy': 152}
 
 
 def cut(im: Image.Image) -> Image.Image:

@@ -1,3 +1,4 @@
+import { NEWCOMERS, type Rival } from '../sim/rival';
 import { AXES, AXIS_LABEL, NOTE_LABEL, profileOf, tasteWords, traitWords, type TasteAxis } from '../sim/character';
 import {
   CAFE_NAME_MAX,
@@ -794,6 +795,10 @@ export class Hud {
     const sim = this.sim;
     this.firstDecision(action);
     switch (action) {
+      case 'slot-release':
+        sim.releaseSlot();
+        this.render();
+        return;
       case 'invite-open':
         this.inviteOpen = true;
         this.inviteStatus = '';
@@ -1452,7 +1457,7 @@ export class Hud {
     if (p.kind === 'cafe') {
       const id = p.id as PremisesId;
       const mine = sim.cafe.opened && sim.shopId === p.id;
-      const rival = sim.rival && sim.cafe.opened && sim.rival.placeId === p.id ? sim.rival : null;
+      const rival = sim.cafe.opened ? sim.rivals.find((r) => r.placeId === p.id) ?? null : null;
       if (mine) {
         const open = sim.cafe.isOpenAt(sim.minute);
         return tr`${head(sim.cafe.title, open ? L('открыто') : L('закрыто'))}
@@ -1506,7 +1511,28 @@ export class Hud {
         <div class="facts"><div>Учатся: ${study.length} · сейчас на уроках: ${inside.length}</div>${awareLine(study, L('учеников'))}</div>
         ${people(inside, tr`Сейчас в школе`)}`;
     }
-    if (p.kind === 'vacant' && p.id === PREMISES.bakery.placeId && this.city.unlocked && sim.district === PREMISES.bakery.district) {
+    // Новое заведение в свободном помещении (slot.ts)
+    const nc = p.kind === 'vacant' && sim.cafe.opened && sim.newcomer?.placeId === p.id ? sim.newcomer : null;
+    if (nc) {
+      return tr`${head(nc.t.name, L('конкурент'))}
+        <div class="facts"><div>${nc.t.pitch}</div><div>Часы: ${fmtMinute(nc.t.openAt)}–${fmtMinute(nc.closeAt(sim.today))}</div><div>Цены: ${Object.entries(nc.t.prices)
+          .map(([item, price]) => `${itemName(item)} ${money(price)}`)
+          .join(' · ')}</div></div>
+        ${people(inside, tr`Сейчас у него`)}`;
+    }
+    const canBakery = p.id === PREMISES.bakery.placeId && this.city.unlocked && sim.district === PREMISES.bakery.district;
+    if (p.kind === 'vacant' && sim.slot?.state === 'held' && sim.slotPlace === p.id) {
+      return tr`${head(p.name, L('держишь за\u00a0собой'))}
+        <div class="facts"><div>Платишь ${money(sim.slot.hold ?? 0)} в\u00a0день, чтобы здесь не\u00a0открылся конкурент. Отпустишь\u00a0— через пару месяцев сюда снова кто-нибудь присмотрится.</div></div>
+        ${canBakery ? `<ul class="menu premises-list">${this.premisesCard('bakery')}</ul>` : ''}
+        <button data-action="slot-release">Отпустить помещение</button>`;
+    }
+    if (p.kind === 'vacant' && p.id === 'gym') {
+      const rumor = sim.slot?.state === 'rumor';
+      return tr`${head(p.name, rumor ? L('идут торги') : L('пустует'))}
+        <div class="facts"><div>${rumor ? tr`Город выставил помещение на\u00a0торги. Итоги через ${(sim.slot!.until ?? 0) - sim.today}\u00a0дн.` : L('Бывший фитнес-клуб. Город сдаёт его с\u00a0торгов, когда на\u00a0улицу начинают присматриваться новые заведения.')}</div></div>`;
+    }
+    if (p.kind === 'vacant' && canBakery) {
       return `${head(p.name, L('сдаётся'))}<ul class="menu premises-list">${this.premisesCard('bakery')}</ul>`;
     }
     if (p.kind === 'vacant') {
@@ -1722,7 +1748,8 @@ export class Hud {
         <div><small>Внутри сейчас</small><b data-live="queue"></b></div>
       </div>
       <p class="hint-line" data-live="stock-warn"></p>
-      ${this.rivalCard()}
+      ${this.sim.rivals.map((r, i) => this.rivalCard(r, i)).join('')}
+      ${this.slotLine()}
       ${this.contractLine()}
       ${this.leaseLine()}
       ${this.orgsBlock()}
@@ -1875,13 +1902,11 @@ export class Hud {
   }
 
   /** Конкурент: кто, чем берёт, цены, часы, акции */
-  private rivalCard(): string {
+  private rivalCard(rival: Rival, i = 0): string {
     const sim = this.sim;
-    const rival = sim.rival;
-    if (!rival) return '';
     const day = sim.today;
     const t = rival.t;
-    const where = t.premises === 'kiosk' ? tr`в киоске у метро` : tr`в кафе напротив`;
+    const where = rival.newcomer ? tr`в свободном помещении` : t.premises === 'kiosk' ? tr`в киоске у метро` : tr`в кафе напротив`;
     if (day < rival.opensDay) {
       const n = rival.opensDay - day;
       return tr`<div class="rival soon"><b>Через ${n} дн. ${where} откроется ${t.name}</b><small>${t.pitch}. Цены ниже твоих — подумай, чем ты будешь отличаться.</small></div>`;
@@ -1890,11 +1915,11 @@ export class Hud {
     const promo = rival.promo(day)
       ? tr`<span class="badge neg">акция −${Math.round(15)} % до конца недели</span>`
       : tr`<small>Следующая акция через ${rival.daysToPromo(day)} дн.</small>`;
-    this.live['rival-today'] = String(rival.servedToday);
+    this.live[`rival-today-${i}`] = String(rival.servedToday);
     return tr`<div class="rival"><div class="row"><b class="grow">Конкурент: ${t.name}</b>${rival.promo(day) ? promo : ''}</div>
       <small>${t.pitch}. ${fmtMinute(t.openAt)}–${fmtMinute(rival.closeAt(day))}.</small>
       <small>${menu}</small>
-      <small>Сегодня у него гостей: <b data-live="rival-today"></b>${rival.promo(day) ? '' : ` · ${promo.replace(/<\/?small>/g, '')}`}</small></div>`;
+      <small>Сегодня у него гостей: <b data-live="rival-today-${i}"></b>${rival.promo(day) ? '' : ` · ${promo.replace(/<\/?small>/g, '')}`}</small></div>`;
   }
 
   /** Понятность формата: узкое меню привлекает сильнее, «всё подряд» — слабее */
@@ -2265,6 +2290,23 @@ export class Hud {
     const name = this.sim.cafe.menu.find((m) => m.id === c.itemId)?.name ?? itemName(c.itemId);
     const strikes = c.strikes ? tr` · срывов ${c.strikes} из${NB}${EVENTS.contract.strikes}` : '';
     return tr`<p class="hint-line">🤝 Договор с «Севером»: ${c.qty} × ${name} в будни к 11:00, осталось заказов: ${c.left}${strikes}. В 11:00 кафе должно быть открыто.</p>`;
+  }
+
+  /** Свободное помещение района: держишь за собой или идут торги */
+  private slotLine(): string {
+    const sim = this.sim;
+    const slot = sim.slot;
+    if (!slot || !sim.cafe.opened) return '';
+    if (slot.state === 'held')
+      return tr`<div class="row hint-line"><span class="grow">🔑 Держишь пустое помещение: ${money(slot.hold ?? 0)} в\u00a0день</span><button class="small" data-action="slot-release">Отпустить</button></div>`;
+    if (slot.state === 'rumor') {
+      const n = (slot.until ?? 0) - sim.today;
+      const what = NEWCOMERS[slot.kind].name;
+      return slot.bid
+        ? tr`<p class="hint-line">🏛️ Торги за\u00a0помещение: итоги через ${n}\u00a0дн. Против тебя\u00a0— ${what}</p>`
+        : tr`<p class="hint-line">🏚️ Через ${n}\u00a0дн. в\u00a0свободном помещении откроется ${what}</p>`;
+    }
+    return '';
   }
 
   /** Договор аренды: цена, срок, кто сдаёт, о чём договорились на следующий срок */

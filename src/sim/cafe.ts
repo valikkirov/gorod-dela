@@ -736,9 +736,12 @@ export class Cafe {
   /** Аренда по договору (lease.ts); нет договора — цена помещения */
   leaseRent: number | null = null;
 
-  /** Аренда в день */
+  /** Держишь за собой свободное помещение (slot.ts): сколько это стоит в день */
+  holdRent = 0;
+
+  /** Аренда в день: своя по договору и, если держишь, свободное помещение */
   get rentPerDay(): number {
-    return this.leaseRent ?? this.premises.rentPerDay;
+    return (this.leaseRent ?? this.premises.rentPerDay) + this.holdRent;
   }
 
   /** Коммуналка за день при текущих часах работы */

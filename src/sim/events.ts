@@ -7,6 +7,8 @@ import { isFemale } from './residents';
 import { ingredient, type IngredientId } from './stock';
 import { ORG, ORGS, type OrgId, type OrgLine } from './orgs';
 import { LEASE } from './lease';
+import { NEWCOMERS, type NewcomerKind } from './rival';
+import { SLOT } from './slot';
 const LEASE_NOTICE = LEASE.noticeDays;
 
 import { L, tr } from './i18n';
@@ -28,7 +30,8 @@ export type EventId =
   | 'org-offer'
   | 'org-renew'
   | 'staff-poach'
-  | 'lease-renew';
+  | 'lease-renew'
+  | 'rumor';
 
 export const EVENTS = {
   /** С какого дня работы начинаются события */
@@ -117,6 +120,9 @@ export interface PendingEvent {
   rentLong?: number;
   rise?: number;
   daysLeft?: number;
+  /** Слух о новом заведении: какое и аренда свободного помещения */
+  newcomer?: NewcomerKind;
+  slotRent?: number;
 }
 
 /** На что жалуется гость: из того, как ему запомнился вчерашний визит */
@@ -292,6 +298,37 @@ export function card(e: PendingEvent): EventCard {
           { id: 'stop', label: L('Закончить'), hint: L('Договор завершится, офис останется доволен') },
         ],
         fallback: 'stop',
+      };
+    }
+    case 'rumor': {
+      const nc = NEWCOMERS[e.newcomer!];
+      const days = e.daysLeft ?? SLOT.rumorDays;
+      const hold = Math.round(((e.slotRent ?? 0) * SLOT.holdShare) / 10) * 10;
+      const low = Math.round(((e.slotRent ?? 0) * SLOT.bid.low.share) / 10) * 10;
+      const high = Math.round(((e.slotRent ?? 0) * SLOT.bid.high.share) / 10) * 10;
+      if (e.person)
+        return {
+          icon: '🏚️',
+          title: L('На\u00a0Садовой откроется конкурент'),
+          text: tr`${e.landlord ?? ''} рассказал: в\u00a0свободное помещение присматривается ${nc.name}. ${nc.pitch}. Откроется через ${days}\u00a0дн. Можно снять помещение самому и\u00a0держать пустым\u00a0— или успеть открыть там свою пекарню.`,
+          stake: L('Улица стала прибыльной\u00a0— это привлекает конкурентов'),
+          options: [
+            { id: 'take', label: L('Снять помещение'), hint: tr`${money(hold)} в\u00a0день, пока держишь; отпустить можно в\u00a0любой день` },
+            { id: 'let', label: L('Пусть открываются'), hint: L('Бесплатно, но\u00a0рядом появится второй конкурент') },
+          ],
+          fallback: 'let',
+        };
+      return {
+        icon: '🏛️',
+        title: L('Город выставил помещение на\u00a0торги'),
+        text: tr`Бывший фитнес-клуб в\u00a0Банковском переулке сдаётся с\u00a0торгов. Заявку уже подала ${nc.name}: ${nc.pitch}. Итоги через ${days}\u00a0дн. Выиграешь\u00a0— помещение за\u00a0тобой по\u00a0твоей ставке, проиграешь\u00a0— там откроются они.`,
+        stake: L('Торги решают ставка и\u00a0удача'),
+        options: [
+          { id: 'bid-high', label: L('Высокая ставка'), hint: tr`${money(high)} в\u00a0день, шанс ${Math.round(SLOT.bid.high.win * 100)}\u00a0%` },
+          { id: 'bid-low', label: L('Низкая ставка'), hint: tr`${money(low)} в\u00a0день, шанс ${Math.round(SLOT.bid.low.win * 100)}\u00a0%` },
+          { id: 'let', label: L('Не участвовать'), hint: L('Рядом появится второй конкурент') },
+        ],
+        fallback: 'let',
       };
     }
     case 'lease-renew': {

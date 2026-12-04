@@ -67,7 +67,9 @@ export class City {
   }
 
   canOpenBakery(): boolean {
-    return this.unlocked && !this.bakery && this.main.cafe.opened && this.main.cash >= PREMISES.bakery.openingCost;
+    // Помещение под пекарню занял новый конкурент — открывать негде
+    const taken = this.main.newcomer?.placeId === PREMISES.bakery.placeId;
+    return this.unlocked && !this.bakery && !taken && this.main.cafe.opened && this.main.cash >= PREMISES.bakery.openingCost;
   }
 
   /** Гирлянда дружбы: сколько фонариков (друзей) — одна на все залы игрока */

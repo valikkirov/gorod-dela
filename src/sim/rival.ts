@@ -19,6 +19,8 @@ export interface RivalTemplate {
   closeAt: number;
   /** Можно ли у него сидеть */
   seats: boolean;
+  /** Насколько тянет жителей при тех же цене и пути (сеть — 0,8; модная кофейня — выше) */
+  pull?: number;
 }
 
 export const RIVAL = {
@@ -82,8 +84,50 @@ export const RIVALS: Record<PremisesId, RivalTemplate> = {
   },
 };
 
+/**
+ * Новые заведения в свободном помещении (дорожная карта, пункт 2): каждый раз своё — бьёт по тому, на чём ты зарабатываешь.
+ * Помещение подставляется при открытии (premises-2 на Кленовой, бывший фитнес в квартале).
+ */
+export type NewcomerKind = 'patisserie' | 'canteen' | 'trendy';
+
+export const NEWCOMERS: Record<NewcomerKind, Omit<RivalTemplate, 'placeId'>> = {
+  patisserie: {
+    name: L('Кондитерская «Сладкая жизнь»'),
+    pitch: L('Десерты и\u00a0выпечка к\u00a0кофе, уютный зал, до\u00a0вечера'),
+    premises: 'cafe',
+    prices: { croissant: 140, syrniki: 240, tea: 160, cappuccino: 210, latte: 220, cocoa: 200 },
+    openAt: hm(9),
+    closeAt: hm(20),
+    seats: true,
+    pull: 0.9,
+  },
+  canteen: {
+    name: L('Столовая «Щи да каша»'),
+    pitch: L('Дешёвые обеды на\u00a0подносе, днём, с\u00a0залом'),
+    premises: 'cafe',
+    prices: { soup: 190, lunch: 300, tea: 140, americano: 120, sandwich: 200 },
+    openAt: hm(8),
+    closeAt: hm(17),
+    seats: true,
+    pull: 0.85,
+  },
+  trendy: {
+    name: L('Кофейня «Третья волна»'),
+    pitch: L('Модный кофе дороже твоего, но\u00a0туда идут за\u00a0атмосферой'),
+    premises: 'cafe',
+    prices: { americano: 190, cappuccino: 260, latte: 270, raf: 330, croissant: 190 },
+    openAt: hm(8),
+    closeAt: hm(22),
+    seats: true,
+    pull: 1.1,
+  },
+};
+
 export interface RivalSave {
   playerPremises: PremisesId;
+  /** Новое заведение в свободном помещении: какое и где */
+  newcomer?: NewcomerKind;
+  place?: string;
   opensDay: number;
   servedToday: number;
   /** Ответные ходы (нет в старых сохранениях) */
@@ -102,10 +146,12 @@ export class Rival {
   constructor(
     readonly playerPremises: PremisesId,
     readonly opensDay: number,
+    readonly newcomer?: NewcomerKind,
+    readonly place?: string,
   ) {}
 
   get t(): RivalTemplate {
-    return RIVALS[this.playerPremises];
+    return this.newcomer ? { ...NEWCOMERS[this.newcomer], placeId: this.place! } : RIVALS[this.playerPremises];
   }
 
   get placeId(): string {
@@ -188,6 +234,8 @@ export class Rival {
     return {
       playerPremises: this.playerPremises,
       opensDay: this.opensDay,
+      newcomer: this.newcomer,
+      place: this.place,
       servedToday: this.servedToday,
       week: this.week,
       lastWeek: this.lastWeek,
@@ -196,7 +244,7 @@ export class Rival {
   }
 
   static load(d: RivalSave): Rival {
-    const r = new Rival(d.playerPremises, d.opensDay);
+    const r = new Rival(d.playerPremises, d.opensDay, d.newcomer, d.place);
     r.servedToday = d.servedToday;
     r.week = [...(d.week ?? [])];
     r.lastWeek = d.lastWeek ?? null;

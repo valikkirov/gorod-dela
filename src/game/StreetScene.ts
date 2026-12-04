@@ -373,6 +373,8 @@ const PREMISES_ART: Record<string, { rent: string; open: string; lights: string;
     rival: 'building-premises2-rent',
     windows: [],
   },
+  // Деловой: бывший фитнес-клуб сдаёт город с торгов (slot.ts) — там может открыться новый конкурент
+  gym: { rent: 'building-dl-gym', open: 'building-dl-gym', lights: 'building-dl-gym-lights', rival: 'building-dl-gym', windows: [] },
 };
 
 interface Shop {
@@ -1143,24 +1145,30 @@ export class StreetScene extends Phaser.Scene {
       const mine = shop.place.id === mineId || owner !== null;
       const ownCafe = owner?.cafe ?? cafe;
       const ownOpen = owner ? owner.cafe.isOpenAt(owner.minute) : open;
-      const theirs = rival?.placeId === shop.place.id;
-      const theirsOpen = theirs && rival!.isOpen(sim.today, sim.minute);
-      const frame = theirs ? art.rival : mine ? art.open : art.rent;
+      // Новое заведение в свободном помещении (slot.ts) — свой фасад, по виду заведения
+      const nc = sim.newcomer && sim.cafe.opened && sim.newcomer.placeId === shop.place.id ? sim.newcomer : null;
+      const held = !mine && !nc && sim.slot?.state === 'held' && sim.slotPlace === shop.place.id;
+      const theirs = rival?.placeId === shop.place.id || nc !== null;
+      const them = nc ?? rival;
+      const theirsOpen = theirs && them!.isOpen(sim.today, sim.minute);
+      const ncFrame = nc ? `building-newcomer-${nc.newcomer}` : null;
+      const frame = ncFrame ?? (theirs ? art.rival : mine ? art.open : art.rent);
       if (shop.sprite.frame.name !== frame) shop.sprite.setTexture(textureOf(frame), frame);
       const lights = this.windowLights.find((w) => w.place === shop.place)?.image;
-      const lightFrame = theirs ? `${art.rival}-lights` : art.lights;
+      const lightFrame = ncFrame ? `${ncFrame}-lights` : theirs ? `${art.rival}-lights` : art.lights;
       if (lights && lights.frame.name !== lightFrame) lights.setTexture(textureOf(lightFrame), lightFrame);
       // До открытия подписаны оба помещения; после — своё и конкурент
       // Сдаётся только то, что можно снять в этом районе (киоск в квартале займёт сеть)
-      const bakeryFree = shop.place.id === PREMISES.bakery.placeId && this.hooks.city.unlocked && !owner && this.district === PREMISES.bakery.district;
+      const bakeryFree = shop.place.id === PREMISES.bakery.placeId && this.hooks.city.unlocked && !owner && !nc && this.district === PREMISES.bakery.district;
       const rentable = (!cafe.opened && PREMISES[shop.place.id as PremisesId]?.district === this.district) || bakeryFree;
       // Свободная пекарня — с приглашением и ценой, чтобы её было видно с карты
-      const name = mine ? ownCafe.title : theirs ? rival!.t.name : bakeryFree ? L('🥐 Сдаётся под пекарню') : rentable ? L('Сдаётся') : '';
+      const name = mine ? ownCafe.title : theirs ? them!.t.name : held ? L('🔑 Держишь за\u00a0собой') : bakeryFree ? L('🥐 Сдаётся под пекарню') : rentable ? L('Сдаётся') : '';
       const opening = owner ? owner.grandOpening : sim.grandOpening;
       const status = mine ? (ownOpen ? (opening ? L('🎀 открытие!') : L('открыто')) : L('закрыто')) : theirs ? tr`конкурент · ${theirsOpen ? L('открыто') : L('закрыто')}` : bakeryFree ? tr`открыть · ${formatMoney(PREMISES.bakery.openingCost)}` : rentable ? shop.place.name : '';
       shop.name.setText(name).setVisible(name !== '');
       shop.status.setText(status).setVisible(status !== '');
       shop.status.setColor(mine && ownOpen ? '#2e8b57' : theirs ? '#c0392b' : bakeryFree ? '#c75a2e' : '#6b7080');
+      if (held && !bakeryFree) shop.status.setText(tr`${formatMoney(sim.slot?.hold ?? 0)} в\u00a0день`).setVisible(true);
       // Подпись не уезжает за левый край карты, даже когда длинная
       const x0 = shop.sprite.x;
       const half = Math.max(shop.name.displayWidth, shop.status.displayWidth) / 2 + 6;
@@ -1250,7 +1258,7 @@ export class StreetScene extends Phaser.Scene {
       const open =
         p.kind === 'shop'
           ? h >= 8 && h < 22
-          : (sim.cafe.opened && p.id === sim.shopId && sim.cafe.isOpenAt(minute)) || (sim.rival?.placeId === p.id && sim.rival.isOpen(sim.today, minute));
+          : (sim.cafe.opened && p.id === sim.shopId && sim.cafe.isOpenAt(minute)) || sim.rivals.some((r) => r.placeId === p.id && r.isOpen(sim.today, minute));
       const a = open ? k : 0;
       image.setAlpha(a).setVisible(a > 0.01);
     }
@@ -1265,7 +1273,8 @@ export class StreetScene extends Phaser.Scene {
       else if (p.kind === 'vacant') {
         // Помещение на Садовой: свет, когда там твоя пекарня и она открыта
         const bakery = this.hooks.city.points.find((s) => s.district === this.district && s.cafe.opened && s.shopId === p.id);
-        on = bakery && bakery.cafe.isOpenAt(minute) ? 1 : 0;
+        const nc = sim.cafe.opened && sim.newcomer?.placeId === p.id && sim.newcomer.isOpen(sim.today, minute);
+        on = (bakery && bakery.cafe.isOpenAt(minute)) || nc ? 1 : 0;
       }
       else on = 1;
       image.setAlpha(k * on).setVisible(k * on > 0.01);

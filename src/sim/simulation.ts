@@ -19,6 +19,7 @@ import { FIRST_STEPS, STEP_GUESTS, STEP_REVENUE, type StepId } from './firstStep
 import { MILESTONES, upgrade, UPGRADE_EFFECT, type MilestoneId, type UpgradeId } from './milestones';
 import { card, EVENTS, resultLine, supplierPrice, type EventId, type PendingEvent } from './events';
 import { candidateTraits, STAFF, type Candidate } from './staff';
+import { newcomerFor, SLOT, type BidLevel, type SlotState } from './slot';
 import { landlord, LEASE, leaseRise, newLease, renewLease, type LeaseState, type LeaseTerm } from './lease';
 import { dayCost, dayPay, lineQty, newOrgState, ORG, ORG_IDS, ORGS, PREPAY_DAYS, type OrgId, type OrgLine, type OrgState } from './orgs';
 import { PARK_SKIP, rollWeather, toSummer, toWinter, windFor, type Weather } from './weather';
@@ -103,6 +104,9 @@ export interface SaveData {
   orgs?: Partial<Record<OrgId, OrgState>>;
   /** Договор аренды (нет — старое сохранение: договор начнётся с загрузки) */
   lease?: LeaseState;
+  /** Свободное помещение района и новый конкурент в нём */
+  slot?: SlotState | null;
+  newcomer?: RivalSave | null;
   eventRng?: number;
   /** Прогулки по большому скверу — свой генератор, чтобы не сдвигать остальную жизнь */
   parkRng?: number;
@@ -295,6 +299,9 @@ export class Simulation {
   orgs: Partial<Record<OrgId, OrgState>> = {};
   /** Договор аренды точки (lease.ts). null — точка не открыта */
   lease: LeaseState | null = null;
+  /** Свободное помещение района (slot.ts) и новое заведение в нём */
+  slot: SlotState | null = null;
+  newcomer: Rival | null = null;
   /** Свой генератор для событий: они не сдвигают жизнь жителей */
   private readonly eventRng: Rng;
   private readonly parkRng: Rng;
@@ -465,6 +472,8 @@ export class Simulation {
       contractBan: this.contractBan,
       orgs: this.orgs,
       lease: this.lease ?? undefined,
+      slot: this.slot,
+      newcomer: this.newcomer?.toJSON() ?? null,
       eventRng: this.eventRng.snapshot,
       parkRng: this.parkRng.snapshot,
       loan: this.loan,
@@ -539,6 +548,9 @@ export class Simulation {
     sim.orgs = structuredClone(d.orgs ?? {});
     sim.lease = d.lease ? structuredClone(d.lease) : sim.cafe.opened ? newLease(sim.cafe.premises.rentPerDay, sim.day) : null;
     sim.cafe.leaseRent = sim.lease?.rent ?? null;
+    sim.slot = d.slot ? structuredClone(d.slot) : null;
+    sim.newcomer = d.newcomer ? Rival.load(d.newcomer) : null;
+    sim.cafe.holdRent = sim.slot?.state === 'held' ? sim.slot.hold ?? 0 : 0;
     if (d.eventRng !== undefined) sim.eventRng.snapshot = d.eventRng;
     if (d.parkRng !== undefined) sim.parkRng.snapshot = d.parkRng;
     sim.loan = d.loan ?? null;
@@ -1013,8 +1025,10 @@ export class Simulation {
       this.goTo(r, point.shopId);
       return;
     }
-    if (r.rivalVisit && this.rival) {
-      this.goTo(r, this.rival.placeId);
+    // decide() мог отправить к конкуренту (TS не видит этого после обнуления выше)
+    const rv = r.rivalVisit as Resident['rivalVisit'];
+    if (rv && this.rivals.length) {
+      this.goTo(r, rv.at ?? this.rival?.placeId ?? this.rivals[0].placeId);
       return;
     }
     // В дождь и мороз в сквер идут немногие — остаются дома
@@ -1061,7 +1075,7 @@ export class Simulation {
     // Открыто, но за стойкой никого: владелец отработал свои часы, бариста нет — видно издалека
     else if (cafe.unstaffed) reason = 'no-staff';
     else {
-      const { offer, pP, pR } = this.chances(r, want, entry, minute);
+      const { offer, pP, pR, rivalAt } = this.chances(r, want, entry, minute);
       itemId = offer.item?.id;
       price = offer.item?.price;
       const colleagues = want.kind === 'lunch' && !isWeekend(this.day) ? this.groupOf.get(r.id) : undefined;
@@ -1072,7 +1086,7 @@ export class Simulation {
         const v = this.groupVote(group, want, entry, minute);
         if (!v.go) {
           reason = v.reason ?? 'company';
-          if (reason === 'rival' && this.rival) r.rivalVisit = { until: null, dwell: this.rival.t.seats ? want.dwell : 0 };
+          if (reason === 'rival') this.toRival(r, this.bestRival(r, want, entry, minute).rival, want);
         }
       } else if (pR <= 0) {
         if (!this.rng.chance(pP)) reason = rejectReason(offer, r.budget[want.kind]);
@@ -1081,7 +1095,7 @@ export class Simulation {
       } else if (!this.rng.chance(pP / (pP + pR))) {
         // Зашёл бы, но выбрал конкурента: дешевле, ближе или открыт, когда ты закрыт
         reason = 'rival';
-        r.rivalVisit = { until: null, dwell: this.rival!.t.seats ? want.dwell : 0 };
+        this.toRival(r, rivalAt, want);
       }
       if (reason === 'no-item') {
         const mk = cafe.today.missingKinds;
@@ -1089,9 +1103,9 @@ export class Simulation {
       }
     }
     // Не к тебе — может, к конкуренту: он открыт и у него есть нужное
-    if (reason && reason !== 'rival' && reason !== 'not-open' && this.rival) {
-      const pR = this.rivalChance(r, want, entry, minute);
-      if (pR > 0 && this.rng.chance(pR)) r.rivalVisit = { until: null, dwell: this.rival.t.seats ? want.dwell : 0 };
+    if (reason && reason !== 'rival' && reason !== 'not-open' && this.rivals.length) {
+      const b = this.bestRival(r, want, entry, minute);
+      if (b.p > 0 && this.rng.chance(b.p)) this.toRival(r, b.rival, want);
     }
 
     if (reason) {
@@ -1116,7 +1130,7 @@ export class Simulation {
   }
 
   /** Насколько житель готов зайти к вам (pP) и к конкуренту (pR) и что он бы взял */
-  private chances(r: Resident, want: Want, entry: ScheduleEntry, minute: number): { offer: Offer; pP: number; pR: number } {
+  private chances(r: Resident, want: Want, entry: ScheduleEntry, minute: number): { offer: Offer; pP: number; pR: number; rivalAt: Rival | null } {
     const cafe = this.cafe;
     // Житель видит цены с учётом счастливых часов
     const festive = this.holiday;
@@ -1130,14 +1144,15 @@ export class Simulation {
     const pP = offer.item ? Math.min(1, offer.p * this.boost * this.cozyPull(r, want) * special) : 0;
     // Фирменное блюдо по вкусу есть только здесь — конкурент переманивает вдвое реже
     const signature = offer.item && isDish(offer.item.id) && offer.match >= SIGNATURE_MATCH ? DISH_EFFECT.rivalPull : 1;
-    let pR = this.rivalChance(r, want, entry, minute) * signature;
+    const best = this.bestRival(r, want, entry, minute);
+    let pR = best.p * signature;
     let pPp = pP;
     // Ушёл свой бариста к конкуренту — пару недель тянет туда
     if (r.tie?.left !== undefined && this.day < r.tie.left) {
       pR = Math.min(1, pR * 2);
       pPp = pP * 0.6;
     }
-    return { offer, pP: pPp, pR };
+    return { offer, pP: pPp, pR, rivalAt: best.rival };
   }
 
   /**
@@ -1205,21 +1220,38 @@ export class Simulation {
     return 1 + hall.cozyLevel * (sit ? INTERIOR.attractSit : INTERIOR.attractGo) + (sit && hall.likes(r.kind) ? 0.05 : 0) + style + festive;
   }
 
-  /** Насколько житель склонен пойти к конкуренту с этим желанием прямо сейчас (0 — никак) */
-  private rivalChance(r: Resident, want: Want, entry: ScheduleEntry, minute: number): number {
-    const rival = this.rival;
-    if (!rival || !rival.isOpen(this.day, minute) || !rival.isOpen(this.day, minute + 10)) return 0;
-    const o = evaluate(r, want, rival.menu(this.day), r.pos, this.at(rival.placeId).front, nearestFront(this.at(entry.placeId), r.pos), this.weather.kind);
-    // Конкурент — сетевой, о нём знают все; лояльность к нему не растёт
-    return o.item ? o.pPrice * o.pRoute * 0.8 : 0;
+  /** Конкуренты района: главный и новое заведение в свободном помещении */
+  get rivals(): Rival[] {
+    return [this.rival, this.newcomer].filter((x): x is Rival => x !== null);
+  }
+
+  /** Самый притягательный сейчас конкурент для этого желания и насколько */
+  private bestRival(r: Resident, want: Want, entry: ScheduleEntry, minute: number): { p: number; rival: Rival | null } {
+    let best: { p: number; rival: Rival | null } = { p: 0, rival: null };
+    for (const rival of this.rivals) {
+      if (!rival.isOpen(this.day, minute) || !rival.isOpen(this.day, minute + 10)) continue;
+      const o = evaluate(r, want, rival.menu(this.day), r.pos, this.at(rival.placeId).front, nearestFront(this.at(entry.placeId), r.pos), this.weather.kind);
+      // О конкурентах знают все; лояльность к ним не растёт. Сеть тянет на 0,8, модная кофейня — сильнее
+      const p = o.item ? Math.min(1, o.pPrice * o.pRoute * (rival.t.pull ?? 0.8)) : 0;
+      if (p > best.p) best = { p, rival };
+    }
+    return best;
+  }
+
+  /** Житель идёт к этому конкуренту */
+  private toRival(r: Resident, rival: Rival | null, want: Want): void {
+    const rv = rival ?? this.rival;
+    if (!rv) return;
+    r.rivalVisit = { until: null, dwell: rv.t.seats ? want.dwell : 0, at: rv.placeId };
   }
 
   private onArrive(r: Resident): void {
     const point = this.pointOf(r);
     if (point !== this) return point.onArrive(r);
-    if (this.rival && r.rivalVisit && r.placeId === this.rival.placeId && r.rivalVisit.until === null) {
+    const there = r.rivalVisit && r.rivalVisit.until === null ? this.rivals.find((x) => x.placeId === r.placeId) : undefined;
+    if (there && r.rivalVisit) {
       r.rivalVisit.until = this.time + Math.max(2, r.rivalVisit.dwell);
-      this.rival.servedToday += 1;
+      there.servedToday += 1;
       return;
     }
     const v = r.visit;
@@ -1481,6 +1513,7 @@ export class Simulation {
     this.runOrgs();
     this.poachStaff();
     this.runLease();
+    this.runSlot();
     this.rollEvent();
   }
 
@@ -1701,6 +1734,11 @@ export class Simulation {
       // Конец недели конкурента: теряет гостей — отвечает, дела идут хорошо — поднимает цены
       const late = this.cafe.opened && this.cafe.closeAt > this.rival.t.closeAt;
       const move = this.rival.endDay(this.day, late);
+      if (move) (this.cafe.today.events ??= []).push(move);
+    }
+    if (this.newcomer) {
+      const late = this.cafe.opened && this.cafe.closeAt > this.newcomer.t.closeAt;
+      const move = this.newcomer.endDay(this.day, late);
       if (move) (this.cafe.today.events ??= []).push(move);
     }
     // Не успели решить — срабатывает вариант по умолчанию
@@ -2015,6 +2053,17 @@ export class Simulation {
         if (e.id === 'org-renew') st.renewals += 1;
         break;
       }
+      case 'rumor:take': {
+        if (this.slot?.state !== 'rumor') break;
+        const hold = Math.round((SLOT.rent[this.district] * SLOT.holdShare) / 10) * 10;
+        this.slot = { ...this.slot, state: 'held', hold };
+        this.cafe.holdRent = hold;
+        break;
+      }
+      case 'rumor:bid-low':
+      case 'rumor:bid-high':
+        if (this.slot?.state === 'rumor') this.slot.bid = optionId === 'bid-high' ? 'high' : ('low' as BidLevel);
+        break;
       case 'lease-renew:month':
       case 'lease-renew:long':
         if (this.lease) this.lease.next = { term: optionId as LeaseTerm, rise: e.rise ?? 0 };
@@ -2784,6 +2833,89 @@ export class Simulation {
       }
     }
     return followed;
+  }
+
+  // ——— Свободное помещение района (slot.ts) ———
+
+  /** Свободное помещение района (нет — в районе такого нет) */
+  get slotPlace(): string | null {
+    const id = SLOT.place[this.district];
+    return id && DISTRICTS[this.district].places.some((p) => p.id === id) ? id : null;
+  }
+
+  /** В свободном помещении — своя точка (пекарня) */
+  get slotOwn(): boolean {
+    const id = this.slotPlace;
+    return !!id && this.guests.some((g) => g.cafe.opened && g.shopId === id);
+  }
+
+  /** Сколько выручки за неделю по видам блюд — новое заведение бьёт по главному */
+  private revenueByKind(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const rep of this.reports.slice(-7))
+      for (const [id, n] of Object.entries(rep.sold) as [string, number][]) {
+        const it = CATALOG.find((c) => c.id === id) ?? this.cafe.own.find((c) => c.id === id);
+        if (it) out[it.kind] = (out[it.kind] ?? 0) + n * it.price;
+      }
+    return out;
+  }
+
+  /** Утро: держишь помещение — платишь; неделя слуха вышла — торги или новое заведение; улица прибыльная — слух */
+  private runSlot(): void {
+    if (this.host || !this.cafe.opened) return;
+    const place = this.slotPlace;
+    if (!place) return;
+    const t = this.cafe.today;
+    const slot = this.slot;
+    // Открыл в помещении свою пекарню — держать пустым больше не нужно
+    if (this.slotOwn) {
+      if (slot?.state === 'held') (t.events ??= []).push(L('🏠 Помещение на\u00a0Садовой теперь твоя пекарня\u00a0— платить за\u00a0пустое больше не\u00a0нужно'));
+      if (slot) this.slot = { ...slot, state: 'free', hold: 0, cooldown: Number.MAX_SAFE_INTEGER };
+      this.cafe.holdRent = 0;
+      return;
+    }
+    if (slot?.state === 'rumor' && slot.until !== undefined && this.day >= slot.until) {
+      if (slot.bid) {
+        const b = SLOT.bid[slot.bid];
+        if (this.eventRng.chance(b.win)) {
+          const hold = Math.round((SLOT.rent[this.district] * b.share) / 10) * 10;
+          this.slot = { ...slot, state: 'held', hold };
+          this.cafe.holdRent = hold;
+          (t.events ??= []).push(tr`🏛️ Торги выиграны: помещение за\u00a0тобой, ${formatMoney(hold)} в\u00a0день`);
+          return;
+        }
+        (t.events ??= []).push(L('🏛️ Торги проиграны: помещение досталось новому заведению'));
+      }
+      this.newcomer = new Rival(this.cafe.premisesId!, this.day, slot.kind, place);
+      this.slot = { ...slot, state: 'taken' };
+      this.addNews(tr`🆕 Открылось новое заведение: ${this.newcomer.t.name}`);
+      (t.events ??= []).push(tr`🆕 Открылся новый конкурент: ${this.newcomer.t.name}. ${this.newcomer.t.pitch}`);
+      return;
+    }
+    if (this.newcomer || this.pendingEvent || slot?.state === 'rumor' || slot?.state === 'held' || slot?.state === 'taken') return;
+    if (slot?.state === 'free' && this.day < (slot.cooldown ?? 0)) return;
+    if (this.day < this.openedDay + SLOT.fromDay) return;
+    const share = this.residents.length ? this.loyalCount / this.residents.length : 0;
+    if (share < SLOT.loyalShare) return;
+    const kind = newcomerFor(this.revenueByKind());
+    this.slot = { state: 'rumor', kind, until: this.day + SLOT.rumorDays };
+    const lord = landlord(this.district);
+    this.startEvent({
+      id: 'rumor',
+      day: this.day,
+      newcomer: kind,
+      person: lord.person,
+      landlord: lord.name,
+      slotRent: SLOT.rent[this.district],
+      daysLeft: SLOT.rumorDays,
+    });
+  }
+
+  /** Отпустить помещение, которое держишь за собой: платить перестаёшь, слух может вернуться позже */
+  releaseSlot(): void {
+    if (this.slot?.state !== 'held') return;
+    this.slot = { ...this.slot, state: 'free', hold: 0, cooldown: this.day + SLOT.cooldown };
+    this.cafe.holdRent = 0;
   }
 
   // ——— Аренда (lease.ts) ———
