@@ -172,7 +172,12 @@ function swatch(id: FurnitureId): string {
     const src = art(id) || (kind === 'bistro' ? roomUrl : '');
     return `<span class="swatch" style="background:url(${src}) ${pos}/${HALL_ROOM.w * k}px auto no-repeat #efe7da"></span>`;
   }
-  if (HALL_ITEMS[id]) return `<span class="swatch icon"><img src="${art(`thumb-${id}`) ?? art(`item-${id}`)}" alt=""></span>`;
+  // Отдельные вещи (ёлка, гирлянда): картинка из зала кафе — и в бистро тоже (там они кусок комнаты, для значка не годятся).
+  // art() в бистро ищет только свои кадры, поэтому берём из hall3 напрямую
+  if (HALL_ITEMS[id]) {
+    const src = ART[`./art/hall3/thumb-${id}.webp`] || ART[`./art/hall3/item-${id}.webp`] || thumb(id);
+    return `<span class="swatch icon"><img src="${src}" alt=""></span>`;
+  }
   return `<img src="${thumb(id)}" alt="">`;
 }
 
