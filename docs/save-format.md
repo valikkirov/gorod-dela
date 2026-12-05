@@ -35,7 +35,7 @@ interface CitySave {
 состояния генераторов (`rng`, `skyRng`, `eventRng`, `parkRng`), касса и банкротство (`cash`, `daysInRed`, `bankrupt`),
 `reports`, погода и прогноз, маркетинг, `cafe` (меню, цены, часы, персонал, склад, зал, своё блюдо…), `rival`,
 `regulars`, `milestones`, `steps`, события (`pendingEvent`, `effects`, `lastEvent`), договор и ферма (`contract`,
-`farm`, `contractBan`, `officeOrders`), печь пекарни (`oven`), клиенты района (`orgs`: доверие, договор, долги), свободное помещение района (`slot`: слух, держишь, торги) и новый конкурент в нём (`newcomer`, как `rival`), компании дня (`groupDay`, `groupWas`), кредит
+`farm`, `contractBan`, `officeOrders`), печь пекарни (`oven`), клиенты района (`orgs`: доверие, договор, долги), свободное помещение района (`slot`: слух, держишь, торги, второй зал — `annex`, его мебель в `cafe.interior`) и новый конкурент в нём (`newcomer`, как `rival`), компании дня (`groupDay`, `groupWas`), кредит
 (`loan`, `loanHistory`) и изменяемое состояние жителей (`residents`: память визитов, осведомлённость и т. п.).
 
 Не сохраняется то, что выводится из seed: сами жители, их имена, характер, компании, хроника.

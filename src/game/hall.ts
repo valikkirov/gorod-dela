@@ -10,6 +10,7 @@ import {
   Interior,
   FINISH_SLOTS,
   INTERIOR,
+  isAnnexSlot,
   SEASON_SLOTS,
   STYLES,
   styleSet,
@@ -25,6 +26,7 @@ import { HALL_FRAMES as CAFE_FRAMES, HALL_ROOM as CAFE_ROOM } from './hallFrames
 import bistroRoomUrl from './art/bistro/room.webp';
 import { BISTRO_FRAMES, BISTRO_ROOM } from './bistroFrames';
 import { HALL_ITEMS } from './hallItems';
+import { ANNEX_FRAMES, ANNEX_ROOM } from './annexFrames';
 
 import { L, tr } from '../sim/i18n';
 import { bindShort } from '../sim/heroes';
@@ -46,6 +48,9 @@ const money = formatMoney;
 // каждый кусочек ложится в свои координаты комнаты, поэтому размеры и перспектива совпадают
 const ART = import.meta.glob('./art/hall3/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const BISTRO_ART = import.meta.glob('./art/bistro/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+// Второй зал (scripts/cut_annex.py): пустая комната и вещи на своих местах
+const ANNEX_ART = import.meta.glob('./art/annex/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const annexArt = (id: string): string => ANNEX_ART[`./art/annex/${id}.webp`] ?? '';
 
 // Зал кафе и зал бистро рисуются одинаково, только картинки свои (scripts/cut_bistro.py).
 // Какой зал сейчас рисуем — решает точка; переключается в начале hallTab/hallPicker
@@ -302,7 +307,7 @@ function miniHall(layout: Partial<Record<string, FurnitureId>>): string {
   const rug = layout.rug === 'rug';
   const things = hallSlots(kind).map(({ id }) => {
     const f = layout[id];
-    if (coveredByFeature(layout, id)) return '';
+    if (isAnnexSlot(id) || coveredByFeature(layout, id)) return '';
     return f ? pieceHtml(id, f, '', rug, false, false) || itemHtml(id, f, false, false, layout.walls) : '';
   }).join('');
   return `<div class="hall mini" style="background-image:url(${roomUrl})" aria-hidden="true">${finishHtml(layout)}${kind === 'cafe' ? menuBoard(null) : ''}${things}</div>`;
@@ -318,7 +323,7 @@ export function hallTab(sim: Simulation, selected: string | null): string {
   const things = hallSlots(kind).map(({ id }) => {
     const f = layout[id];
     const sel = selected === id;
-    if (coveredByFeature(layout, id)) return '';
+    if (isAnnexSlot(id) || coveredByFeature(layout, id)) return '';
     if (f) return pieceHtml(id, f, state, rug, sel) || itemHtml(id, f, sel, true, layout.walls);
     const p = SLOT_AT[id];
     if (!p || (SEASON_SLOTS.includes(id) && !sim.holiday)) return '';
@@ -367,6 +372,7 @@ export function hallTab(sim: Simulation, selected: string | null): string {
     }${things}</div>
     <button class="share-hall" data-action="share-hall">📸 Показать свой зал</button>
     ${contestOn() ? contestBlock() : ''}
+    ${annexBlock(sim, selected)}
     ${stats}
     ${styleBlock}
     <h4>Готовые комплектации</h4>
@@ -380,7 +386,55 @@ export function hallTab(sim: Simulation, selected: string | null): string {
     ${design}`;
 }
 
-/** Выбор вещи для места в зале — в окне поверх экрана: длинный список не уезжает вниз панели */
+const ANNEX_TITLE: Record<string, string> = {
+  'x-sofa': L('Диван у\u00a0стены'),
+  'x-shelf': L('Шкаф у\u00a0стены'),
+  'x-plant': L('Угол у\u00a0прохода'),
+  'x-bar': L('Под окном'),
+  'x-table-4': L('Стол слева'),
+  'x-table-2': L('Стол справа'),
+  'xb-palm': L('Угол у\u00a0прохода'),
+  'xb-tv': L('Стена'),
+  'xb-booth': L('Кабинка у\u00a0стены'),
+  'xb-center': L('Центр зала'),
+  'xb-front': L('Столик слева'),
+  'xb-window': L('Под окном'),
+};
+
+/** Второй зал: присоединённое помещение (slot.ts). Держишь помещение — предложение его присоединить */
+function annexBlock(sim: Simulation, selected: string | null): string {
+  const cost = sim.annexCost;
+  if (cost !== null) {
+    const short = sim.cash < cost;
+    return tr`<div class="annex-offer"><b>Второй зал</b>
+      <small>Помещение, которое ты держишь, можно присоединить: проход, ремонт и шесть мест под мебель. Аренда та же, что платишь сейчас.</small>
+      <button class="small" data-action="annex-open" ${short ? 'disabled' : ''}>${short ? tr`Не хватает ${money(cost - sim.cash)}` : tr`Присоединить за ${money(cost)}`}</button></div>`;
+  }
+  if (!sim.annexed) return '';
+  const layout = sim.cafe.interior.layout;
+  const room = ANNEX_ROOM;
+  const things = hallSlots(kind)
+    .filter(({ id }) => isAnnexSlot(id))
+    .map(({ id, accepts }) => {
+      const f = layout[id];
+      const sel = selected === id;
+      const frame = ANNEX_FRAMES[`${id}-${accepts[0]}`];
+      if (!frame) return '';
+      const [x, y, w, h] = frame;
+      if (f) {
+        const style = `left:${pct(x, room.w)};top:${pct(y, room.h)};width:${pct(w, room.w)};z-index:${10 + y + h}`;
+        return `<img class="hall-piece${sel ? ' selected' : ''}" src="${annexArt(`${id}-${f}`)}" alt="${furniture(f).name}" data-action="hall-slot" data-item="${id}" style="${style}">`;
+      }
+      return `<button class="hall-slot empty${sel ? ' selected' : ''}" data-action="hall-slot" data-item="${id}" aria-label="${ANNEX_TITLE[id]}"
+        style="left:${pct(x + w / 2, room.w)};top:${pct(y + h * 0.6, room.h)};z-index:2000">+</button>`;
+    })
+    .join('');
+  return tr`<h4>Второй зал</h4>
+    <div class="hall" style="background-image:url(${annexArt(`${kind}-room`)})">${things}</div>
+    <small>Аренда ${money(sim.slot?.hold ?? 0)} в\u00a0день входит в\u00a0аренду точки. Закрыть второй зал\u00a0— отпустить помещение на\u00a0обзоре, мебель продастся за\u00a0полцены.</small>`;
+}
+
+/** Выбор вещи для места в зале — в окне поверх экрана: длинный список не уезжает вниз панели */
 export function hallPicker(sim: Simulation, selected: string): { title: string; body: string } {
   useHall(sim.cafe.interior.kind);
   const layout = sim.cafe.interior.layout;
@@ -411,7 +465,7 @@ export function hallPicker(sim: Simulation, selected: string): { title: string; 
   }
       ${cur ? tr`<small>Замена: старая вещь продаётся за полцены.</small>` : ''}
       <ul class="menu furniture-list">${options}</ul>`;
-  return { title: SLOT_TITLE[selected], body };
+  return { title: SLOT_TITLE[selected] ?? ANNEX_TITLE[selected], body };
 }
 
 const AUDIENCE_LABEL: Record<StyleId, string> = {

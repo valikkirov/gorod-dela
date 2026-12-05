@@ -4,6 +4,7 @@ import { MINUTES_PER_DAY } from '../src/sim/clock';
 import { card } from '../src/sim/events';
 import { PREMISES } from '../src/sim/economy';
 import { Simulation } from '../src/sim/simulation';
+import { annexSlots } from '../src/sim/interior';
 import { newcomerFor, SLOT } from '../src/sim/slot';
 
 const DAY = MINUTES_PER_DAY;
@@ -132,4 +133,37 @@ describe('Борьба за свободное помещение', () => {
     const hr = Simulation.restore(h.serialize())!;
     expect(hr.cafe.holdRent).toBe(h.cafe.holdRent);
   }, 120_000);
+
+  it('второй зал: держишь помещение — присоединяешь за ремонт, там 6 мест под мебель; отпустил — мебель продана', () => {
+    const s = new Simulation(5);
+    s.openCafe('cafe');
+    popular(s);
+    s.cash += 200_000;
+    expect(s.placeFurniture('x-sofa', 'sofa')).toBe(false);
+    untilRumor(s, 'take');
+    const seats = s.cafe.interior.seats;
+    const cash = s.cash;
+    expect(s.annexSlot()).toBe(true);
+    expect(s.cash).toBe(cash - SLOT.annexCost.klenovaya);
+    expect(s.annexed).toBe(true);
+    expect(s.cafe.holdRent).toBe(SLOT.rent.klenovaya * SLOT.holdShare);
+    expect(annexSlots('cafe')).toHaveLength(6);
+    expect(s.placeFurniture('x-sofa', 'sofa')).toBe(true);
+    expect(s.placeFurniture('x-table-4', 'table4')).toBe(true);
+    expect(s.cafe.interior.seats).toBe(seats + 6);
+    // Готовая комплектация основного зала второй зал не трогает
+    s.applyPreset('premium');
+    expect(s.cafe.interior.layout['x-sofa']).toBe('sofa');
+    // Пока второй зал открыт, слух не приходит, а пекарню в этом помещении не открыть
+    const city = new City(s);
+    city.unlocked = true;
+    expect(city.canOpenBakery()).toBe(false);
+    const r = Simulation.restore(s.serialize())!;
+    expect(r.annexed).toBe(true);
+    expect(r.cafe.interior.layout['x-table-4']).toBe('table4');
+    s.releaseSlot();
+    expect(s.annexed).toBe(false);
+    expect(s.cafe.interior.layout['x-sofa']).toBeUndefined();
+    expect(s.cafe.holdRent).toBe(0);
+  }, 60_000);
 });

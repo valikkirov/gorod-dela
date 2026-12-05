@@ -1,5 +1,5 @@
 import { heldInMetro } from './commute';
-import { canPlace, FINISH_SLOTS, SEASON_SLOTS, furniture, type FurnitureId, hallStyle, Interior, INTERIOR, preset, type PresetId, styleName, styleSet, type StyleId } from './interior';
+import { canPlace, FINISH_SLOTS, isAnnexSlot, SEASON_SLOTS, furniture, type FurnitureId, hallStyle, Interior, INTERIOR, preset, type PresetId, styleName, styleSet, type StyleId } from './interior';
 import { Cafe, CATALOG, hours24, ownerShiftText, scheduleText, windowOn, type Barista, validWindow, weekHoursText, type DayHours, type StaffSchedule, MAX_QUEUE, MARKDOWN_DEFAULT, SPECIALTY, type CafeSave, type Change, type Markdown, type Contract, type DayReport, type RejectReason, type MenuItem } from './cafe';
 import { emptyHistory, LOAN, LOAN_LABEL, LOAN_TERMS, weeklyPayment, type Loan, type LoanHistory, type Offer as LoanOffer, type LoanSource } from './loans';
 import { DISH_EFFECT, isDish, SIGNATURE_MATCH, type AddInId, type BaseId } from './dishes';
@@ -550,7 +550,7 @@ export class Simulation {
     sim.cafe.leaseRent = sim.lease?.rent ?? null;
     sim.slot = d.slot ? structuredClone(d.slot) : null;
     sim.newcomer = d.newcomer ? Rival.load(d.newcomer) : null;
-    sim.cafe.holdRent = sim.slot?.state === 'held' ? sim.slot.hold ?? 0 : 0;
+    sim.cafe.holdRent = sim.slot?.state === 'held' || sim.slot?.state === 'annex' ? sim.slot.hold ?? 0 : 0;
     if (d.eventRng !== undefined) sim.eventRng.snapshot = d.eventRng;
     if (d.parkRng !== undefined) sim.parkRng.snapshot = d.parkRng;
     sim.loan = d.loan ?? null;
@@ -2661,6 +2661,8 @@ export class Simulation {
   /** Поставить вещь на место; если там что-то стоит — оно продаётся */
   placeFurniture(slot: string, id: FurnitureId): boolean {
     if (!this.hasHall || !canPlace(slot, id, this.cafe.interior.kind)) return false;
+    // Второй зал — только когда помещение присоединено
+    if (isAnnexSlot(slot) && !this.annexed) return false;
     // Новогодний декор продаётся только в сезон
     if (SEASON_SLOTS.includes(slot) && !this.holiday) return false;
     const before = this.cafe.interior.style;
@@ -2892,7 +2894,7 @@ export class Simulation {
       (t.events ??= []).push(tr`🆕 Открылся новый конкурент: ${this.newcomer.t.name}. ${this.newcomer.t.pitch}`);
       return;
     }
-    if (this.newcomer || this.pendingEvent || slot?.state === 'rumor' || slot?.state === 'held' || slot?.state === 'taken') return;
+    if (this.newcomer || this.pendingEvent || slot?.state === 'rumor' || slot?.state === 'held' || slot?.state === 'annex' || slot?.state === 'taken') return;
     if (slot?.state === 'free' && this.day < (slot.cooldown ?? 0)) return;
     if (this.day < this.openedDay + SLOT.fromDay) return;
     const share = this.residents.length ? this.loyalCount / this.residents.length : 0;
@@ -2911,9 +2913,38 @@ export class Simulation {
     });
   }
 
-  /** Отпустить помещение, которое держишь за собой: платить перестаёшь, слух может вернуться позже */
+  /** Сколько стоит присоединить помещение вторым залом (нет — нельзя) */
+  get annexCost(): number | null {
+    if (this.slot?.state !== 'held' || !this.hasHall) return null;
+    return SLOT.annexCost[this.district];
+  }
+
+  /** Второй зал: держишь помещение — делаешь проход и ремонт, там появляются 6 мест под мебель */
+  annexSlot(): boolean {
+    const cost = this.annexCost;
+    if (cost === null || this.cash < cost) return false;
+    this.cash -= cost;
+    this.slot = { ...this.slot!, state: 'annex' };
+    this.cafe.today.invested = (this.cafe.today.invested ?? 0) + cost;
+    this.note('annex', L('Второй зал'), undefined, tr`открыт за ${formatMoney(cost)}`);
+    return true;
+  }
+
+  /** Есть ли второй зал */
+  get annexed(): boolean {
+    return this.slot?.state === 'annex';
+  }
+
+  /** Отпустить помещение, которое держишь за собой: платить перестаёшь, слух может вернуться позже.
+   * Второй зал закрывается: мебель из него продаётся за полцены */
   releaseSlot(): void {
-    if (this.slot?.state !== 'held') return;
+    if (this.slot?.state === 'annex') {
+      const hall = this.cafe.interior.layout;
+      for (const slot of Object.keys(hall).filter(isAnnexSlot)) {
+        this.cash += Interior.refund(hall[slot]!);
+        delete hall[slot];
+      }
+    } else if (this.slot?.state !== 'held') return;
     this.slot = { ...this.slot, state: 'free', hold: 0, cooldown: this.day + SLOT.cooldown };
     this.cafe.holdRent = 0;
   }

@@ -22,13 +22,15 @@ export const SLOT = {
   bid: { low: { share: 0.3, win: 0.5 }, high: { share: 0.6, win: 0.9 } },
   /** Отпустил помещение — новый слух не раньше чем через столько дней */
   cooldown: 28,
+  /** Присоединить помещение вторым залом: ремонт и проход (аренда остаётся той же, что платишь за пустое) */
+  annexCost: { klenovaya: 20_000, delovoy: 30_000 } as Record<DistrictId, number>,
 } as const;
 
 export type BidLevel = keyof typeof SLOT.bid;
 
 export interface SlotState {
-  /** rumor — идёт неделя слуха; held — держишь за собой; free — отпустил; taken — там открылся конкурент */
-  state: 'rumor' | 'held' | 'free' | 'taken';
+  /** rumor — идёт неделя слуха; held — держишь за собой; annex — второй зал; free — отпустил; taken — там открылся конкурент */
+  state: 'rumor' | 'held' | 'annex' | 'free' | 'taken';
   kind: NewcomerKind;
   /** Конец слуха (день открытия конкурента) */
   until?: number;

@@ -1003,6 +1003,9 @@ export class Hud {
           goalOnce('first_furniture', { how: 'style' });
         }
         break;
+      case 'annex-open':
+        if (sim.annexSlot()) sound.play('ui-upgrade');
+        break;
       case 'hall-preset':
         if (sim.applyPreset(item as PresetId)) {
           sound.play('ui-upgrade');
@@ -1521,6 +1524,11 @@ export class Hud {
         ${people(inside, tr`Сейчас у него`)}`;
     }
     const canBakery = p.id === PREMISES.bakery.placeId && this.city.unlocked && sim.district === PREMISES.bakery.district;
+    if (p.kind === 'vacant' && sim.annexed && sim.slotPlace === p.id) {
+      return tr`${head(sim.cafe.title, L('второй зал'))}
+        <div class="facts"><div>Присоединённое помещение: здесь второй зал твоей точки, ${sim.cafe.interior.seats} мест на\u00a0оба зала.</div></div>
+        <button class="primary" data-action="back">К\u00a0управлению кафе</button>`;
+    }
     if (p.kind === 'vacant' && sim.slot?.state === 'held' && sim.slotPlace === p.id) {
       return tr`${head(p.name, L('держишь за\u00a0собой'))}
         <div class="facts"><div>Платишь ${money(sim.slot.hold ?? 0)} в\u00a0день, чтобы здесь не\u00a0открылся конкурент. Отпустишь\u00a0— через пару месяцев сюда снова кто-нибудь присмотрится.</div></div>
@@ -2298,7 +2306,9 @@ export class Hud {
     const slot = sim.slot;
     if (!slot || !sim.cafe.opened) return '';
     if (slot.state === 'held')
-      return tr`<div class="row hint-line"><span class="grow">🔑 Держишь пустое помещение: ${money(slot.hold ?? 0)} в\u00a0день</span><button class="small" data-action="slot-release">Отпустить</button></div>`;
+      return tr`<div class="row hint-line"><span class="grow">🔑 Держишь пустое помещение: ${money(slot.hold ?? 0)} в\u00a0день${sim.hasHall ? L('. Можно сделать там второй зал\u00a0— вкладка «Зал»') : ''}</span><button class="small" data-action="slot-release">Отпустить</button></div>`;
+    if (slot.state === 'annex')
+      return tr`<div class="row hint-line"><span class="grow">🛋️ Второй зал: аренда ${money(slot.hold ?? 0)} в\u00a0день</span><button class="small" data-action="slot-release">Закрыть</button></div>`;
     if (slot.state === 'rumor') {
       const n = (slot.until ?? 0) - sim.today;
       const what = NEWCOMERS[slot.kind].name;

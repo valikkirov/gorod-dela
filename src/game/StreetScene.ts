@@ -1148,6 +1148,8 @@ export class StreetScene extends Phaser.Scene {
       // Новое заведение в свободном помещении (slot.ts) — свой фасад, по виду заведения
       const nc = sim.newcomer && sim.cafe.opened && sim.newcomer.placeId === shop.place.id ? sim.newcomer : null;
       const held = !mine && !nc && sim.slot?.state === 'held' && sim.slotPlace === shop.place.id;
+      // Второй зал — та же точка: подпись кафе, открыто вместе с ним
+      const annex = !mine && sim.annexed && sim.slotPlace === shop.place.id;
       const theirs = rival?.placeId === shop.place.id || nc !== null;
       const them = nc ?? rival;
       const theirsOpen = theirs && them!.isOpen(sim.today, sim.minute);
@@ -1162,12 +1164,12 @@ export class StreetScene extends Phaser.Scene {
       const bakeryFree = shop.place.id === PREMISES.bakery.placeId && this.hooks.city.unlocked && !owner && !nc && this.district === PREMISES.bakery.district;
       const rentable = (!cafe.opened && PREMISES[shop.place.id as PremisesId]?.district === this.district) || bakeryFree;
       // Свободная пекарня — с приглашением и ценой, чтобы её было видно с карты
-      const name = mine ? ownCafe.title : theirs ? them!.t.name : held ? L('🔑 Держишь за\u00a0собой') : bakeryFree ? L('🥐 Сдаётся под пекарню') : rentable ? L('Сдаётся') : '';
+      const name = mine ? ownCafe.title : annex ? tr`${cafe.title} · второй зал` : theirs ? them!.t.name : held ? L('🔑 Держишь за\u00a0собой') : bakeryFree ? L('🥐 Сдаётся под пекарню') : rentable ? L('Сдаётся') : '';
       const opening = owner ? owner.grandOpening : sim.grandOpening;
       const status = mine ? (ownOpen ? (opening ? L('🎀 открытие!') : L('открыто')) : L('закрыто')) : theirs ? tr`конкурент · ${theirsOpen ? L('открыто') : L('закрыто')}` : bakeryFree ? tr`открыть · ${formatMoney(PREMISES.bakery.openingCost)}` : rentable ? shop.place.name : '';
       shop.name.setText(name).setVisible(name !== '');
-      shop.status.setText(status).setVisible(status !== '');
-      shop.status.setColor(mine && ownOpen ? '#2e8b57' : theirs ? '#c0392b' : bakeryFree ? '#c75a2e' : '#6b7080');
+      shop.status.setText(annex ? (open ? L('открыто') : L('закрыто')) : status).setVisible(annex || status !== '');
+      shop.status.setColor((mine && ownOpen) || (annex && open) ? '#2e8b57' : theirs ? '#c0392b' : bakeryFree ? '#c75a2e' : '#6b7080');
       if (held && !bakeryFree) shop.status.setText(tr`${formatMoney(sim.slot?.hold ?? 0)} в\u00a0день`).setVisible(true);
       // Подпись не уезжает за левый край карты, даже когда длинная
       const x0 = shop.sprite.x;
@@ -1274,7 +1276,8 @@ export class StreetScene extends Phaser.Scene {
         // Помещение на Садовой: свет, когда там твоя пекарня и она открыта
         const bakery = this.hooks.city.points.find((s) => s.district === this.district && s.cafe.opened && s.shopId === p.id);
         const nc = sim.cafe.opened && sim.newcomer?.placeId === p.id && sim.newcomer.isOpen(sim.today, minute);
-        on = (bakery && bakery.cafe.isOpenAt(minute)) || nc ? 1 : 0;
+        const annex = sim.annexed && sim.slotPlace === p.id && sim.cafe.isOpenAt(minute);
+        on = (bakery && bakery.cafe.isOpenAt(minute)) || nc || annex ? 1 : 0;
       }
       else on = 1;
       image.setAlpha(k * on).setVisible(k * on > 0.01);

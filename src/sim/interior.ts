@@ -188,6 +188,13 @@ export const HALL_SLOTS: { id: string; accepts: FurnitureId[] }[] = [
   // Новогодний декор: в сезон зал тянет посидеть, после — просто уют
   { id: 'tree', accepts: ['tree'] },
   { id: 'garland', accepts: ['garland'] },
+  // Второй зал (slot.ts: присоединённое помещение) — у каждого места своя вещь
+  { id: 'x-sofa', accepts: ['sofa'] },
+  { id: 'x-shelf', accepts: ['bookshelf'] },
+  { id: 'x-plant', accepts: ['monstera'] },
+  { id: 'x-bar', accepts: ['bar'] },
+  { id: 'x-table-4', accepts: ['table4'] },
+  { id: 'x-table-2', accepts: ['table2'] },
 ];
 
 /** Места зала бистро: раздача и касса стоят всегда, остальное выбирает игрок */
@@ -205,6 +212,13 @@ export const BISTRO_SLOTS: { id: string; accepts: FurnitureId[] }[] = [
   // Новогодний декор: ёлка у двери за диванчиком, гирлянда на окне
   { id: 'b-tree', accepts: ['tree'] },
   { id: 'b-garland', accepts: ['garland'] },
+  // Второй зал бистро
+  { id: 'xb-palm', accepts: ['palm'] },
+  { id: 'xb-tv', accepts: ['tv'] },
+  { id: 'xb-booth', accepts: ['booth'] },
+  { id: 'xb-center', accepts: ['commune'] },
+  { id: 'xb-front', accepts: ['table2'] },
+  { id: 'xb-window', accepts: ['stools'] },
   { id: 'walls', accepts: ['bwalls-home', 'bwalls-loft', 'bwalls-scandi', 'bwalls-classic'] },
   { id: 'floor', accepts: ['bfloor-home', 'bfloor-loft', 'bfloor-scandi', 'bfloor-classic'] },
 ];
@@ -218,8 +232,11 @@ export const SEASON_SLOTS = ['tree', 'garland', 'b-tree', 'b-garland'];
 export const FINISH_SLOTS = ['walls', 'floor'];
 /** Места стиля: отделка и фирменные вещи — их не трогают готовые комплектации */
 export const STYLE_SLOTS = ['walls', 'floor', 'feature', 'touch'];
-/** Места, которые не трогают готовые комплектации */
-const KEEP_SLOTS = [...STYLE_SLOTS, ...SEASON_SLOTS];
+/** Места второго зала: появляются, когда присоединил помещение (slot.ts) */
+export const isAnnexSlot = (slot: string): boolean => /^xb?-/.test(slot);
+export const annexSlots = (kind: HallKind): string[] => hallSlots(kind).map((s) => s.id).filter(isAnnexSlot);
+/** Места, которые не трогают готовые комплектации: стиль, сезон и второй зал */
+const KEEP_SLOTS = [...STYLE_SLOTS, ...SEASON_SLOTS, ...HALL_SLOTS.map((s) => s.id).filter(isAnnexSlot), ...BISTRO_SLOTS.map((s) => s.id).filter(isAnnexSlot)];
 /** Места стиля зала: у бистро стиль — это стены и пол */
 export const styleSlots = (kind: HallKind): string[] => (kind === 'bistro' ? ['walls', 'floor'] : STYLE_SLOTS);
 /** Полный набор стиля: стены, пол и две фирменные вещи */
