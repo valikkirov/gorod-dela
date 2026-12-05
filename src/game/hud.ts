@@ -53,6 +53,7 @@ import { statusText, type Regular, ARCHITECT, heroOf } from '../sim/regulars';
 import { bindShort, HERO_BIO, heroLine } from '../sim/heroes';
 import { milestone, MILESTONES, UPGRADES, type UpgradeId } from '../sim/milestones';
 import { BAKERY, type Simulation } from '../sim/simulation';
+import { BAKES, PRODUCTION, RUNS, type BakeId, type RunId } from '../sim/production';
 import { DISTRICTS, type DistrictId, type Place } from '../sim/world';
 import { UNLOCK, type City } from '../sim/city';
 import { clearSave, exportSave, importSave } from './save';
@@ -120,7 +121,7 @@ const NB = ' ';
 export const SPEEDS = [0, 1, 2, 4] as const;
 
 type View = 'cafe' | 'resident' | 'report' | 'place';
-type CafeTab = 'overview' | 'menu' | 'stock' | 'staff' | 'hours' | 'guests' | 'ads' | 'promo' | 'hall' | 'stand' | 'growth';
+type CafeTab = 'overview' | 'menu' | 'stock' | 'production' | 'staff' | 'hours' | 'guests' | 'ads' | 'promo' | 'hall' | 'stand' | 'growth';
 
 const $ = <T extends HTMLElement>(sel: string): T => {
   const el = document.querySelector<T>(sel);
@@ -839,13 +840,19 @@ export class Hud {
       case 'look-at':
         this.onLookAt(sim.district, PREMISES[sim.cafe.premisesId].placeId);
         return;
-      case 'bake': {
-        const now = sim.cafe.stock.keep.oven;
-        const next = Math.max(0, now + Number(item));
-        sim.setKeep('oven', next);
-        sim.setKeep('oven', next, true);
+      case 'plan': {
+        // item: «run:изделие:шаг»
+        const [run, id, step] = (item ?? "").split(':');
+        const p = sim.production;
+        if (p) sim.setPlan(run as RunId, id as BakeId, p.plan[run as RunId][id as BakeId] + Number(step));
         break;
       }
+      case 'old-to':
+        sim.setOldTo(item === 'trash' ? 'trash' : 'shop');
+        break;
+      case 'buy-oven':
+        if (sim.buyOven()) sound.play('ui-upgrade');
+        break;
       case 'wholesale':
         sim.setWholesale(sim.cafe.wholesale + Number(item));
         break;
@@ -1718,7 +1725,14 @@ export class Hud {
     // что продаём (меню, склад), кто работает (персонал, часы), кто приходит (гости, реклама, акции), как растём
     const groups: { label: string; tabs: [CafeTab, string][] }[] = [
       { label: L('Обзор'), tabs: [['overview', L('Обзор')]] },
-      { label: L('Меню'), tabs: [['menu', L('Меню и цены')], ['stock', L('Склад')]] },
+      {
+        label: L('Меню'),
+        tabs: [
+          ['menu', L('Меню и цены')],
+          ['stock', L('Склад')],
+          ...(this.sim.production ? ([['production', L('Производство')]] as [CafeTab, string][]) : []),
+        ],
+      },
       { label: L('Команда'), tabs: [['staff', L('Персонал')], ['hours', L('Часы работы')]] },
       { label: L('Гости'), tabs: [['guests', L('Знакомые')], ['ads', L('Реклама')], ['promo', L('Акции')]] },
       {
@@ -1778,6 +1792,8 @@ export class Hud {
       if (this.catalogOpen) this.modalHtml = this.modalSheet(L('Каталог'), `<div class="catalog-wrap">${catalog}</div>`, 'toggle-catalog');
     } else if (this.tab === 'stock') {
       body = this.stockTab();
+    } else if (this.tab === 'production') {
+      body = this.productionTab();
     } else if (this.tab === 'hours') {
       body = tr`<h4>Часы работы</h4>
       ${hoursBlock()}
@@ -2239,56 +2255,118 @@ export class Hud {
       .join('');
   }
 
-  /** Пекарня: печь, уценка вечером, хлеб в «Продукты», выпечка в свои точки */
+  /** Пекарня на обзоре: печь коротко и вечерняя уценка витрины; остальное — во вкладке «Производство» */
   private bakeryBlock(): string {
     const sim = this.sim;
     const cafe = sim.cafe;
-    if (cafe.premisesId !== 'bakery') return '';
+    const p = sim.production;
+    if (cafe.premisesId !== 'bakery' || !p) return '';
     const y = sim.reports.at(-1);
-    const keep = cafe.stock.keep.oven;
-    const soldOven = y ? Object.entries(y.sold).filter(([id]) => CATALOG.find((c) => c.id === id)?.bakery).reduce((a, [, n]) => a + n, 0) : 0;
-    const wasted = y?.writtenOffItems.oven ?? 0;
-    const yBake = y ? tr`<small>Вчера продали ${soldOven}, к ночи списали ${Math.round(wasted)}. Печь лучше чуть больше, чем продаёшь: пустая полка вечером — ушедшие гости.</small>` : '';
     const md = cafe.markdown;
     const mdOpts = [
       ['off', L('Нет')],
-      ['18:30', tr`18:00 −30 %`],
-      ['19:30', tr`19:00 −30 %`],
-      ['19:50', tr`19:00 −50 %`],
-      ['20:50', tr`20:00 −50 %`],
+      ['18:30', tr`18:00 −30 %`],
+      ['19:30', tr`19:00 −30 %`],
+      ['19:50', tr`19:00 −50 %`],
+      ['20:50', tr`20:00 −50 %`],
     ]
       .map(([id, label]) => {
         const on = id === 'off' ? !md : !!md && `${md.from / 60}:${Math.round(md.off * 100)}` === id;
         return `<button class="chip${on ? ' on' : ''}" data-action="markdown" data-item="${id}">${label}</button>`;
       })
       .join('');
-    const w = y?.wholesale;
-    const wLine = w ? tr`<small>Вчера взяли ${w.qty}, продали ${w.sold} — платят за проданное по ${money(BAKERY.wholesalePrice)}, остальное вернули.</small>` : tr`<small>Магазин платит по ${money(BAKERY.wholesalePrice)} за проданный хлеб, непроданное возвращает. Печь обходится в ${money(BAKERY.supplyCost)}.</small>`;
-    const supplied = y?.supplied ? tr` Вчера отвезли ${y.supplied} шт.` : '';
-    // Одна печь на всё: сколько уходит на полку и сколько остаётся точкам и магазину
-    const cap = BAKERY.ovenCapacity;
-    const shortLines = [
-      y?.ovenShort ? tr`точки докупили у поставщика ${y.ovenShort} шт. по ${money(60)}` : '',
-      y?.wholesaleShort ? tr`в «Продукты» отвезли на ${y.wholesaleShort} шт. меньше` : '',
-    ].filter(Boolean);
-    const ovenShort = shortLines.length ? warnLine(tr`Вчера печи не хватило: ${shortLines.join('; ')}.`) : '';
+    const noBaker = cafe.staff.length === 0 ? warnLine(L('Печь стоит: в пекарне нет своего человека. Найми во вкладке «Персонал».')) : '';
     return tr`<div class="bakery-block">
-      <h4>Печь</h4>
-      <div class="oven-bar"><i style="width:${(keep / cap) * 100}%"></i></div>
-      <small>Печь печёт до ${cap} шт. за утро: сначала твою полку, потом свои точки, потом «Продукты». На полку — ${keep}, на остальное — ${cap - keep}.</small>
-      <div class="row"><span class="grow">Печь на свою полку</span><button class="icon" data-action="bake" data-item="-5" aria-label="Меньше">−</button><b class="qty">${keep}</b><button class="icon" data-action="bake" data-item="5" aria-label="Больше" ${keep >= cap ? 'disabled' : ''}>+</button></div>
-      ${yBake}
-      ${ovenShort}
+      <div class="row"><span class="grow">🥖 Печь: утром ${p.planned('morning')}, днём ${p.planned('day')} из ${p.capacity}${y?.baked ? tr`, вчера испекли ${y.baked}` : ''}</span><button class="small secondary" data-action="tab" data-item="production">Производство</button></div>
+      ${noBaker}
       <h5>Уценка своей выпечки вечером</h5>
       <div class="chips">${mdOpts}</div>
-      <small>Лучше продать дешевле, чем списать: к ночи непроданное идёт в мусор.</small>
-      <h5>Хлеб в «Продукты»</h5>
-      <div class="row"><span class="grow">Возить каждое утро</span><button class="icon" data-action="wholesale" data-item="-5" aria-label="Меньше">−</button><b class="qty">${cafe.wholesale}</b><button class="icon" data-action="wholesale" data-item="5" aria-label="Больше">+</button></div>
-      ${wLine}
-      <h5>Выпечка в свои точки</h5>
-      <small>Кафе, киоск и бистро берут выпечку у тебя по ${money(BAKERY.supplyPrice)} вместо ${money(60)} у поставщика.${supplied}</small>
-      <button class="small${cafe.supply ? ' secondary' : ''}" data-action="supply">${cafe.supply ? L('Возим в свои точки') : L('Не возим')}</button>
+      <small>Что не продали к ночи, станет вчерашним: утром его можно отвезти в «Продукты» дешевле или списать.</small>
     </div>`;
+  }
+
+  /** Производство пекарни: план закладок, склад готового, отгрузка, итоги вчерашнего дня */
+  private productionTab(): string {
+    const sim = this.sim;
+    const cafe = sim.cafe;
+    const p = sim.production;
+    if (!p) return '';
+    const y = sim.reports.at(-1);
+    const day = sim.today;
+    const cell = (run: RunId, id: BakeId) => {
+      const n = p.plan[run][id];
+      const full = p.planned(run) >= p.capacity;
+      return `<div class="row plan-cell"><button class="icon" data-action="plan" data-item="${run}:${id}:-5" aria-label="−" ${n <= 0 ? 'disabled' : ''}>−</button><b class="qty">${n}</b><button class="icon" data-action="plan" data-item="${run}:${id}:5" aria-label="+" ${full ? 'disabled' : ''}>+</button></div>`;
+    };
+    const runs = RUNS.map((run) => {
+      const used = p.planned(run);
+      const done = p.baked(day, run);
+      const rows = BAKES.map(
+        (id) => tr`<div class="row"><span class="grow">${PRODUCTION.products[id].name} <small>${money(PRODUCTION.products[id].cost)}/шт.</small></span>${cell(run, id)}</div>`,
+      ).join('');
+      const raw = BAKES.reduce((s, id) => s + p.plan[run][id] * PRODUCTION.products[id].cost, 0);
+      return tr`<div class="plan-run">
+        <div class="row"><b class="grow">${PRODUCTION.runName[run]}</b><small>${done ? L('испечено') : L('ещё не пекли')}</small></div>
+        <div class="oven-bar"><i style="width:${(used / p.capacity) * 100}%"></i></div>
+        <small>Печь: ${used} из ${p.capacity}. Сырьё на закладку — ${money(raw)}</small>
+        ${rows}
+      </div>`;
+    }).join('');
+    const noBaker =
+      cafe.staff.length === 0
+        ? warnLine(L('Печь стоит: в пекарне нет своего человека. Найми во вкладке «Персонал» — без него закладки не будет.'))
+        : '';
+    const stockRows = BAKES.map(
+      (id) => tr`<li class="row"><span class="grow">${PRODUCTION.products[id].name}</span><b>${p.fresh[id]}</b>&nbsp;<small>вчерашнего ${p.old[id]}</small></li>`,
+    ).join('');
+    const w = y?.wholesale;
+    const old = y?.old;
+    const oldLine = old
+      ? old.to === 'shop'
+        ? tr`Вчерашнего было ${old.qty}: в «Продукты» отвезли, продали ${old.sold}.`
+        : tr`Вчерашнего было ${old.qty}: списали.`
+      : '';
+    const shorts = [
+      y?.ovenShort ? tr`точки докупили у поставщика ${y.ovenShort} шт. по ${money(60)} — пеки больше круассанов` : '',
+      y?.wholesaleShort ? tr`в «Продукты» отвезли на ${y.wholesaleShort} шт. хлеба меньше` : '',
+    ].filter(Boolean);
+    const wLine = w ? tr`В «Продукты»: взяли ${w.qty}, продали ${w.sold}.` : '';
+    const yesterday = y
+      ? tr`<h4>Вчера</h4>
+        <small>Испекли ${y.baked ?? 0}. Точкам отвезли ${y.supplied ?? 0}${y.suppliedDay ? tr`, из них днём ${y.suppliedDay}` : ''}. ${wLine} ${oldLine}</small>
+        ${shorts.length ? warnLine(tr`Не хватило: ${shorts.join('; ')}.`) : ''}
+        ${y.noBaker ? warnLine(L('Закладки не было: некому печь.')) : ''}`
+      : '';
+    const oldOpts = (['shop', 'trash'] as const)
+      .map(
+        (id) =>
+          `<button class="chip${p.oldTo === id ? ' on' : ''}" data-action="old-to" data-item="${id}">${
+            id === 'shop' ? tr`В «Продукты» по ${money(PRODUCTION.oldPrice)}` : L('Списывать')
+          }</button>`,
+      )
+      .join('');
+    const oven =
+      p.ovens < PRODUCTION.maxOvens
+        ? tr`<div class="row"><span class="grow">Вторая печь: по ${PRODUCTION.perOven * (p.ovens + 1)} шт. за закладку</span><button class="small" data-action="buy-oven" ${sim.cash < PRODUCTION.ovenCost ? 'disabled' : ''}>${money(PRODUCTION.ovenCost)}</button></div>`
+        : tr`<small>Печей две: по ${p.capacity} шт. за закладку.</small>`;
+    return tr`<h4>План выпечки</h4>
+      <small>Сырьё (мука, начинка) списывается само при выпечке. Хлеб и булки после закладки идут на витрину, круассаны — в свои точки.</small>
+      ${noBaker}
+      ${runs}
+      ${oven}
+      <h4>Склад готового</h4>
+      <ul class="menu prod-stock">${stockRows}</ul>
+      <small>На витрине сейчас ${cafe.stock.qty('oven')}. Ночью остаток витрины и склада становится вчерашним.</small>
+      <h4>Отгрузка</h4>
+      <h5>Свои точки</h5>
+      <small>Кафе, киоск и бистро берут выпечку по ${money(BAKERY.supplyPrice)} вместо ${money(60)} у поставщика: в 6:00 — сколько заказали на своём складе, в 13:00 — добираем до их запаса.</small>
+      <button class="small${cafe.supply ? ' secondary' : ''}" data-action="supply">${cafe.supply ? L('Возим в свои точки') : L('Не возим')}</button>
+      <h5>Хлеб в «Продукты»</h5>
+      <div class="row"><span class="grow">Каждое утро в 7:00</span><button class="icon" data-action="wholesale" data-item="-5" aria-label="−">−</button><b class="qty">${cafe.wholesale}</b><button class="icon" data-action="wholesale" data-item="5" aria-label="+">+</button></div>
+      <small>Магазин платит по ${money(BAKERY.wholesalePrice)} за проданный хлеб, непроданное возвращает. Берётся из утренней закладки, остальной хлеб — на витрину.</small>
+      <h5>Вчерашнее</h5>
+      <div class="chips">${oldOpts}</div>
+      ${yesterday}`;
   }
 
   /** Договор с офисом: что, когда и сколько осталось — чтобы не забыть открыться к 11:00 */
@@ -2859,15 +2937,19 @@ export class Hud {
           <div class="qty"><b data-live="st-${id}"></b><small>порц.</small></div></div>
         ${goes.length ? tr`<div class="goes"><small>идёт в</small>${goes.map((g) => iconImg(g, 'icon mini')).join('')}</div>` : ''}
         <small class="exp" data-live="stx-${id}"></small>
-        <small>${life} · ${money(ing.unitCost)} за порцию</small>
-        <div class="row keep"><small>Держать: будни</small>${keep(false)}<small>вых.</small>${keep(true)}</div>
-        ${warnLine(orderWarning(cafe, id, this.sim.minute))}
+        ${
+          id === 'oven' && this.sim.production
+            ? tr`<div class="row"><small class="grow">Это витрина: её наполняет печь. План\u00a0— во\u00a0вкладке «Производство».</small><button class="small secondary" data-action="tab" data-item="production">Производство</button></div>`
+            : tr`<small>${life} · ${money(ing.unitCost)} за порцию</small>
+        <div class="row keep"><small>Держать: будни</small>${keep(false)}<small>вых.</small>${keep(true)}</div>`
+        }
+        ${id === 'oven' && this.sim.production ? '' : tr`${warnLine(orderWarning(cafe, id, this.sim.minute))}
         <div class="row orders">
           ${[20, 100, 300]
             .map((n) => `<button class="small" data-action="order" data-item="${id}" data-qty="${n}">+${n} · ${money(orderPrice(id, n))}</button>`)
             .join('')}
           <button class="icon" data-action="cancel-order" data-item="${id}" aria-label="Отменить заказ">✕</button>
-        </div>
+        </div>`}
       </li>`;
     }).join('');
     return tr`

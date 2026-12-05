@@ -19,6 +19,7 @@ import { FIRST_STEPS, STEP_GUESTS, STEP_REVENUE, type StepId } from './firstStep
 import { MILESTONES, upgrade, UPGRADE_EFFECT, type MilestoneId, type UpgradeId } from './milestones';
 import { card, EVENTS, resultLine, supplierPrice, type EventId, type PendingEvent } from './events';
 import { candidateTraits, STAFF, type Candidate } from './staff';
+import { BAKES, Production, PRODUCTION, type BakeId, type OldTo, type ProductionSave, type RunId } from './production';
 import { newcomerFor, SLOT, type BidLevel, type SlotState } from './slot';
 import { landlord, LEASE, leaseRise, newLease, renewLease, type LeaseState, type LeaseTerm } from './lease';
 import { dayCost, dayPay, lineQty, newOrgState, ORG, ORG_IDS, ORGS, PREPAY_DAYS, type OrgId, type OrgLine, type OrgState } from './orgs';
@@ -55,13 +56,6 @@ const TASTE_FAN = 0.3;
 /** Версия карты: сохранения со старой картой загружаются, но жители встают на новые места */
 export const MAP_VERSION = 3;
 
-/** Печь пекарни на сегодня: сколько ещё можно испечь для точек и магазина и сколько не хватило */
-export interface OvenDay {
-  day: number;
-  left: number;
-  /** Точкам не хватило печи — докупили у поставщика */
-  short: number;
-}
 
 export interface SaveData {
   version: number;
@@ -94,7 +88,8 @@ export interface SaveData {
   /** Договор с фермой (нет — не подписывали) */
   farm?: FarmDeal | null;
   /** Пекарня: сколько печи осталось на сегодня (нет — старое сохранение, посчитается заново) */
-  oven?: OvenDay | null;
+  /** Пекарня: производство (production.ts) */
+  production?: ProductionSave | null;
   /** Компании коллег: итог сегодняшнего дня и ходили ли к вам в прошлый раз (для новостей) */
   groupDay?: Record<number, GroupDay>;
   groupWas?: Record<number, boolean>;
@@ -141,6 +136,8 @@ export interface SaveData {
 const DELIVERY_AT = hm(6);
 /** Пекарня везёт хлеб в «Продукты» к открытию магазина — после того, как свои точки забрали выпечку */
 const WHOLESALE_AT = hm(7);
+/** Дневная закладка пекарни и второй рейс в свои точки */
+const DAY_RUN_AT = PRODUCTION.runAt.day;
 /** Шанс дозаказа у тех, кто сидит в кафе */
 export const EXTRA = { bar: 0.7, coffee: 0.4, tea: 0.35, lunch: 0.35 } as const;
 
@@ -157,12 +154,6 @@ export const BAKERY = {
   /** Своя выпечка в свои точки: почём пекарня отдаёт порцию (поставщик берёт 60) и во что ей обходится */
   supplyPrice: 40,
   supplyCost: 25,
-  /**
-   * Одна печь на всё: сколько штук она печёт за утро. Порядок: своя полка (столько, сколько игрок
-   * поставил печь), потом свои точки, потом хлеб в «Продукты». Не хватило точкам — остаток они берут
-   * у поставщика по его цене; магазину — везём меньше
-   */
-  ovenCapacity: 80,
   /** Хлеб в «Продукты»: оптовая цена, сколько можно возить; магазин платит за проданное, остаток возвращает */
   wholesalePrice: 60,
   wholesaleMax: 40,
@@ -290,7 +281,8 @@ export class Simulation {
   contract: OfficeContract | null = null;
   /** Договор с фермой: продукт дешевле, но иногда партия испорчена */
   farm: FarmDeal | null = null;
-  oven: OvenDay | null = null;
+  /** Пекарня: производство — план закладок, склад готового (production.ts) */
+  production: Production | null = null;
   /** Сколько разовых заказов офиса выполнено — после первого офис предлагает договор */
   private officeOrders = 0;
   /** До какого дня офис не предлагает договор после расторжения */
@@ -465,7 +457,7 @@ export class Simulation {
       lastEvent: { ...this.lastEvent },
       contract: this.contract,
       farm: this.farm,
-      oven: this.oven,
+      production: this.production?.toJSON() ?? null,
       groupDay: this.groupDay,
       groupWas: this.groupWas,
       officeOrders: this.officeOrders,
@@ -540,7 +532,9 @@ export class Simulation {
     sim.lastEvent = { ...(d.lastEvent ?? {}) };
     sim.contract = d.contract ?? null;
     sim.farm = d.farm ?? null;
-    sim.oven = d.oven ?? null;
+    sim.production = d.production ? Production.load(d.production) : null;
+    // Сохранение до производства: план из того, сколько пекли на полку
+    if (!sim.production && sim.cafe.opened && sim.cafe.premisesId === 'bakery') sim.startProduction(sim.cafe.stock.keep.oven);
     sim.groupDay = { ...(d.groupDay ?? {}) };
     sim.groupWas = { ...(d.groupWas ?? {}) };
     sim.officeOrders = d.officeOrders ?? 0;
@@ -622,6 +616,7 @@ export class Simulation {
     if (premisesId === 'bakery') {
       this.cafe.markdown = { ...MARKDOWN_DEFAULT };
       this.cafe.wholesale = 20;
+      this.startProduction();
     }
     this.note('open', tr`${pr.name}: открыто`, undefined, '');
     // У гостевой точки своего конкурента нет: в районе он один, у главной
@@ -942,6 +937,7 @@ export class Simulation {
     // Поставщик привозит заказы в 6:00
     if (before < DELIVERY_AT && minute >= DELIVERY_AT) this.receiveDelivery();
     if (before < WHOLESALE_AT && minute >= WHOLESALE_AT && this.cafe.opened && this.cafe.premisesId === 'bakery') this.sellWholesale();
+    if (before < DAY_RUN_AT && minute >= DAY_RUN_AT && this.cafe.opened && this.production) this.runBake('day');
 
     if (wasOpen && !this.cafe.isOpenAt(minute)) {
       // Закрылись — недообслуженные уходят
@@ -1478,8 +1474,8 @@ export class Simulation {
 
   private receiveDelivery(): void {
     if (!this.cafe.opened) return;
-    // Печь пекарни на сегодня — до того, как испечётся своя полка (её заказ ещё в pending)
-    if (this.cafe.premisesId === 'bakery') this.ovenToday(this.day);
+    // Пекарня: утренняя закладка — на витрину, в свои точки и в «Продукты»
+    if (this.production) this.runBake('morning');
     // Выпечку везёт своя пекарня, если она есть и возит: дешевле поставщика, деньги остаются в сети.
     // Сколько успеет печь — по своей цене, остальное — у поставщика по его цене
     const baker = this.ownBakery();
@@ -1524,46 +1520,167 @@ export class Simulation {
     return hub.guests.find((g) => g.cafe.opened && g.cafe.premisesId === 'bakery' && g.cafe.supply) ?? null;
   }
 
-  /** Печь пекарни на сегодня: своя полка уже заложена, остаток — точкам и магазину */
-  private ovenToday(day: number): OvenDay {
-    if (!this.oven || this.oven.day !== day) {
-      const own = Math.min(BAKERY.ovenCapacity, this.cafe.stock.pending.oven ?? 0);
-      this.oven = { day, left: BAKERY.ovenCapacity - own, short: 0 };
+  // ——— Производство пекарни (production.ts) ———
+
+  /** Пекарня открылась (или старое сохранение): производство вместо заказа своей выпечки на склад */
+  startProduction(shelf?: number): void {
+    const p = new Production();
+    if (shelf !== undefined && shelf > 0) {
+      const bread = Math.round(shelf / 2);
+      p.plan.morning = { bread, bun: shelf - bread, croissant: PRODUCTION.starterPlan.morning.croissant };
+      for (const run of ['morning', 'day'] as RunId[])
+        for (const b of BAKES) p.setPlan(run, b, p.plan[run][b]);
     }
-    return this.oven;
+    this.production = p;
+    // Своя выпечка больше не заказывается: её печёт производство
+    this.cafe.stock.keep.oven = 0;
+    this.cafe.stock.keepWeekend.oven = 0;
+    delete this.cafe.stock.pending.oven;
   }
 
-  /** Своя точка просит выпечку: сколько печь успеет испечь (остальное точка докупит у поставщика) */
+  /** Свои точки района, которым пекарня возит выпечку */
+  private supplyPoints(): Simulation[] {
+    if (!this.cafe.supply) return [];
+    const hub = this.host ?? this.main ?? this;
+    return [hub, ...hub.guests].filter((g) => g !== this && g.cafe.opened && g.cafe.premisesId !== 'bakery');
+  }
+
+  /** Закладка: печь печёт по плану (если есть кому), хлеб и булки — на витрину; круассаны ждут точки */
+  runBake(run: RunId): void {
+    const p = this.production;
+    if (!p || p.baked(this.day, run)) return;
+    const t = this.cafe.today;
+    // Печь стоит, если в пекарне нет своего человека (владелец стоит в кафе)
+    if (this.cafe.staff.length === 0) {
+      p.done = p.done.day === this.day ? { day: this.day, runs: [...p.done.runs, run] } : { day: this.day, runs: [run] };
+      t.noBaker = true;
+      return;
+    }
+    const out = p.bake(this.day, run)!;
+    const n = BAKES.reduce((x, b) => x + out.items[b], 0);
+    if (n === 0) return;
+    this.cash -= out.cost;
+    t.purchases += out.cost;
+    t.baked = (t.baked ?? 0) + n;
+    // Утром часть хлеба ждёт машину в «Продукты» (7:00), остальное — на витрину
+    const reserve = run === 'morning' ? Math.min(Math.max(0, Math.round(this.cafe.wholesale)), p.fresh.bread) : 0;
+    this.toShelf('bread', p.fresh.bread - reserve);
+    this.toShelf('bun', p.fresh.bun);
+    // Днём — второй рейс в свои точки: добрать круассанов до их запаса
+    if (run === 'day') {
+      for (const point of this.supplyPoints()) {
+        const st = point.cafe.stock;
+        const need = Math.max(0, Math.ceil(st.keep.bakery - st.qty('bakery')));
+        const got = p.take('croissant', need);
+        if (got > 0) {
+          point.fromBakery(got);
+          this.supplyOut(got, 'croissant');
+          t.suppliedDay = (t.suppliedDay ?? 0) + got;
+        }
+      }
+    }
+  }
+
+  /** Со склада готового — на свою витрину (позиции меню берут «Своя выпечка») */
+  private toShelf(id: BakeId, qty: number): void {
+    const p = this.production!;
+    const got = p.take(id, qty);
+    if (got <= 0) return;
+    this.cafe.stock.put('oven', got, this.day, PRODUCTION.products[id].cost);
+    p.shelf[id] += got;
+  }
+
+  /** Своя точка получила выпечку дневным рейсом: платит пекарне по цене сети */
+  fromBakery(qty: number): void {
+    const cost = qty * BAKERY.supplyPrice;
+    this.cafe.stock.put('bakery', qty, this.day, BAKERY.supplyPrice);
+    this.cash -= cost;
+    this.cafe.today.purchases += cost;
+  }
+
+  /** Своя точка просит выпечку утренним рейсом: сколько есть круассанов (остальное точка докупит у поставщика) */
   ovenTake(day: number, want: number): number {
-    const o = this.ovenToday(day);
-    const got = Math.min(want, o.left);
-    o.left -= got;
-    o.short += want - got;
+    if (!this.production) return 0;
+    if (day === this.day) this.runBake('morning');
+    const got = this.production.take('croissant', want);
     if (want > got) this.cafe.today.ovenShort = (this.cafe.today.ovenShort ?? 0) + (want - got);
     return got;
   }
 
-  /** Пекарня в 7:00 везёт хлеб в «Продукты» — сколько осталось печи после своих точек. Магазин платит за проданное, непроданное возвращает */
+  /** Пекарня в 7:00: хлеб в «Продукты» (то, что отложили утром) и вчерашнее — дешевле или в списание.
+   * Магазин платит за проданное, непроданное возвращает */
   private sellWholesale(): void {
-    const oven = this.ovenToday(this.day);
-    const asked = Math.min(BAKERY.wholesaleMax, Math.max(0, Math.round(this.cafe.wholesale)));
-    const qty = Math.min(asked, oven.left);
-    oven.left -= qty;
-    if (asked > qty) this.cafe.today.wholesaleShort = asked - qty;
-    if (!qty) return;
-    const share = (BAKERY.wholesaleMin + BAKERY.wholesaleSpread * this.eventRng.next()) * (isWeekend(this.day) ? BAKERY.wholesaleWeekend : 1);
-    const sold = Math.min(qty, Math.round(qty * share));
+    const p = this.production;
+    if (!p) return;
+    if (!p.baked(this.day, 'morning')) this.runBake('morning');
     const t = this.cafe.today;
-    const revenue = sold * BAKERY.wholesalePrice;
-    const cost = qty * BAKERY.supplyCost;
-    t.revenue += revenue;
-    t.cogs += sold * BAKERY.supplyCost;
-    // Возврат: выпечка пропала, это расход «под заказ», а не списание со склада
-    t.orderCost = (t.orderCost ?? 0) + (qty - sold) * BAKERY.supplyCost;
-    t.wholesale = { qty, sold };
-    (t.revenueBy ??= {}).wholesale = (t.revenueBy.wholesale ?? 0) + revenue;
-    (t.cogsBy ??= {}).wholesale = (t.cogsBy.wholesale ?? 0) + cost;
-    this.cash += revenue - cost;
+    const share = () =>
+      (BAKERY.wholesaleMin + BAKERY.wholesaleSpread * this.eventRng.next()) * (isWeekend(this.day) ? BAKERY.wholesaleWeekend : 1);
+    const asked = Math.min(BAKERY.wholesaleMax, Math.max(0, Math.round(this.cafe.wholesale)));
+    const qty = p.take('bread', asked);
+    if (asked > qty) t.wholesaleShort = asked - qty;
+    const unit = PRODUCTION.products.bread.cost;
+    if (qty > 0) {
+      const sold = Math.min(qty, Math.round(qty * share()));
+      const revenue = sold * BAKERY.wholesalePrice;
+      t.revenue += revenue;
+      t.cogs += sold * unit;
+      // Возврат: хлеб пропал — расход «под заказ», а не списание со склада
+      t.orderCost = (t.orderCost ?? 0) + (qty - sold) * unit;
+      t.wholesale = { qty, sold };
+      (t.revenueBy ??= {}).wholesale = (t.revenueBy.wholesale ?? 0) + revenue;
+      (t.cogsBy ??= {}).wholesale = (t.cogsBy.wholesale ?? 0) + qty * unit;
+      this.cash += revenue;
+    }
+    // Вчерашнее: в «Продукты» за полцены или в мусор
+    const old = p.takeOld();
+    const oldQty = BAKES.reduce((x, b) => x + old[b], 0);
+    if (oldQty > 0) {
+      const value = Production.cost(old);
+      if (p.oldTo === 'shop') {
+        const sold = Math.min(oldQty, Math.round(oldQty * share()));
+        const revenue = sold * PRODUCTION.oldPrice;
+        const soldValue = Math.round((value * sold) / oldQty);
+        t.revenue += revenue;
+        t.cogs += soldValue;
+        t.orderCost = (t.orderCost ?? 0) + (value - soldValue);
+        (t.revenueBy ??= {}).wholesale = (t.revenueBy.wholesale ?? 0) + revenue;
+        (t.cogsBy ??= {}).wholesale = (t.cogsBy.wholesale ?? 0) + value;
+        this.cash += revenue;
+        t.old = { qty: oldQty, sold, to: 'shop' };
+      } else {
+        t.writtenOff += value;
+        t.writtenOffItems.oven = (t.writtenOffItems.oven ?? 0) + oldQty;
+        t.old = { qty: oldQty, sold: 0, to: 'trash' };
+      }
+    }
+  }
+
+  /** План закладки: сколько чего печь (не больше, чем вмещает печь) */
+  setPlan(run: RunId, id: BakeId, qty: number): void {
+    const p = this.production;
+    if (!p) return;
+    const before = p.plan[run][id];
+    p.setPlan(run, id, qty);
+    this.note(`plan:${run}:${id}`, tr`План: ${PRODUCTION.products[id].name.toLowerCase()}, ${PRODUCTION.runName[run].toLowerCase()}`, tr`${before}\u00a0шт.`, tr`${p.plan[run][id]}\u00a0шт.`);
+  }
+
+  /** Что делать со вчерашним */
+  setOldTo(to: OldTo): void {
+    if (!this.production) return;
+    this.production.oldTo = to;
+    this.note('old-to', L('Вчерашняя выпечка'), undefined, to === 'shop' ? L('в\u00a0«Продукты» дешевле') : L('в\u00a0списание'));
+  }
+
+  /** Вторая печь: вдвое больше за закладку */
+  buyOven(): boolean {
+    const p = this.production;
+    if (!p || p.ovens >= PRODUCTION.maxOvens || this.cash < PRODUCTION.ovenCost) return false;
+    this.cash -= PRODUCTION.ovenCost;
+    p.ovens += 1;
+    this.cafe.today.invested = (this.cafe.today.invested ?? 0) + PRODUCTION.ovenCost;
+    this.note('oven', L('Вторая печь'), undefined, tr`куплена за ${formatMoney(PRODUCTION.ovenCost)}`);
+    return true;
   }
 
   /** Пекарня: возить ли выпечку в свои точки */
@@ -1579,17 +1696,18 @@ export class Simulation {
     this.note('wholesale', L('Хлеб в\u00a0«Продукты»'), tr`${before}\u00a0шт.`, tr`${this.cafe.wholesale}\u00a0шт.`);
   }
 
-  /** Пекарня отвезла выпечку в свою точку: выручка по цене сети, затраты на выпечку — себестоимость */
-  private supplyOut(qty: number): void {
+  /** Пекарня отвезла выпечку в свою точку: выручка по цене сети, затраты на выпечку — себестоимость
+   * (сырьё уже оплачено при выпечке — здесь только учёт) */
+  private supplyOut(qty: number, id: BakeId = 'croissant'): void {
     const t = this.cafe.today;
     const revenue = qty * BAKERY.supplyPrice;
-    const cost = qty * BAKERY.supplyCost;
+    const cost = qty * PRODUCTION.products[id].cost;
     t.revenue += revenue;
     t.cogs += cost;
     t.supplied = (t.supplied ?? 0) + qty;
     (t.revenueBy ??= {}).supply = (t.revenueBy.supply ?? 0) + revenue;
     (t.cogsBy ??= {}).supply = (t.cogsBy.supply ?? 0) + cost;
-    this.cash += revenue - cost;
+    this.cash += revenue;
   }
 
   /** Житель узнал о точке от самого себя: он свой в другой вашей точке (sim/commute.ts) */
@@ -1666,8 +1784,8 @@ export class Simulation {
   // ——— Склад: команды игрока ———
 
   orderIngredient(id: IngredientId, qty: number): void {
-    if (id === 'oven') qty = Math.min(qty, BAKERY.ovenCapacity - (this.cafe.stock.pending.oven ?? 0));
-    if (qty <= 0) return;
+    // Своя выпечка не заказывается — её печёт производство
+    if (id === 'oven' || qty <= 0) return;
     this.cafe.stock.order(id, qty);
     this.markStep('stock');
     const total = this.cafe.stock.pending[id] ?? qty;
@@ -1684,8 +1802,8 @@ export class Simulation {
   setKeep(id: IngredientId, qty: number, weekend = false): void {
     const levels = weekend ? this.cafe.stock.keepWeekend : this.cafe.stock.keep;
     const from = levels[id];
-    // Своя выпечка — не больше, чем печь печёт за утро
-    levels[id] = Math.max(0, Math.round(id === 'oven' ? Math.min(qty, BAKERY.ovenCapacity) : qty));
+    // Своя выпечка — из производства, держать её на складе нечего
+    levels[id] = id === 'oven' ? 0 : Math.max(0, Math.round(qty));
     if (levels[id] !== from) this.markStep('stock');
     this.note(
       `keep:${id}:${weekend ? 'we' : 'wd'}`,
@@ -1715,6 +1833,8 @@ export class Simulation {
     this.cafe.endStaffDay();
     // Если кафе работает через полночь, гости остаются — день меняется только в отчёте
     if (!this.cafe.isOpenAt(0)) for (const id of this.cafe.flush()) this.dropVisit(this.residents[id], 'closed');
+    // Пекарня: остаток витрины и склада готового становится вчерашним (утром — в «Продукты» или в списание)
+    if (this.production) this.production.night(this.cafe.stock.takeAll('oven').qty);
     // Конец дня: скоропорт — в списание, автозаказ — на утро
     this.writeOff(this.cafe.stock.expire(this.day));
     // В выходной поставка не нужна: заказ на рабочий день уйдёт вечером выходного

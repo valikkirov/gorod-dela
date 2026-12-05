@@ -288,6 +288,23 @@ export class Stock {
     }
   }
 
+  /** Положить партию, за которую уже заплатили (своё производство): без заказа и без счёта */
+  put(id: IngredientId, qty: number, lastDay: number, unitPaid: number): void {
+    if (qty <= 0) return;
+    const list = this.batches.get(id) ?? [];
+    list.push({ qty, lastDay, unitPaid });
+    this.batches.set(id, list);
+  }
+
+  /** Забрать всё, что лежит (остаток витрины пекарни уходит обратно на склад готового) */
+  takeAll(id: IngredientId): { qty: number; value: number } {
+    const list = this.batches.get(id) ?? [];
+    const qty = list.reduce((s, b) => s + b.qty, 0);
+    const value = list.reduce((s, b) => s + b.qty * b.unitPaid, 0);
+    this.batches.set(id, []);
+    return { qty: Math.round(qty), value };
+  }
+
   /** Испортилось всё, что лежит (встал холодильник): в списание */
   spoil(ids: IngredientId[]): WriteOff {
     const out: WriteOff = { value: 0, items: {} };

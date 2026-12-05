@@ -3,6 +3,7 @@ import { MARKDOWN_DEFAULT } from '../src/sim/cafe';
 import { City } from '../src/sim/city';
 import { hm, MINUTES_PER_DAY } from '../src/sim/clock';
 import { PREMISES } from '../src/sim/economy';
+import { PRODUCTION } from '../src/sim/production';
 import { Simulation } from '../src/sim/simulation';
 
 const DAY = MINUTES_PER_DAY;
@@ -58,14 +59,22 @@ describe('Пекарня на Садовой', () => {
     expect(b.cafe.priceAt(bread, MARKDOWN_DEFAULT.from + 30)).toBe(bread.price);
   }, 60_000);
 
-  it('непроданное к ночи списывается', () => {
+  it('непроданное к ночи становится вчерашним, а утром — в «Продукты» дешевле или в списание', () => {
     const c = cityWithCafe();
     const b = c.openBakery()!;
-    // Печём с запасом — что-то точно останется
     b.hireBarista('shift');
-    b.setKeep('oven', 200);
-    c.advance(3 * DAY);
-    expect(b.reports.slice(-2).some((r) => (r.writtenOffItems.oven ?? 0) > 0)).toBe(true);
+    // Печём с запасом — что-то точно останется
+    b.setPlan('morning', 'bun', 40);
+    b.setPlan('day', 'bun', 40);
+    c.advance(2 * DAY);
+    const r = b.reports.at(-1)!;
+    expect(r.old?.qty ?? 0).toBeGreaterThan(0);
+    expect(r.old?.to).toBe('shop');
+    b.setOldTo('trash');
+    c.advance(DAY);
+    const t = b.reports.at(-1)!;
+    expect(t.old?.to).toBe('trash');
+    expect(t.writtenOffItems.oven ?? 0).toBeGreaterThan(0);
   }, 120_000);
 
   it('пекарня переживает сохранение и продолжает работать', () => {
@@ -82,31 +91,57 @@ describe('Пекарня на Садовой', () => {
   }, 120_000);
 });
 
-describe('Одна печь на всё', () => {
-  it('своя полка, свои точки и магазин делят одну печь: лишнее точки докупают у поставщика, в магазин везём меньше', () => {
+describe('Производство пекарни', () => {
+  it('без своего человека печь стоит', () => {
+    const c = cityWithCafe();
+    const b = c.openBakery()!;
+    c.advance(DAY);
+    const r = b.reports.at(-1)!;
+    expect(r.noBaker).toBe(true);
+    expect(r.baked ?? 0).toBe(0);
+  }, 60_000);
+
+  it('две закладки: утром хлеб и булки на витрину, хлеб в «Продукты», днём круассаны добирают запас точек', () => {
     const c = cityWithCafe();
     const b = c.openBakery()!;
     b.hireBarista('shift');
-    b.setKeep('oven', 60);
-    b.setKeep('oven', 60, true);
-    b.setWholesale(40);
-    // Кафе просит много выпечки каждое утро
-    c.main.setKeep('bakery', 40);
-    c.main.setKeep('bakery', 40, true);
+    b.setWholesale(10);
+    b.setPlan('morning', 'croissant', 10);
+    b.setPlan('day', 'croissant', 20);
+    c.main.setKeep('bakery', 20);
+    c.main.setKeep('bakery', 20, true);
     c.advance(3 * DAY);
-    for (const r of b.reports.slice(-2)) {
-      const used = 60 + (r.supplied ?? 0) + (r.wholesale?.qty ?? 0);
-      expect(used).toBeLessThanOrEqual(80);
-    }
-    const last = b.reports.at(-1)!;
-    // Печи на точки и магазин осталось 20: кто-то недополучил
-    expect((last.ovenShort ?? 0) + (last.wholesaleShort ?? 0)).toBeGreaterThan(0);
+    const r = b.reports.at(-1)!;
+    const p = b.production!;
+    expect(r.baked).toBe(p.planned('morning') + p.planned('day'));
+    expect(r.wholesale?.qty).toBe(10);
+    // Утром точке не хватило 10 круассанов (докупила у поставщика), днём добрали
+    expect(r.ovenShort ?? 0).toBeGreaterThan(0);
+    expect(r.suppliedDay ?? 0).toBeGreaterThan(0);
   }, 120_000);
 
-  it('печь больше своей мощности не ставится', () => {
+  it('план не больше печи; вторая печь вдвое больше', () => {
     const c = cityWithCafe();
     const b = c.openBakery()!;
-    b.setKeep('oven', 500);
-    expect(b.cafe.stock.keep.oven).toBe(80);
+    const p = b.production!;
+    b.setPlan('morning', 'bread', 500);
+    expect(p.planned('morning')).toBe(PRODUCTION.perOven);
+    b.cash += PRODUCTION.ovenCost;
+    expect(b.buyOven()).toBe(true);
+    expect(p.capacity).toBe(PRODUCTION.perOven * 2);
+    b.setPlan('morning', 'bun', 500);
+    expect(p.planned('morning')).toBe(PRODUCTION.perOven * 2);
+    expect(b.buyOven()).toBe(false);
   }, 60_000);
+
+  it('производство переживает сохранение: план, печи, склад готового', () => {
+    const c = cityWithCafe();
+    const b = c.openBakery()!;
+    b.hireBarista('shift');
+    b.setPlan('day', 'croissant', 15);
+    b.setOldTo('trash');
+    c.advance(DAY + DAY / 2);
+    const back = City.restore(JSON.parse(JSON.stringify(c.serialize())))!;
+    expect(back.bakery!.production!.toJSON()).toEqual(b.production!.toJSON());
+  }, 120_000);
 });
