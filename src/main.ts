@@ -14,7 +14,8 @@ import { Hud } from './game/hud';
 import { StreetScene, type SceneHooks } from './game/StreetScene';
 import { SkyScene } from './game/sky';
 import { autosave, loadGame } from './game/save';
-import { coachDone, coachSignal, startCoach } from './game/coach';
+import { coachDone, coachSignal, resetCoach, startCoach } from './game/coach';
+import { initMenu, onMenuClosed } from './game/mainMenu';
 import { Simulation } from './sim/simulation';
 import { City } from './sim/city';
 import type { DistrictId } from './sim/world';
@@ -254,10 +255,26 @@ if (IS_PORTAL) {
   document.documentElement.classList.add('in-yandex');
 }
 
+// Главное меню: кнопка ☰ над картой; на площадках (ВКонтакте требует стартовое меню) — сразу при запуске
+const coachCtx = { city, speed: () => hud.speed, openDrawer: () => drawer.open(), collapseDrawer: () => drawer.collapse() };
+initMenu(
+  {
+    started: () => city.main.cafe.opened || city.main.today > 1,
+    pause: () => {
+      const was = hud.speed;
+      hud.setSpeed(0);
+      return () => hud.setSpeed(was || 1);
+    },
+    replayTutorial: () => {
+      resetCoach();
+      startCoach(coachCtx);
+    },
+    restart: () => hud.restart(),
+  },
+  IS_PORTAL && !params.has('seed'),
+);
 // Первый запуск — обучение прямо в игре: подсказка ведёт по шагам (с ?seed — для отладки — не показываем)
-if (!params.has('seed') && !coachDone()) {
-  startCoach({ city, speed: () => hud.speed, openDrawer: () => drawer.open(), collapseDrawer: () => drawer.collapse() });
-}
+if (!params.has('seed') && !coachDone()) onMenuClosed(() => startCoach(coachCtx));
 
 // Канвас подстраивается под место между верхней панелью и карточкой
 new ResizeObserver(() => game.scale.resize(Math.max(1, gameEl.clientWidth * DPR), Math.max(1, gameEl.clientHeight * DPR))).observe(gameEl);

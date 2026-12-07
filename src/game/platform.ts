@@ -48,6 +48,8 @@ interface Cloud {
 }
 
 let ya: YaSdk | null = null;
+/** VK Bridge (только в сборке для ВКонтакте): облако, приглашения друзей */
+let vkBridge: typeof import('@vkontakte/vk-bridge').default | null = null;
 let cg: CgSdk | null = null;
 let cloud: Cloud | null = null;
 /** Сохранение из облака, если оно новее местного (строка JSON) */
@@ -111,9 +113,54 @@ async function initCrazyGames(): Promise<void> {
   };
 }
 
+/** Хранилище ВКонтакте: значение — до 4096 байт, поэтому сжатое сохранение режем на куски */
+const VK_CHUNK = 4000;
+const VK_KEYS = { n: 'gd_n', at: 'gd_at', day: 'gd_day', part: (i: number) => `gd_${i}` };
+/** ВКонтакте ограничивает частоту запросов: в облако — не чаще раза в 5 минут (и при сворачивании) */
+const VK_EVERY = 5 * 60_000;
+
 async function initVk(): Promise<void> {
   const { default: bridge } = await import('@vkontakte/vk-bridge');
   await bridge.send('VKWebAppInit');
+  vkBridge = bridge;
+  const get = async (keys: string[]): Promise<Record<string, string>> => {
+    const out: Record<string, string> = {};
+    for (let i = 0; i < keys.length; i += 20) {
+      const r = await bridge.send('VKWebAppStorageGet', { keys: keys.slice(i, i + 20) });
+      for (const { key, value } of r.keys) out[key] = value;
+    }
+    return out;
+  };
+  let written = 0;
+  // Облако ВКонтакте: одно и то же у игрока на телефоне, в приложении и на vk.com
+  cloud = {
+    read: async () => {
+      const head = await get([VK_KEYS.n, VK_KEYS.at, VK_KEYS.day]);
+      const n = Number(head[VK_KEYS.n] || 0);
+      if (!n) return {};
+      const parts = await get(Array.from({ length: n }, (_, i) => VK_KEYS.part(i)));
+      const save = Array.from({ length: n }, (_, i) => parts[VK_KEYS.part(i)] ?? '').join('');
+      written = n;
+      return { save, savedAt: head[VK_KEYS.at], day: head[VK_KEYS.day] };
+    },
+    write: (save, savedAt, _urgent, day) => {
+      const chunks = save === null ? [] : (save.match(new RegExp(`[\\s\\S]{1,${VK_CHUNK}}`, 'g')) ?? []);
+      const jobs: Promise<unknown>[] = chunks.map((value, i) => bridge.send('VKWebAppStorageSet', { key: VK_KEYS.part(i), value }));
+      // Старые лишние куски — стереть
+      for (let i = chunks.length; i < written; i++) jobs.push(bridge.send('VKWebAppStorageSet', { key: VK_KEYS.part(i), value: '' }));
+      written = chunks.length;
+      // Заголовок — после кусков: недописанное сохранение не прочитается как целое
+      void Promise.all(jobs)
+        .then(() =>
+          Promise.all([
+            bridge.send('VKWebAppStorageSet', { key: VK_KEYS.n, value: String(chunks.length) }),
+            bridge.send('VKWebAppStorageSet', { key: VK_KEYS.at, value: String(savedAt) }),
+            bridge.send('VKWebAppStorageSet', { key: VK_KEYS.day, value: String(day ?? 0) }),
+          ]),
+        )
+        .catch(() => {});
+    },
+  };
   // Приложение ВКонтакте свернули или открыли поверх другой экран — игра на паузе
   bridge.subscribe((e) => {
     if (e.detail.type === 'VKWebAppViewHide') onPause?.();
@@ -177,7 +224,7 @@ export function savedLocally(json: string, urgent = false, day = 0): void {
   } catch {
     /* без хранилища — только облако */
   }
-  if (!cloud || (!urgent && now - lastCloud < 60_000)) return;
+  if (!cloud || (!urgent && now - lastCloud < (PLATFORM === 'vk' ? VK_EVERY : 60_000))) return;
   lastCloud = now;
   // Лимит Яндекса — 200 КБ на игрока: сжатое сохранение в 5–10 раз меньше
   cloud.write(compressToBase64(json), now, urgent, day);
@@ -214,3 +261,17 @@ export function onPlatformPause(pause: () => void, resume: () => void): void {
   onPause = pause;
   onResume = resume;
 }
+
+/** Позвать друзей в игру: во ВКонтакте — окно приглашения; false — на этой площадке нельзя */
+export async function inviteFriends(): Promise<boolean> {
+  if (!vkBridge) return false;
+  try {
+    await vkBridge.send('VKWebAppShowInviteBox', {});
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Можно позвать друзей средствами площадки */
+export const canInviteFriends = (): boolean => !!vkBridge;

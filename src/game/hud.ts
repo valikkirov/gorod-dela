@@ -1368,7 +1368,7 @@ export class Hud {
   }
 
   /** Новая игра: стереть сохранение и перезапустить */
-  private restart(): void {
+  restart(): void {
     goal('restart', { day: this.sim.today });
     window.dispatchEvent(new Event('gorod-dela:reset'));
     clearSave(saveKeyFor(this.challenge));

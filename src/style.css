@@ -1,4 +1,6 @@
 :root {
+  /* Размер интерфейса (settings.ts): на большом мониторе крупнее */
+  --ui: 1;
   --bg: #e9e4d8;
   --panel: #fbf9f4;
   --ink: #2b2f3a;
@@ -199,7 +201,7 @@ body {
 @media (min-width: 900px) {
   #app {
     display: grid;
-    grid-template-columns: 1fr minmax(380px, 440px);
+    grid-template-columns: 1fr minmax(calc(380px * var(--ui)), calc(440px * var(--ui)));
     grid-template-rows: auto 1fr;
   }
 
@@ -1792,7 +1794,7 @@ a.link.boosty {
 
 @media (min-width: 900px) {
   #app {
-    grid-template-columns: 1fr minmax(380px, 440px);
+    grid-template-columns: 1fr minmax(calc(380px * var(--ui)), calc(440px * var(--ui)));
     gap: 16px;
     padding: 16px;
   }
@@ -4255,3 +4257,89 @@ a.foot-tile:hover {
 .cand-head { margin: 12px 0 4px; }
 .candidates .staff-card small { display: block; }
 .staff-card .warn-text { color: var(--danger, #b3412e); font-weight: 600; }
+
+/* Размер интерфейса: панели, окна и кнопки карты крупнее на большом мониторе (settings.ts) */
+#topbar > *,
+#panel,
+#zoom,
+#street-note,
+#district,
+#night-skip,
+#sound-panel,
+.overlay > *,
+.modal-backdrop > *,
+.coach-bubble {
+  zoom: var(--ui);
+}
+
+/* Главное меню (mainMenu.ts) */
+.main-menu {
+  background: var(--card, #fbf7ee);
+  border-radius: 18px;
+  padding: 20px 20px 16px;
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+
+.main-menu h2 {
+  margin: 0;
+  font-size: 24px;
+  text-align: center;
+}
+
+.main-menu .tagline {
+  text-align: center;
+  color: var(--muted, #6b7080);
+  margin-bottom: 6px;
+}
+
+.main-menu h4 {
+  margin: 10px 0 0;
+}
+
+.main-menu .big {
+  font-size: 18px;
+  padding: 12px;
+}
+
+.main-menu .menu-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.main-menu .menu-row.wrap {
+  flex-wrap: wrap;
+}
+
+.main-menu .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.main-menu input[type='range'] {
+  flex: 1;
+  accent-color: var(--accent, #b4472a);
+}
+
+.main-menu .sound-row small {
+  min-width: 44px;
+  text-align: right;
+}
+
+.main-menu .sound-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+#menu-btn {
+  font-size: 20px;
+}

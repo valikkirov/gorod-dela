@@ -1,6 +1,7 @@
 // Небо над всем городом: туман за краем и погода. Отдельная сцена поверх районов — Кленовой и делового
 // квартала (у каждого своя сцена): так облака и дождь лежат одним слоем, без шва на стыке районов.
 // Координаты — общего мира (как у Кленовой), камеру ведёт главная сцена.
+import { settings } from './settings';
 import Phaser from 'phaser';
 import { Fog } from './fog';
 import { WeatherFx, type FxKind } from './weatherFx';
@@ -56,7 +57,9 @@ export class SkyScene extends Phaser.Scene {
     if (!this.fx) return;
     // Облака — из текстуры главной сцены: она загружена, когда главная сцена начала рисовать
     this.fog ??= new Fog(this, 0, this.districts);
-    this.fx.update(dt, time, kind, wind, this.cameras.main.worldView, px, area, winter);
+    // Эффекты погоды можно выключить в меню (слабые устройства)
+    if (settings.weatherFx) this.fx.update(dt, time, kind, wind, this.cameras.main.worldView, px, area, winter);
+    else this.fx.update(dt, time, 'sunny', 0, this.cameras.main.worldView, px, area, winter);
     this.fog?.shade(night.color, night.alpha);
   }
 

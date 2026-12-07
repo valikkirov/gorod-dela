@@ -17,6 +17,15 @@ export function coachDone(): boolean {
   }
 }
 
+/** Пройти обучение заново (из меню) */
+export function resetCoach(): void {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* приватный режим */
+  }
+}
+
 function markDone(): void {
   try {
     localStorage.setItem(KEY, '1');
