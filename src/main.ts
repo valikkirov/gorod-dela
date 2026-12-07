@@ -28,7 +28,6 @@ import { initSoundPanel } from './game/soundPanel';
 import logoRu from './game/art/logo-ru.webp';
 import logoEn from './game/art/logo-en.webp';
 import { getLang } from './sim/i18n';
-import { switchLang } from './game/lang';
 import { gameReady, initPlatform, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying } from './game/platform';
 
 // Метрика — на сайте и на российских площадках (Яндекс Игры сами советуют её ставить в код игры).
@@ -42,18 +41,7 @@ if (!IS_PORTAL) void initTelegram();
   const en = getLang() === 'en';
   if (brand) brand.innerHTML = `<img src="${en ? logoEn : logoRu}" alt="${en ? 'Cornerstone Cafe' : 'Город дела'}" height="56" />`;
 }
-// Переключатель языка: в шапке на компьютере, над кнопками карты на телефоне. Подпись — язык, на который
-// переключаем (во ВКонтакте игра только на русском)
-if (PLATFORM !== 'vk') {
-  const en = getLang() === 'en';
-  for (const btn of document.querySelectorAll<HTMLButtonElement>('.lang-switch')) {
-    btn.innerHTML = `<span aria-hidden="true">🌐</span>${en ? 'RU' : 'EN'}`;
-    btn.title = en ? 'Русский' : 'English';
-    btn.setAttribute('aria-label', btn.title);
-    btn.hidden = false;
-    btn.addEventListener('click', switchLang);
-  }
-}
+// Язык — в главном меню (mainMenu.ts)
 // Площадка (Яндекс, ВКонтакте, CrazyGames): SDK и облачное сохранение — до загрузки игры (на сайте — сразу)
 await initPlatform();
 
@@ -269,7 +257,9 @@ initMenu(
       resetCoach();
       startCoach(coachCtx);
     },
-    restart: () => hud.restart(),
+    extra: () => hud.menuBlock(),
+    action: (ev) => hud.menuAction(ev),
+    change: (ev) => hud.menuChange(ev),
   },
   IS_PORTAL && !params.has('seed'),
 );

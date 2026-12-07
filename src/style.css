@@ -3323,13 +3323,13 @@ button.small.danger {
   width: auto;
 }
 
-/* Переключатель языка в шапке: заметный, но спокойнее кнопок скорости */
-#lang-switch {
+/* Кнопка главного меню: на компьютере — в шапке, на телефоне — над кнопкой звука (mainMenu.ts) */
+#menu-top {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   height: 40px;
-  padding: 0 10px;
+  padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--card);
@@ -3337,30 +3337,19 @@ button.small.danger {
   font: 600 14px var(--font-head);
   cursor: pointer;
 }
-#lang-switch[hidden] {
-  display: none;
+#menu-top span {
+  font-size: 18px;
 }
-#lang-switch:hover {
+#menu-top:hover {
   border-color: var(--wood-dark);
 }
-/* На телефоне в шапке нет места: переключатель — над кнопкой звука */
-#zoom #lang-map {
-  margin-bottom: 6px;
-  font: 600 13px var(--font-head);
-}
-#zoom #lang-map span {
-  display: none;
-}
-#zoom #lang-map[hidden] {
-  display: none;
-}
 @media (max-width: 899px) {
-  #lang-switch {
+  #menu-top {
     display: none;
   }
 }
 @media (min-width: 900px) {
-  #zoom #lang-map {
+  #zoom #menu-btn {
     display: none;
   }
 }
@@ -4277,13 +4266,17 @@ a.foot-tile:hover {
   background: var(--card, #fbf7ee);
   border-radius: 18px;
   padding: 20px 20px 16px;
-  width: min(420px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
+  width: min(420px, calc((100vw - 32px) / var(--ui)));
+  max-height: calc((100dvh - 32px) / var(--ui));
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+
+.main-menu > * {
+  flex-shrink: 0;
 }
 
 .main-menu h2 {
@@ -4300,6 +4293,10 @@ a.foot-tile:hover {
 
 .main-menu h4 {
   margin: 10px 0 0;
+}
+
+.main-menu .menu-game .foot {
+  margin: 4px 0 0;
 }
 
 .main-menu .big {

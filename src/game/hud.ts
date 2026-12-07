@@ -60,7 +60,7 @@ import { clearSave, exportSave, importSave, saveGame } from './save';
 import { accountName, accountsOn, loginWithTelegram, logout, siteLoginOn } from './account';
 import { isTelegram } from './telegram';
 import { openFeedback } from './feedback';
-import { IS_PORTAL, PLATFORM } from './platform';
+import { IS_PORTAL } from './platform';
 import { friendOpened, invitesOn, sendInvite } from './invite';
 import { FRIENDS } from '../sim/interior';
 
@@ -1610,7 +1610,7 @@ export class Hud {
         ${this.challengeBanner()}
         <ul class="menu premises-list">${card('kiosk')}${card('cafe')}</ul>
         <small>Формат начинается с места: у метро — поток пассажиров, в кафе с залом гости сидят и дозаказывают.</small>
-        ${this.sim.time > hm(7) ? this.restartBlock() : (this.challenge || IS_PORTAL ? '' : this.transferBlock()) + this.langLink()}`;
+`;
     }
 
     const minute = this.sim.minute;
@@ -1804,8 +1804,7 @@ export class Hud {
       ${this.bakeryBlock()}
       ${this.otherPoints()}
       ${staffWarnings(cafe).map((w) => warnLine(w)).join('')}
-      ${last ? tr`<button class="secondary" data-action="report">Итоги дня ${last.day}</button>` : ''}
-      ${this.restartBlock()}`;
+      ${last ? tr`<button class="secondary" data-action="report">Итоги дня ${last.day}</button>` : ''}`;
     } else if (this.tab === 'menu') {
       body = tr`
       <div class="menu-head"><h4>Меню и цены</h4>
@@ -2789,15 +2788,18 @@ export class Hud {
     return (part === 'ads' ? ads : promo) + spent;
   }
 
-  private restartBlock(): string {
-    return this.restartLinks() + this.langLink();
+  /** Всё про игру (аккаунт, друзья, испытание, Boosty, перенос, «как играть», начать заново) — в главном меню */
+  menuBlock(): string {
+    return this.restartLinks();
   }
 
-  /** Язык игры: подпись — на том языке, на который переключаем */
-  private langLink(): string {
-    if (PLATFORM === 'vk') return '';
-    const other = getLang() === 'ru' ? 'English' : /* i18n-skip */ 'Русский';
-    return `<div class="links"><button class="link" data-action="lang">🌐 ${other}</button></div>`;
+  /** Нажатие в главном меню на действие панели (data-action) */
+  menuAction(ev: Event): void {
+    this.onClick(ev);
+  }
+
+  menuChange(ev: Event): void {
+    this.onChange(ev);
   }
 
   private restartLinks(): string {

@@ -18,13 +18,16 @@ export interface MenuHooks {
   pause: () => () => void;
   /** Пройти обучение заново */
   replayTutorial: () => void;
-  /** Начать новую игру (стирает сохранение) */
-  restart: () => void;
+  /** Игровые плашки и ссылки панели: аккаунт, друзья, испытание, Boosty, перенос, «как играть», начать заново */
+  extra: () => string;
+  /** Нажатие на них (data-action) — их обрабатывает панель */
+  action: (ev: Event) => void;
+  /** Поле ввода в них (файл сохранения) */
+  change: (ev: Event) => void;
 }
 
 let root: HTMLDivElement | null = null;
 let resume: (() => void) | null = null;
-let askRestart = false;
 let hooks: MenuHooks;
 
 const onOff = (what: string, on: boolean) =>
@@ -55,8 +58,9 @@ function render(): void {
     <h2>Город дела</h2>
     <small class="tagline">Маленькое дело. Живая улица.</small>
     <button class="primary big" data-menu="play">${started ? L('Продолжить') : L('Играть')}</button>
-    <button class="secondary" data-menu="tutorial">Обучение с начала</button>
-    <button class="secondary" data-menu="friends">👋 Позвать друзей</button>
+    <button class="secondary" data-menu="tutorial">Обучение с\u00a0начала</button>
+    ${canInviteFriends() ? tr`<button class="secondary" data-menu="friends">👋 Позвать друзей</button>` : ''}
+    <div class="menu-game">${hooks.extra()}</div>
     <h4>Звук</h4>
     <div class="chips">${onOff('sound', sound.enabled)}</div>
     ${soundRows}
@@ -66,15 +70,7 @@ function render(): void {
     <div class="chips">${scales}</div>
     <small>Дождь, снег и\u00a0облака над картой</small>
     <div class="chips">${onOff('fx', settings.weatherFx)}</div>
-    <h4>Игра</h4>
-    <small>Игра сохраняется сама${PLATFORM === 'vk' ? L(' и в облако ВКонтакте: продолжишь с телефона или компьютера') : ''}.</small>
-    ${
-      askRestart
-        ? tr`<div class="menu-row"><small class="grow">Начать заново? Город, деньги и точки пропадут.</small><button class="small" data-menu="restart-yes">Да, заново</button><button class="small secondary" data-menu="restart-no">Отмена</button></div>`
-        : started
-          ? tr`<button class="link" data-menu="restart">Начать новую игру</button>`
-          : ''
-    }
+    ${PLATFORM === 'vk' ? tr`<small>Игра сохраняется и\u00a0в\u00a0облако ВКонтакте: продолжишь с\u00a0телефона или компьютера.</small>` : ''}
   </div>`;
 }
 
@@ -82,7 +78,6 @@ function close(): void {
   if (!root) return;
   root.remove();
   root = null;
-  askRestart = false;
   resume?.();
   resume = null;
 }
@@ -95,6 +90,18 @@ export function openMenu(): void {
   document.body.append(root);
   render();
   root.addEventListener('click', (ev) => {
+    // Плашки и ссылки панели: их действие делает панель; окна (обучение, идея, испытание) — после закрытия меню
+    const act = (ev.target as HTMLElement).closest<HTMLElement>('[data-action]');
+    if (act) {
+      const leave = ['tutorial', 'feedback', 'challenge', 'normal-game', 'challenge-result', 'account-login'].includes(act.dataset.action ?? '');
+      if (leave) close();
+      hooks.action(ev);
+      if (!leave) {
+        render();
+        setTimeout(render, 600);
+      }
+      return;
+    }
     const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-menu]');
     if (!el) {
       // Нажали мимо меню — продолжить
@@ -121,13 +128,12 @@ export function openMenu(): void {
     } else if (what === 'fx') {
       settings.setWeatherFx(el.dataset.value === 'on');
       render();
-    } else if (what === 'restart') {
-      askRestart = true;
-      render();
-    } else if (what === 'restart-no') {
-      askRestart = false;
-      render();
-    } else if (what === 'restart-yes') hooks.restart();
+    }
+  });
+  // Файл сохранения (перенос на другое устройство) выбирают в поле ввода — его обработчик у панели
+  root.addEventListener('change', (ev) => {
+    hooks.change(ev);
+    setTimeout(render, 600);
   });
   root.addEventListener('input', (ev) => {
     const el = ev.target as HTMLInputElement;
@@ -143,11 +149,13 @@ export function openMenu(): void {
 export function initMenu(h: MenuHooks, openNow: boolean): void {
   hooks = h;
   applyUiScale();
-  const btn = document.getElementById('menu-btn');
-  btn?.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    openMenu();
-  });
+  // Кнопка меню: на компьютере — в шапке, на телефоне — над кнопкой звука
+  for (const id of ['menu-btn', 'menu-top']) {
+    document.getElementById(id)?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      openMenu();
+    });
+  }
   if (openNow) openMenu();
 }
 
