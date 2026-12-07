@@ -3323,6 +3323,46 @@ button.small.danger {
   width: auto;
 }
 
+/* Переключатель языка рядом с кнопкой меню: в шапке на компьютере, над кнопками карты на телефоне */
+#lang-switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 10px;
+  margin-right: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font: 600 14px var(--font-head);
+  cursor: pointer;
+}
+#lang-switch[hidden],
+#zoom #lang-map[hidden] {
+  display: none;
+}
+#lang-switch:hover {
+  border-color: var(--wood-dark);
+}
+#zoom #lang-map {
+  margin-bottom: 6px;
+  font: 600 13px var(--font-head);
+}
+#zoom #lang-map span {
+  display: none;
+}
+@media (max-width: 899px) {
+  #lang-switch {
+    display: none;
+  }
+}
+@media (min-width: 900px) {
+  #zoom #lang-map {
+    display: none;
+  }
+}
+
 /* Кнопка главного меню: на компьютере — в шапке, на телефоне — над кнопкой звука (mainMenu.ts) */
 #menu-top {
   display: flex;
