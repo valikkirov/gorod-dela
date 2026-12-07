@@ -1,7 +1,8 @@
 // Язык — первым: от него зависят тексты-константы в остальных модулях
 import './game/lang';
 import { holidayDayOf, isHolidayDate } from './sim/holiday';
-import { useEnglishSigns, useWinter } from './game/atlas';
+import { isWinter, useEnglishSigns, useWinter } from './game/atlas';
+import { seasonOf } from './sim/calendar';
 import Phaser from 'phaser';
 import '@fontsource/rubik/500.css';
 import '@fontsource/rubik/600.css';
@@ -68,7 +69,8 @@ const city =
   const q = params.get('season');
   const test = q === 'ny' || q === 'eve' || q === 'newyear';
   city.main.setHoliday(test || (q !== 'off' && isHolidayDate(now.getMonth() + 1, now.getDate())));
-  if (city.main.holiday) useWinter();
+  // Зимний вид карты: новогодний сезон по календарю игрока или зима игрового года
+  if (city.main.holiday || city.main.season === 'winter') useWinter();
   if (getLang() === 'en') useEnglishSigns();
   city.main.setHolidayDay(q === 'eve' || q === 'newyear' ? q : holidayDayOf(now.getMonth() + 1, now.getDate()));
 }
@@ -161,6 +163,9 @@ const hooksFor = (sim: Simulation, host?: StreetScene): SceneHooks => ({
   },
   onDayEnd: () => {
     hud.onDayEnd();
+    // Завтра другой сезон и другой вид карты — перезапуститься, когда игрок закроет отчёт
+    const next = seasonOf(city.main.today) === 'winter' || city.main.holiday;
+    if (next !== isWinter()) hud.seasonReload = true;
     drawer.open();
   },
   onStep: (id) => hud.onStep(id),

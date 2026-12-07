@@ -27,6 +27,7 @@ import bistroRoomUrl from './art/bistro/room.webp';
 import { BISTRO_FRAMES, BISTRO_ROOM } from './bistroFrames';
 import { HALL_ITEMS } from './hallItems';
 import { ANNEX_FRAMES, ANNEX_ROOM } from './annexFrames';
+import { daysUntil, VERANDA } from '../sim/calendar';
 
 import { L, tr } from '../sim/i18n';
 import { bindShort } from '../sim/heroes';
@@ -373,6 +374,7 @@ export function hallTab(sim: Simulation, selected: string | null): string {
     <button class="share-hall" data-action="share-hall">📸 Показать свой зал</button>
     ${contestOn() ? contestBlock() : ''}
     ${annexBlock(sim, selected)}
+    ${verandaBlock(sim)}
     ${stats}
     ${styleBlock}
     <h4>Готовые комплектации</h4>
@@ -400,6 +402,22 @@ const ANNEX_TITLE: Record<string, string> = {
   'xb-front': L('Столик слева'),
   'xb-window': L('Под окном'),
 };
+
+/** Летняя веранда: купить в любой сезон, работает в июне — августе без дождя */
+function verandaBlock(sim: Simulation): string {
+  if (sim.veranda) {
+    const state = sim.verandaOpen
+      ? tr`открыта: +${VERANDA.seats} мест, посидеть хочется чаще`
+      : sim.season === 'summer'
+        ? L('сегодня дождь\u00a0— сложена')
+        : tr`сложена до\u00a0лета (через ${daysUntil(sim.today, 'summer')}\u00a0дн.)`;
+    return tr`<div class="annex-offer"><b>☀️ Летняя веранда</b> <small>${state}</small></div>`;
+  }
+  const short = sim.cash < VERANDA.cost;
+  return tr`<div class="annex-offer"><b>☀️ Летняя веранда</b>
+    <small>Столики на\u00a0улице с\u00a0июня по\u00a0август: +${VERANDA.seats} мест, и\u00a0посидеть хочется чаще. В\u00a0дождь и\u00a0не\u00a0летом сложена.</small>
+    <button class="small" data-action="veranda-buy" ${short ? 'disabled' : ''}>${short ? tr`Не хватает ${money(VERANDA.cost - sim.cash)}` : tr`Поставить за ${money(VERANDA.cost)}`}</button></div>`;
+}
 
 /** Второй зал: присоединённое помещение (slot.ts). Держишь помещение — предложение его присоединить */
 function annexBlock(sim: Simulation, selected: string | null): string {

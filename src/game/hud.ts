@@ -56,7 +56,7 @@ import { BAKERY, type Simulation } from '../sim/simulation';
 import { BAKES, PRODUCTION, RUNS, type BakeId, type RunId } from '../sim/production';
 import { DISTRICTS, type DistrictId, type Place } from '../sim/world';
 import { UNLOCK, type City } from '../sim/city';
-import { clearSave, exportSave, importSave } from './save';
+import { clearSave, exportSave, importSave, saveGame } from './save';
 import { accountName, accountsOn, loginWithTelegram, logout, siteLoginOn } from './account';
 import { isTelegram } from './telegram';
 import { openFeedback } from './feedback';
@@ -106,6 +106,7 @@ import { card, EVENTS } from '../sim/events';
 import { lineQty, ORG, ORGS } from '../sim/orgs';
 import { moodLabel, shiftPrice, skillLabel, STAFF } from '../sim/staff';
 import { BUYOUT, landlord, propertyTax } from '../sim/lease';
+import { SEASON_ICON } from '../sim/calendar';
 import cardKiosk from './art/cards/card-kiosk.webp';
 import cardCafe from './art/cards/card-cafe.webp';
 import cardBakery from './art/cards/card-bakery.webp';
@@ -381,6 +382,8 @@ export class Hud {
   private tab: CafeTab = 'overview';
   /** Продажа своего помещения: второе нажатие подтверждает (теряешь 20 %) */
   private sellAsk = false;
+  /** Карте нужен другой вид (зима ↔ не зима): main.ts ставит, отчёт дня закрывается перезапуском */
+  seasonReload = false;
   /** Какая вкладка была открыта в каждом разделе — чтобы вернуться туда же */
   private lastInGroup = new Map<string, CafeTab>();
   /** Какая позиция меню раскрыта для правки цены */
@@ -733,7 +736,8 @@ export class Hud {
     this.lastRender = now;
     const day = dayNumber(this.sim.time);
     const dayText = !this.challenge ? tr`День ${day}` : day <= CHALLENGE.days ? tr`День ${day} из ${CHALLENGE.days}` : tr`День ${day} · итог записан`;
-    const clock = `<b>${WEEKDAY_SHORT[weekday(day)]} · ${formatClock(this.sim.time)}</b><small>${dayText} · ${weatherShort(this.sim.weather)}</small>`;
+    const season = `${SEASON_ICON[this.sim.season]}\u00a0${this.sim.monthName}`;
+    const clock = `<b>${WEEKDAY_SHORT[weekday(day)]} · ${formatClock(this.sim.time)}</b><small>${dayText} · ${season} · ${weatherShort(this.sim.weather)}</small>`;
     setHtml(this.clock, clock);
     // Касса нейтральная: цветом только минус (UI 2.1, «касса не равна прибыли»)
     const cash = tr`<small>В кассе</small><b>${money(this.sim.cash)}</b>`;
@@ -1012,6 +1016,9 @@ export class Hud {
           goalOnce('first_furniture', { how: 'style' });
         }
         break;
+      case 'veranda-buy':
+        if (sim.buyVeranda()) sound.play('ui-upgrade');
+        break;
       case 'premises-buy':
         if (sim.buyPremises()) sound.play('ui-upgrade');
         break;
@@ -1226,6 +1233,12 @@ export class Hud {
         showTutorial(this);
         return;
       case 'back':
+        // Сменился сезон и с ним вид карты (снег) — перезапуск с сохранения, пока игрок закрывает отчёт
+        if (this.view === 'report' && this.seasonReload) {
+          saveGame(this.city, saveKeyFor(this.challenge), true);
+          location.reload();
+          return;
+        }
         this.view = 'cafe';
         this.selectedPlace = null;
         this.onDeselect();
@@ -1660,12 +1673,12 @@ export class Hud {
       ? (Object.keys(KIND_TITLE) as ItemKind[])
           .map((kind) => {
             // Сезонное видно только в свой сезон (или если уже стоит в меню)
-            const rows = CATALOG.filter((c) => c.kind === kind && (!c.seasonal || this.sim.holiday || cafe.hasItem(c.id)))
+            const rows = CATALOG.filter((c) => c.kind === kind && (this.sim.inSeason(c.id) || cafe.hasItem(c.id)))
               .map((c) => {
                 const inMenu = cafe.hasItem(c.id);
                 const fits = cafe.fits(c.id);
                 const noEquip = fits && !!cafe.missingEquipment(c.id);
-                return tr`<li>${iconImg(c.id)}<div class="grow"><b>${c.name}</b>${c.seasonal ? L(' <span class="badge season">🎄 сезон</span>') : ''}
+                return tr`<li>${iconImg(c.id)}<div class="grow"><b>${c.name}</b>${c.seasonal === 'ny' ? L(' <span class="badge season">🎄 сезон</span>') : c.seasonal === 'summer' ? L(' <span class="badge season">☀️ лето</span>') : ''}
                   <small>${itemTaste(c.id) ? `${itemTaste(c.id)} · ` : ''}от ${money(c.price)} · себестоимость ${money(c.cost)}</small></div>
                   ${
                     inMenu

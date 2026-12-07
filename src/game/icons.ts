@@ -30,7 +30,7 @@ export function itemIcon(id: string): string | undefined {
 }
 
 /** Сезонные позиции до своих иконок — значок */
-const EMOJI: Record<string, string> = { cocoa: '☕', mulled: '🫖', gingerbread: '🍪' };
+const EMOJI: Record<string, string> = { cocoa: '☕', mulled: '🫖', gingerbread: '🍪', 'iced-latte': '🧊', icecream: '🍨', okroshka: '🥣' };
 
 /** <img> иконки или пусто, если её нет */
 export function iconImg(id: string, cls = 'icon'): string {

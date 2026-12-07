@@ -69,6 +69,9 @@ export const RECIPES: Record<string, Partial<Record<IngredientId, number>>> = {
   cocoa: { milk: 1, chocolate: 1 },
   mulled: { drinks: 1, spices: 1, berries: 0.3 },
   gingerbread: { honey: 1, spices: 1, chocolate: 1 },
+  'iced-latte': { beans: 1, milk: 1, syrup: 1 },
+  icecream: { milk: 1, berries: 1, syrup: 0.5 },
+  okroshka: { kitchen: 1, milk: 0.5 },
   // Пекарня: всё из утренней партии
   bread: { oven: 1 },
   bun: { oven: 1 },

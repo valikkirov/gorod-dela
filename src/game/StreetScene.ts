@@ -1,3 +1,4 @@
+import verandaUrl from './art/veranda.webp';
 import { FIRST_STEPS, type StepId } from '../sim/firstSteps';
 import { type Cell, paintGround } from './ground';
 import Phaser from 'phaser';
@@ -432,6 +433,8 @@ export class StreetScene extends Phaser.Scene {
   private menuBoard!: Phaser.GameObjects.Image;
   /** Деревянный настил с кашпо и скамьёй — у кафе с залом, когда в нём кто-то работает */
   private terrace!: Phaser.GameObjects.Image;
+  /** Летняя веранда перед своей точкой (calendar.ts): видна, когда открыта */
+  private veranda!: Phaser.GameObjects.Image;
   /** Улучшения и события, видимые на улице */
   private noCoffee!: Phaser.GameObjects.Image;
   /** Навес над киоском — появляется на улице, когда куплен на стойке */
@@ -503,6 +506,7 @@ export class StreetScene extends Phaser.Scene {
       const u = iconUrl(n);
       if (u) this.load.image(`icon-${n}`, u);
     }
+    this.load.image('veranda', verandaUrl);
   }
 
   create(): void {
@@ -526,6 +530,8 @@ export class StreetScene extends Phaser.Scene {
     this.menuBoard = this.prop('prop-menu-board', 246, c.rect.y + c.rect.h + 34);
     const cBase = c.rect.y + c.rect.h;
     this.terrace = this.prop('prop-cafe-terrace', c.rect.x + 12 + 90, cBase + 23).setDepth(cBase + 0.2);
+    // 300×189 px → 150 мир: перед фасадом слева от двери, на тротуаре
+    this.veranda = this.add.image(c.rect.x + 92, cBase + 44, 'veranda').setOrigin(0.5, 1).setScale(0.5).setDepth(cBase + 44).setVisible(false);
     // Накладки «витрина» и «интерьер» были нарисованы под старый фасад; новые — в работе (интерьер кафе)
     this.noCoffee = this.prop('prop-sign-no-coffee', c.rect.x + 204 - 30, cBase + 6).setDepth(cBase + 0.4);
     // Новогодняя ёлка — в сквере, у фонтана со стороны Садовой
@@ -1179,7 +1185,9 @@ export class StreetScene extends Phaser.Scene {
     }
     const hall = mineId !== null && HALLS.has(mineId);
     this.menuBoard.setVisible(hall);
-    this.terrace.setVisible(hall || rival?.placeId === 'cafe');
+    const veranda = sim.verandaOpen && sim.cafe.opened;
+    this.veranda.setVisible(veranda);
+    this.terrace.setVisible(!veranda && (hall || rival?.placeId === 'cafe'));
     const broken = sim.effects.some((e) => e.type === 'broken' && !e.slow && sim.time < e.until);
     this.noCoffee.setVisible(hall && broken);
     this.kioskAwning?.setVisible(mineId === 'kiosk' && cafe.has('awning'));

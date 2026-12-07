@@ -19,6 +19,7 @@ import { FIRST_STEPS, STEP_GUESTS, STEP_REVENUE, type StepId } from './firstStep
 import { MILESTONES, upgrade, UPGRADE_EFFECT, type MilestoneId, type UpgradeId } from './milestones';
 import { card, EVENTS, resultLine, supplierPrice, type EventId, type PendingEvent } from './events';
 import { candidateTraits, STAFF, type Candidate } from './staff';
+import { isStudyBreak, monthOf, MONTHS, seasonOf, VERANDA, type Season } from './calendar';
 import { BAKES, Production, PRODUCTION, type BakeId, type OldTo, type ProductionSave, type RunId } from './production';
 import { newcomerFor, SLOT, type BidLevel, type SlotState } from './slot';
 import { BUYOUT, buyoutPrice, landlord, LEASE, leaseRise, newLease, propertyTax, renewLease, type LeaseState, type LeaseTerm } from './lease';
@@ -99,6 +100,8 @@ export interface SaveData {
   orgs?: Partial<Record<OrgId, OrgState>>;
   /** Договор аренды (нет — старое сохранение: договор начнётся с загрузки) */
   lease?: LeaseState;
+  /** Летняя веранда куплена */
+  veranda?: boolean;
   /** Свободное помещение района и новый конкурент в нём */
   slot?: SlotState | null;
   newcomer?: RivalSave | null;
@@ -368,9 +371,50 @@ export class Simulation {
     if (!this.main) this.ownHolidayDay = this.ownHoliday ? d : null;
   }
 
-  /** Во сколько раз чаще хочется посидеть в кафе: в сезон */
+  /** Сезон игрового года (calendar.ts) */
+  get season(): Season {
+    return seasonOf(this.day);
+  }
+
+  /** Месяц игрового года для подписи */
+  get monthName(): string {
+    return MONTHS[monthOf(this.day)];
+  }
+
+  /** Сезонную позицию сейчас можно добавить и в свой сезон она нравится больше (несезонная — всегда «в сезоне») */
+  inSeason(id: string): boolean {
+    const s = CATALOG.find((c) => c.id === id)?.seasonal;
+    return !s || (s === 'ny' ? this.holiday : this.season === 'summer');
+  }
+
+  /** Во сколько раз чаще хочется посидеть в кафе: в сезон; летом с открытой верандой — тоже */
   private sitMood(): number {
-    return this.holiday ? HOLIDAY.sitWant : 1;
+    return (this.holiday ? HOLIDAY.sitWant : 1) * (this.verandaOpen ? VERANDA.sitWant : 1);
+  }
+
+  // ——— Летняя веранда (calendar.ts) ———
+
+  /** Веранда куплена (у точек с залом) */
+  veranda = false;
+
+  /** Веранда работает: лето, без дождя */
+  get verandaOpen(): boolean {
+    return this.veranda && this.season === 'summer' && this.weather.kind !== 'rain';
+  }
+
+  /** Сколько мест всего: зал и, летом, веранда */
+  get seatCap(): number {
+    return this.cafe.interior.seats + (this.verandaOpen ? VERANDA.seats : 0);
+  }
+
+  /** Купить веранду — можно в любой сезон, работает летом */
+  buyVeranda(): boolean {
+    if (this.veranda || !this.hasHall || this.cash < VERANDA.cost) return false;
+    this.cash -= VERANDA.cost;
+    this.veranda = true;
+    this.cafe.today.invested = (this.cafe.today.invested ?? 0) + VERANDA.cost;
+    this.note('veranda', L('Летняя веранда'), undefined, tr`куплена за ${formatMoney(VERANDA.cost)}`);
+    return true;
   }
 
   /** Во сколько раз чаще любые желания: вечер 31-го — все за праздничным, утро 1-го — город спит */
@@ -385,7 +429,7 @@ export class Simulation {
   setHoliday(on: boolean): void {
     if (this.main || this.ownHoliday === on) return;
     this.ownHoliday = on;
-    const conv = on ? toWinter : toSummer;
+    const conv = on || this.season === 'winter' ? toWinter : toSummer;
     this.ownWeather = conv(this.ownWeather);
     this.ownForecast = conv(this.ownForecast);
   }
@@ -464,6 +508,7 @@ export class Simulation {
       contractBan: this.contractBan,
       orgs: this.orgs,
       lease: this.lease ?? undefined,
+      veranda: this.veranda || undefined,
       slot: this.slot,
       newcomer: this.newcomer?.toJSON() ?? null,
       eventRng: this.eventRng.snapshot,
@@ -542,6 +587,7 @@ export class Simulation {
     sim.orgs = structuredClone(d.orgs ?? {});
     sim.lease = d.lease ? structuredClone(d.lease) : sim.cafe.opened ? newLease(sim.cafe.premises.rentPerDay, sim.day) : null;
     sim.cafe.leaseRent = sim.lease?.rent ?? null;
+    sim.veranda = !!d.veranda;
     sim.slot = d.slot ? structuredClone(d.slot) : null;
     sim.newcomer = d.newcomer ? Rival.load(d.newcomer) : null;
     sim.cafe.holdRent = sim.slot?.state === 'held' || sim.slot?.state === 'annex' ? sim.slot.hold ?? 0 : 0;
@@ -739,7 +785,7 @@ export class Simulation {
 
   addMenuItem(id: string): boolean {
     // Сезонное — только в свой сезон
-    if (CATALOG.find((c) => c.id === id)?.seasonal && !this.holiday) return false;
+    if (!this.inSeason(id)) return false;
     const ok = this.cafe.addItem(id);
     if (ok) this.ensureSupply(id);
     if (ok) this.toggle(`menu:${id}`, tr`Меню: ${itemName(id, this.cafe.own)}`, L('добавлен'), L('убран'), true);
@@ -1002,6 +1048,8 @@ export class Simulation {
   // ——— Жители и кафе ———
 
   private onTransition(r: Resident, entry: ScheduleEntry): void {
+    // Каникулы: вместо учёбы — гулять (студенты летом в институт не ходят)
+    if (entry.activity === 'study' && isStudyBreak(this.day)) entry = { ...entry, activity: 'walk', placeId: 'park' };
     const prev = r.entry;
     r.entry = entry;
     r.activity = entry.activity;
@@ -1128,12 +1176,10 @@ export class Simulation {
   /** Насколько житель готов зайти к вам (pP) и к конкуренту (pR) и что он бы взял */
   private chances(r: Resident, want: Want, entry: ScheduleEntry, minute: number): { offer: Offer; pP: number; pR: number; rivalAt: Rival | null } {
     const cafe = this.cafe;
-    // Житель видит цены с учётом счастливых часов
-    const festive = this.holiday;
     const menu = cafe.menu
       // За хлебом домой — только своя выпечка пекарни
       .filter((m) => !this.blocked(m.kind) && (!want.bakery || !!CATALOG.find((c) => c.id === m.id)?.bakery))
-      .map((m) => ({ ...m, price: cafe.priceAt(m, minute), festive: festive && !!m.seasonal }));
+      .map((m) => ({ ...m, price: cafe.priceAt(m, minute), festive: !!m.seasonal && this.inSeason(m.id) }));
     const offer = evaluate(r, want, menu, r.pos, this.at(this.shopId).front, nearestFront(this.at(entry.placeId), r.pos), this.weather.kind);
     // Специализация: за своей категорией идут именно сюда
     const special = cafe.specialty?.has(want.kind) ? 1 + SPECIALTY.pull : 1;
@@ -1322,7 +1368,7 @@ export class Simulation {
     this.events.push({ type: 'sale', residentId, price, itemId });
     if (!r.visit) return;
     // Хотел посидеть, а все места заняты — берёт с собой и уходит
-    if (r.visit.want.mode === 'replace' && hall && this.seated() >= hall.seats) {
+    if (r.visit.want.mode === 'replace' && hall && this.seated() >= this.seatCap) {
       this.cafe.today.noSeat = (this.cafe.today.noSeat ?? 0) + 1;
       r.visit = null;
       this.goTo(r, r.entry.placeId);
@@ -1345,7 +1391,7 @@ export class Simulation {
   private bringCompany(r: Resident, itemId: string): void {
     if (!this.cafe.premises.seats || r.loyalty < LOYAL) return;
     const hall = this.cafe.interior;
-    if (this.seated() >= hall.seats) return;
+    if (this.seated() >= this.seatCap) return;
     if (!this.rng.chance(INTERIOR.companyBase + INTERIOR.companyCozy * hall.cozyLevel)) return;
     const near = (o: Resident): 'work' | 'home' | 'kind' | null =>
       r.workId !== null && o.workId === r.workId ? 'work' : o.homeId === r.homeId && r.homeId !== 'metro' ? 'home' : o.kind === r.kind ? 'kind' : null;
@@ -2071,7 +2117,7 @@ export class Simulation {
     // Корпоратив в будни сезона: праздничное из меню, а если его нет — кофе или выпечка
     if (this.holiday && wd <= 3) {
       const item =
-        cafe.menu.find((m) => CATALOG.find((c) => c.id === m.id)?.seasonal) ??
+        cafe.menu.find((m) => CATALOG.find((c) => c.id === m.id)?.seasonal === 'ny') ??
         cafe.menu.find((m) => m.kind === 'snack') ??
         cafe.menu.find((m) => m.kind === 'coffee');
       if (item) {
@@ -2424,6 +2470,11 @@ export class Simulation {
         continue;
       }
       if (wd > 4) continue;
+      // Каникулы: институт заказов не делает, договор ждёт сентября (дни не сгорают)
+      if (id === 'institute' && isStudyBreak(this.day)) {
+        if (wd === 0) (t.events ??= []).push(tr`${def.icon} ${def.name}: каникулы, заказов не будет до\u00a0сентября`);
+        continue;
+      }
       // Абонемент: неделя вперёд
       if (def.prepay && !deal.prepaid) {
         const days = Math.min(PREPAY_DAYS, deal.left);
@@ -2450,6 +2501,8 @@ export class Simulation {
     for (const id of this.orgIds) {
       const st = this.orgs[id];
       if (st?.deal || this.day < (st?.ban ?? 0)) continue;
+      // Летом институт договоров не заключает
+      if (id === 'institute' && isStudyBreak(this.day + 1)) continue;
       if (this.orgAware(id) < ORG.aware) continue;
       const lines = this.orgLines(id);
       if (!lines) continue;
@@ -2846,7 +2899,7 @@ export class Simulation {
 
   /** Погода на день: вид и температура — из генератора погоды, ветер — из seed и дня */
   private rollForecast(day: number): Weather {
-    const w = rollWeather(this.skyRng, this.weather, this.holiday);
+    const w = rollWeather(this.skyRng, this.weather, this.holiday, seasonOf(day));
     return { ...w, wind: windFor(this.seed, day, w.kind) };
   }
 

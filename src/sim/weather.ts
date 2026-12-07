@@ -1,4 +1,5 @@
 // Погода меняет спрос: в жару хотят лимонад и холодное пиво, в дождь прячутся в кафе.
+import type { Season } from './calendar';
 import type { WantKind } from './demand';
 import type { Rng } from './rng';
 
@@ -72,6 +73,27 @@ const WEIGHTS: [WeatherKind, number][] = [
   ['hot', 12],
 ];
 
+/** Погода по сезонам игрового года (calendar.ts); зима — WINTER_WEIGHTS */
+const SEASON_WEIGHTS: Record<Exclude<Season, 'winter'>, [WeatherKind, number][]> = {
+  spring: [
+    ['sunny', 35],
+    ['cloudy', 30],
+    ['rain', 28],
+    ['hot', 7],
+  ],
+  summer: [
+    ['sunny', 40],
+    ['hot', 30],
+    ['cloudy', 15],
+    ['rain', 15],
+  ],
+  autumn: [
+    ['cloudy', 38],
+    ['rain', 40],
+    ['sunny', 22],
+  ],
+};
+
 const WINTER_WEIGHTS: [WeatherKind, number][] = [
   ['snow', 35],
   ['cloudy', 30],
@@ -98,9 +120,10 @@ export function toSummer(w: Weather): Weather {
 }
 
 /** Погода «липкая»: с вероятностью 45 % завтра как сегодня */
-export function rollWeather(rng: Rng, prev?: Weather, winter = false): Weather {
+export function rollWeather(rng: Rng, prev?: Weather, winter = false, season?: Season): Weather {
   let kind: WeatherKind;
-  const weights = winter ? WINTER_WEIGHTS : WEIGHTS;
+  const weights = winter || season === 'winter' ? WINTER_WEIGHTS : season ? SEASON_WEIGHTS[season] : WEIGHTS;
+  winter = winter || season === 'winter';
   // Липкость только внутри своего сезона: жара не перейдёт в зиму, снег — в лето
   if (prev && rng.chance(0.45) && weights.some(([k]) => k === prev.kind)) kind = prev.kind;
   else {

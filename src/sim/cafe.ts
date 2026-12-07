@@ -27,7 +27,8 @@ export interface MenuItem {
   price: number;
   cost: number;
   /** Сезонная позиция: добавить в меню можно только в свой сезон */
-  seasonal?: boolean;
+  /** Сезонная позиция: новогодняя (по календарю игрока) или летняя (игровой год) */
+  seasonal?: 'ny' | 'summer';
   /** Сейчас её сезон: жители берут охотнее (ставит Simulation, в сохранение не попадает) */
   festive?: boolean;
   /** Своя выпечка: продаётся только в пекарне */
@@ -219,9 +220,13 @@ export const CATALOG: readonly MenuItem[] = [
   { id: 'bun', name: L('Булочка с\u00a0корицей'), kind: 'snack', price: 150, cost: 25, bakery: true },
   { id: 'pie', name: L('Пирожок с\u00a0капустой'), kind: 'snack', price: 100, cost: 25, bakery: true },
   // Новогодний сезон
-  { id: 'cocoa', name: L('Какао с\u00a0маршмеллоу'), kind: 'coffee', price: 220, cost: 35, seasonal: true },
-  { id: 'mulled', name: L('Безалкогольный глинтвейн'), kind: 'tea', price: 210, cost: 30, seasonal: true },
-  { id: 'gingerbread', name: L('Имбирное печенье'), kind: 'snack', price: 150, cost: 32, seasonal: true },
+  { id: 'cocoa', name: L('Какао с\u00a0маршмеллоу'), kind: 'coffee', price: 220, cost: 35, seasonal: 'ny' },
+  { id: 'mulled', name: L('Безалкогольный глинтвейн'), kind: 'tea', price: 210, cost: 30, seasonal: 'ny' },
+  { id: 'gingerbread', name: L('Имбирное печенье'), kind: 'snack', price: 150, cost: 32, seasonal: 'ny' },
+  // Летнее меню (игровой год, calendar.ts): июнь — август
+  { id: 'iced-latte', name: L('Айс-латте'), kind: 'coffee', price: 240, cost: 60, seasonal: 'summer' },
+  { id: 'icecream', name: L('Мороженое с\u00a0ягодами'), kind: 'snack', price: 190, cost: 55, seasonal: 'summer' },
+  { id: 'okroshka', name: L('Окрошка'), kind: 'lunch', price: 300, cost: 90, seasonal: 'summer' },
 ];
 
 /** Стартовое меню — то, что можно продавать без доп. оборудования */

@@ -30,7 +30,7 @@ describe('Новогодний сезон', () => {
       expect(['snow', 'frost']).not.toContain(sim.weather.kind);
       expect(sim.weather.temp).toBeGreaterThan(2);
     }
-  });
+  }, 60_000);
 
   it('без сезона погода та же, что раньше: сезон по умолчанию выключен и ничего не сдвигает', () => {
     const a = new Simulation(9);

@@ -192,6 +192,8 @@ export function useWinter(): void {
 }
 
 let winter = false;
+/** Карта загружена в зимнем виде */
+export const isWinter = (): boolean => winter;
 let englishSigns = false;
 
 /** Игра на английском: вывески на зданиях по-английски (scripts/en_signs.py). Вызывать до загрузки сцены */
