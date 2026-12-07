@@ -128,6 +128,9 @@ describe('Аренда как договор', () => {
   it('выкуп: 100 дней аренды, дальше только налог; продлений больше нет; продажа — 80 % и снова аренда', () => {
     const s = new Simulation(3);
     s.openCafe('cafe');
+    s.cash = 1_000_000;
+    expect(s.buyPremises()).toBe(false); // первый срок аренды ещё не прошёл
+    live(s, BUYOUT.afterDays + 1);
     const base = s.lease!.base;
     const price = s.buyoutPrice!;
     expect(price).toBe(Math.round((base * BUYOUT.rentDays) / 1000) * 1000);
@@ -138,20 +141,19 @@ describe('Аренда как договор', () => {
     expect(s.buyPremises()).toBe(true);
     expect(s.cash).toBe(cash - price);
     expect(s.lease!.owned?.price).toBe(price);
-    expect(s.cafe.rentPerDay).toBe(propertyTax(price));
-    expect(s.cafe.rentPerDay).toBeLessThan(base / 10);
+    expect(s.cafe.rentPerDay).toBe(propertyTax(base));
     expect(s.buyoutPrice).toBeNull();
     // Срок договора прошёл — ни разговора о продлении, ни новой цены
     live(s, LEASE.days.month + 3);
     expect(s.lease!.owned).toBeDefined();
-    expect(s.reports.at(-1)!.rent).toBe(propertyTax(price));
+    expect(s.reports.at(-1)!.rent).toBe(propertyTax(base));
     const r = Simulation.restore(s.serialize())!;
     expect(r.lease!.owned?.price).toBe(price);
-    expect(r.cafe.rentPerDay).toBe(propertyTax(price));
+    expect(r.cafe.rentPerDay).toBe(propertyTax(base));
     const before = s.cash;
     expect(s.sellPremises()).toBe(true);
     expect(s.cash).toBe(before + Math.round(price * BUYOUT.resale));
     expect(s.lease!.owned).toBeUndefined();
-    expect(s.cafe.rentPerDay).toBe(base);
+    expect(s.cafe.rentPerDay).toBe(s.lease!.base);
   }, 120_000);
 });

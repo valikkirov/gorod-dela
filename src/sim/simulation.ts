@@ -2004,7 +2004,7 @@ export class Simulation {
   }
 
   /** День открытия — от него считаем, когда начинаются события */
-  private get openedDay(): number {
+  get openedDay(): number {
     return this.rival ? this.rival.opensDay - RIVAL.delayDays : this.day;
   }
 
@@ -3084,15 +3084,20 @@ export class Simulation {
     return l && !l.owned && this.cafe.opened ? buyoutPrice(l) : null;
   }
 
+  /** Выкупить уже можно: первый срок аренды позади */
+  get canBuyPremises(): boolean {
+    return this.buyoutPrice !== null && this.day >= this.openedDay + BUYOUT.afterDays;
+  }
+
   /** Выкупить помещение: аренды больше нет, только налог на имущество; рост аренды не грозит */
   buyPremises(): boolean {
     const price = this.buyoutPrice;
-    if (price === null || this.cash < price || this.pendingEvent?.id === 'lease-renew') return false;
+    if (price === null || !this.canBuyPremises || this.cash < price || this.pendingEvent?.id === 'lease-renew') return false;
     const l = this.lease!;
     this.cash -= price;
     this.cafe.today.invested = (this.cafe.today.invested ?? 0) + price;
     const was = l.rent;
-    this.lease = { ...l, rent: propertyTax(price), owned: { price, from: this.day }, asked: undefined, next: undefined };
+    this.lease = { ...l, rent: propertyTax(l.base), owned: { price, from: this.day }, asked: undefined, next: undefined };
     this.cafe.leaseRent = this.lease.rent;
     this.note('buyout', L('Помещение'), tr`аренда ${formatMoney(was)} в\u00a0день`, tr`своё, налог ${formatMoney(this.lease.rent)} в\u00a0день`);
     return true;

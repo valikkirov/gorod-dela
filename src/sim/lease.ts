@@ -48,16 +48,18 @@ export interface LeaseState extends Lease {
 export const BUYOUT = {
   /** Цена — столько дней аренды по нынешней цене без скидки */
   rentDays: 100,
-  /** Налог на имущество — доля цены в год, платится каждый день */
-  taxYear: 0.15,
+  /** Налог на имущество в день — доля прежней аренды (без скидки) */
+  taxShare: 0.15,
+  /** Выкупить можно после первого срока аренды — хозяин должен тебя узнать */
+  afterDays: 28,
   /** Продать обратно — доля цены */
   resale: 0.8,
 } as const;
 
 /** Сколько стоит выкупить помещение */
 export const buyoutPrice = (l: Lease): number => Math.round((l.base * BUYOUT.rentDays) / 1000) * 1000;
-/** Налог на имущество в день */
-export const propertyTax = (price: number): number => Math.round((price * BUYOUT.taxYear) / 365 / 10) * 10;
+/** Налог на имущество в день: от аренды, которую платил бы сейчас */
+export const propertyTax = (base: number): number => Math.round((base * BUYOUT.taxShare) / 10) * 10;
 
 export interface Landlord {
   name: string;

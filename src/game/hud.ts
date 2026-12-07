@@ -2427,11 +2427,14 @@ export class Hud {
     const left = l.until - dayNumber(sim.time);
     const next = l.next ? tr` · договорились: ${l.next.term === 'long' ? L('12 недель') : L('4 недели')}` : '';
     const price = sim.buyoutPrice;
-    const tax = price ? propertyTax(price) : 0;
+    const tax = price ? propertyTax(l.base) : 0;
     const pays = price ? Math.ceil(price / Math.max(1, l.base - tax)) : 0;
-    const buy = price
-      ? tr`<div class="row hint-line"><small class="grow">Выкупить помещение: ${money(price)}, потом только налог ${money(tax)} в\u00a0день. Окупится примерно за\u00a0${pays}\u00a0дн.</small><button class="small" data-action="premises-buy" ${sim.cash < price ? 'disabled' : ''}>${sim.cash < price ? tr`Не хватает ${money(price - sim.cash)}` : tr`Выкупить`}</button></div>`
-      : '';
+    const soon = sim.openedDay + BUYOUT.afterDays - dayNumber(sim.time);
+    const buy = !price
+      ? ''
+      : soon > 0
+        ? tr`<p class="hint-line"><small>Выкупить помещение можно будет через ${soon}\u00a0дн., после первого срока аренды: ${money(price)}, потом только налог ${money(tax)} в\u00a0день.</small></p>`
+        : tr`<div class="row hint-line"><small class="grow">Выкупить помещение: ${money(price)}, потом только налог ${money(tax)} в\u00a0день. Окупится примерно за\u00a0${pays}\u00a0дн.</small><button class="small" data-action="premises-buy" ${sim.cash < price ? 'disabled' : ''}>${sim.cash < price ? tr`Не хватает ${money(price - sim.cash)}` : tr`Выкупить`}</button></div>`;
     return tr`<p class="hint-line">🔑 Аренда ${money(l.rent)} в\u00a0день, ${term}, ещё ${left}\u00a0дн. · ${lord.person ? tr`хозяин улицы ${lord.name}` : lord.name}${next}</p>${buy}`;
   }
 

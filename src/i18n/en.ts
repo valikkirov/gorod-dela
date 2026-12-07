@@ -1831,5 +1831,6 @@ export const EN: Record<string, string> = {
  "своё, налог {0} в день": "owned, tax {0} a day",
  "🏠 Помещение продано за {0}: с завтра снова аренда": "🏠 Premises sold for {0}: rent again from tomorrow",
  "своё": "owned",
- "продано за {0}, аренда {1} в день": "sold for {0}, rent {1} a day"
+ "продано за {0}, аренда {1} в день": "sold for {0}, rent {1} a day",
+ "<p class=\"hint-line\"><small>Выкупить помещение можно будет через {0} дн., после первого срока аренды: {1}, потом только налог {2} в день.</small></p>": "<p class=\"hint-line\"><small>You can buy the premises in {0} d., after the first lease term: {1}, then only {2} a day in tax.</small></p>"
 };
