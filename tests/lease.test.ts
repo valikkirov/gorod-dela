@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { City } from '../src/sim/city';
 import { dayNumber, MINUTES_PER_DAY } from '../src/sim/clock';
 import { card } from '../src/sim/events';
-import { LEASE, leaseRise, renewLease } from '../src/sim/lease';
+import { BUYOUT, LEASE, leaseRise, propertyTax, renewLease } from '../src/sim/lease';
 import { Simulation } from '../src/sim/simulation';
 
 const DAY = MINUTES_PER_DAY;
@@ -124,4 +124,34 @@ describe('Аренда как договор', () => {
     const old = Simulation.restore(save)!;
     expect(old.lease!.rent).toBe(old.cafe.premises.rentPerDay);
   });
+
+  it('выкуп: 100 дней аренды, дальше только налог; продлений больше нет; продажа — 80 % и снова аренда', () => {
+    const s = new Simulation(3);
+    s.openCafe('cafe');
+    const base = s.lease!.base;
+    const price = s.buyoutPrice!;
+    expect(price).toBe(Math.round((base * BUYOUT.rentDays) / 1000) * 1000);
+    s.cash = price - 1;
+    expect(s.buyPremises()).toBe(false); // не хватает денег
+    s.cash = price + 50_000;
+    const cash = s.cash;
+    expect(s.buyPremises()).toBe(true);
+    expect(s.cash).toBe(cash - price);
+    expect(s.lease!.owned?.price).toBe(price);
+    expect(s.cafe.rentPerDay).toBe(propertyTax(price));
+    expect(s.cafe.rentPerDay).toBeLessThan(base / 10);
+    expect(s.buyoutPrice).toBeNull();
+    // Срок договора прошёл — ни разговора о продлении, ни новой цены
+    live(s, LEASE.days.month + 3);
+    expect(s.lease!.owned).toBeDefined();
+    expect(s.reports.at(-1)!.rent).toBe(propertyTax(price));
+    const r = Simulation.restore(s.serialize())!;
+    expect(r.lease!.owned?.price).toBe(price);
+    expect(r.cafe.rentPerDay).toBe(propertyTax(price));
+    const before = s.cash;
+    expect(s.sellPremises()).toBe(true);
+    expect(s.cash).toBe(before + Math.round(price * BUYOUT.resale));
+    expect(s.lease!.owned).toBeUndefined();
+    expect(s.cafe.rentPerDay).toBe(base);
+  }, 120_000);
 });

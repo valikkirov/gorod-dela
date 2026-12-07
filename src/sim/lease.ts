@@ -36,11 +36,28 @@ export interface Lease {
   until: number;
 }
 
-/** Договор в симуляции: плюс отметка, что о продлении уже говорили, и о чём договорились */
+/** Договор в симуляции: плюс отметка, что о продлении уже говорили, и о чём договорились.
+ * owned — помещение выкуплено: аренды нет, rent — налог на имущество в день */
 export interface LeaseState extends Lease {
   asked?: boolean;
   next?: { term: LeaseTerm; rise: number };
+  owned?: { price: number; from: number };
 }
+
+/** Выкуп помещения (дорожная карта, пункт 4) */
+export const BUYOUT = {
+  /** Цена — столько дней аренды по нынешней цене без скидки */
+  rentDays: 100,
+  /** Налог на имущество — доля цены в год, платится каждый день */
+  taxYear: 0.15,
+  /** Продать обратно — доля цены */
+  resale: 0.8,
+} as const;
+
+/** Сколько стоит выкупить помещение */
+export const buyoutPrice = (l: Lease): number => Math.round((l.base * BUYOUT.rentDays) / 1000) * 1000;
+/** Налог на имущество в день */
+export const propertyTax = (price: number): number => Math.round((price * BUYOUT.taxYear) / 365 / 10) * 10;
 
 export interface Landlord {
   name: string;

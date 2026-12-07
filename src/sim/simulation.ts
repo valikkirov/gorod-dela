@@ -21,7 +21,7 @@ import { card, EVENTS, resultLine, supplierPrice, type EventId, type PendingEven
 import { candidateTraits, STAFF, type Candidate } from './staff';
 import { BAKES, Production, PRODUCTION, type BakeId, type OldTo, type ProductionSave, type RunId } from './production';
 import { newcomerFor, SLOT, type BidLevel, type SlotState } from './slot';
-import { landlord, LEASE, leaseRise, newLease, renewLease, type LeaseState, type LeaseTerm } from './lease';
+import { BUYOUT, buyoutPrice, landlord, LEASE, leaseRise, newLease, propertyTax, renewLease, type LeaseState, type LeaseTerm } from './lease';
 import { dayCost, dayPay, lineQty, newOrgState, ORG, ORG_IDS, ORGS, PREPAY_DAYS, type OrgId, type OrgLine, type OrgState } from './orgs';
 import { PARK_SKIP, rollWeather, toSummer, toWinter, windFor, type Weather } from './weather';
 import { HOLIDAY, type HolidayDay } from './holiday';
@@ -3078,10 +3078,43 @@ export class Simulation {
     return leaseRise(this.district, share);
   }
 
+  /** Сколько стоит выкупить помещение (null — уже своё или точки нет) */
+  get buyoutPrice(): number | null {
+    const l = this.lease;
+    return l && !l.owned && this.cafe.opened ? buyoutPrice(l) : null;
+  }
+
+  /** Выкупить помещение: аренды больше нет, только налог на имущество; рост аренды не грозит */
+  buyPremises(): boolean {
+    const price = this.buyoutPrice;
+    if (price === null || this.cash < price || this.pendingEvent?.id === 'lease-renew') return false;
+    const l = this.lease!;
+    this.cash -= price;
+    this.cafe.today.invested = (this.cafe.today.invested ?? 0) + price;
+    const was = l.rent;
+    this.lease = { ...l, rent: propertyTax(price), owned: { price, from: this.day }, asked: undefined, next: undefined };
+    this.cafe.leaseRent = this.lease.rent;
+    this.note('buyout', L('Помещение'), tr`аренда ${formatMoney(was)} в\u00a0день`, tr`своё, налог ${formatMoney(this.lease.rent)} в\u00a0день`);
+    return true;
+  }
+
+  /** Продать помещение: деньги назад со скидкой, дальше снова аренда помесячно по прежней цене */
+  sellPremises(): boolean {
+    const l = this.lease;
+    if (!l?.owned) return false;
+    const back = Math.round(l.owned.price * BUYOUT.resale);
+    this.cash += back;
+    (this.cafe.today.events ??= []).push(tr`🏠 Помещение продано за\u00a0${formatMoney(back)}: с\u00a0завтра снова аренда`);
+    this.lease = newLease(l.base, this.day);
+    this.cafe.leaseRent = this.lease.rent;
+    this.note('buyout', L('Помещение'), L('своё'), tr`продано за ${formatMoney(back)}, аренда ${formatMoney(this.lease.rent)} в\u00a0день`);
+    return true;
+  }
+
   /** Утро: за неделю до конца срока — разговор о продлении; срок вышел — новый договор */
   private runLease(): void {
     const l = this.lease;
-    if (!l || !this.cafe.opened) return;
+    if (!l || !this.cafe.opened || l.owned) return;
     const lord = landlord(this.district);
     if (this.day >= l.until) {
       // Договорились заранее — как договорились; нет — помесячно по новой цене

@@ -105,7 +105,7 @@ import { CHALLENGE, challengeUrl, resultIfFinished, savedResult, saveKeyFor, sho
 import { card, EVENTS } from '../sim/events';
 import { lineQty, ORG, ORGS } from '../sim/orgs';
 import { moodLabel, shiftPrice, skillLabel, STAFF } from '../sim/staff';
-import { landlord } from '../sim/lease';
+import { BUYOUT, landlord, propertyTax } from '../sim/lease';
 import cardKiosk from './art/cards/card-kiosk.webp';
 import cardCafe from './art/cards/card-cafe.webp';
 import cardBakery from './art/cards/card-bakery.webp';
@@ -379,6 +379,8 @@ export class Hud {
   private transfer = false;
   private transferError = '';
   private tab: CafeTab = 'overview';
+  /** Продажа своего помещения: второе нажатие подтверждает (теряешь 20 %) */
+  private sellAsk = false;
   /** Какая вкладка была открыта в каждом разделе — чтобы вернуться туда же */
   private lastInGroup = new Map<string, CafeTab>();
   /** Какая позиция меню раскрыта для правки цены */
@@ -1009,6 +1011,16 @@ export class Hud {
           sound.play('ui-upgrade');
           goalOnce('first_furniture', { how: 'style' });
         }
+        break;
+      case 'premises-buy':
+        if (sim.buyPremises()) sound.play('ui-upgrade');
+        break;
+      case 'premises-sell-ask':
+        this.sellAsk = true;
+        break;
+      case 'premises-sell':
+        this.sellAsk = false;
+        sim.sellPremises();
         break;
       case 'annex-open':
         if (sim.annexSlot()) sound.play('ui-upgrade');
@@ -2402,11 +2414,25 @@ export class Hud {
     const sim = this.sim;
     const l = sim.lease;
     if (!l || !sim.cafe.opened) return '';
+    if (l.owned) {
+      const back = Math.round(l.owned.price * BUYOUT.resale);
+      return tr`<div class="row hint-line"><span class="grow">🏠 Помещение твоё: налог на\u00a0имущество ${money(l.rent)} в\u00a0день, аренды нет</span>${
+        this.sellAsk
+          ? tr`<button class="small" data-action="premises-sell">Да, продать (−${money(l.owned.price - back)})</button>`
+          : tr`<button class="small secondary" data-action="premises-sell-ask">Продать за\u00a0${money(back)}</button>`
+      }</div>`;
+    }
     const lord = landlord(sim.district);
     const term = l.term === 'long' ? L('на\u00a012 недель') : L('помесячно');
     const left = l.until - dayNumber(sim.time);
     const next = l.next ? tr` · договорились: ${l.next.term === 'long' ? L('12 недель') : L('4 недели')}` : '';
-    return tr`<p class="hint-line">🔑 Аренда ${money(l.rent)} в\u00a0день, ${term}, ещё ${left}\u00a0дн. · ${lord.person ? tr`хозяин улицы ${lord.name}` : lord.name}${next}</p>`;
+    const price = sim.buyoutPrice;
+    const tax = price ? propertyTax(price) : 0;
+    const pays = price ? Math.ceil(price / Math.max(1, l.base - tax)) : 0;
+    const buy = price
+      ? tr`<div class="row hint-line"><small class="grow">Выкупить помещение: ${money(price)}, потом только налог ${money(tax)} в\u00a0день. Окупится примерно за\u00a0${pays}\u00a0дн.</small><button class="small" data-action="premises-buy" ${sim.cash < price ? 'disabled' : ''}>${sim.cash < price ? tr`Не хватает ${money(price - sim.cash)}` : tr`Выкупить`}</button></div>`
+      : '';
+    return tr`<p class="hint-line">🔑 Аренда ${money(l.rent)} в\u00a0день, ${term}, ещё ${left}\u00a0дн. · ${lord.person ? tr`хозяин улицы ${lord.name}` : lord.name}${next}</p>${buy}`;
   }
 
   /** Клиенты района: договоры организаций, доверие, деньги в пути; без договора — сколько сотрудников о тебе знает */

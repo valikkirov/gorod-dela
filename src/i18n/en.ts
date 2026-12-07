@@ -1819,5 +1819,17 @@ export const EN: Record<string, string> = {
  "в «Продукты» дешевле": "to the grocery, cheaper",
  "в списание": "write off",
  "Вторая печь": "Second oven",
- "куплена за {0}": "bought for {0}"
+ "куплена за {0}": "bought for {0}",
+ "<div class=\"row hint-line\"><span class=\"grow\">🏠 Помещение твоё: налог на имущество {0} в день, аренды нет</span>{1}</div>": "<div class=\"row hint-line\"><span class=\"grow\">🏠 You own the premises: property tax {0} a day, no rent</span>{1}</div>",
+ "<button class=\"small\" data-action=\"premises-sell\">Да, продать (−{0})</button>": "<button class=\"small\" data-action=\"premises-sell\">Yes, sell (−{0})</button>",
+ "<button class=\"small secondary\" data-action=\"premises-sell-ask\">Продать за {0}</button>": "<button class=\"small secondary\" data-action=\"premises-sell-ask\">Sell for {0}</button>",
+ "<div class=\"row hint-line\"><small class=\"grow\">Выкупить помещение: {0}, потом только налог {1} в день. Окупится примерно за {2} дн.</small><button class=\"small\" data-action=\"premises-buy\" {3}>{4}</button></div>": "<div class=\"row hint-line\"><small class=\"grow\">Buy the premises: {0}, then only {1} a day in tax. Pays off in about {2} d.</small><button class=\"small\" data-action=\"premises-buy\" {3}>{4}</button></div>",
+ "Выкупить": "Buy",
+ "<p class=\"hint-line\">🔑 Аренда {0} в день, {1}, ещё {2} дн. · {3}{4}</p>{5}": "<p class=\"hint-line\">🔑 Rent {0} a day, {1}, {2} d left · {3}{4}</p>{5}",
+ "Помещение": "Premises",
+ "аренда {0} в день": "rent {0} a day",
+ "своё, налог {0} в день": "owned, tax {0} a day",
+ "🏠 Помещение продано за {0}: с завтра снова аренда": "🏠 Premises sold for {0}: rent again from tomorrow",
+ "своё": "owned",
+ "продано за {0}, аренда {1} в день": "sold for {0}, rent {1} a day"
 };
