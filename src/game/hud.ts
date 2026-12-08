@@ -106,7 +106,6 @@ import { card, EVENTS } from '../sim/events';
 import { lineQty, ORG, ORGS } from '../sim/orgs';
 import { moodLabel, shiftPrice, skillLabel, STAFF } from '../sim/staff';
 import { BUYOUT, landlord, propertyTax } from '../sim/lease';
-import { SEASON_ICON } from '../sim/calendar';
 import cardKiosk from './art/cards/card-kiosk.webp';
 import cardCafe from './art/cards/card-cafe.webp';
 import cardBakery from './art/cards/card-bakery.webp';
@@ -736,7 +735,8 @@ export class Hud {
     this.lastRender = now;
     const day = dayNumber(this.sim.time);
     const dayText = !this.challenge ? tr`День ${day}` : day <= CHALLENGE.days ? tr`День ${day} из ${CHALLENGE.days}` : tr`День ${day} · итог записан`;
-    const season = `${SEASON_ICON[this.sim.season]}\u00a0${this.sim.monthName}`;
+    // Месяц без значка: значок рядом — у погоды. В праздники — ёлка
+    const season = this.sim.holiday ? `🎄\u00a0${this.sim.monthName}` : this.sim.monthName;
     const clock = `<b>${WEEKDAY_SHORT[weekday(day)]} · ${formatClock(this.sim.time)}</b><small>${dayText} · ${season} · ${weatherShort(this.sim.weather)}</small>`;
     setHtml(this.clock, clock);
     // Касса нейтральная: цветом только минус (UI 2.1, «касса не равна прибыли»)

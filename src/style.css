@@ -3330,7 +3330,6 @@ button.small.danger {
   gap: 4px;
   height: 40px;
   padding: 0 10px;
-  margin-right: 8px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--card);
@@ -3359,6 +3358,19 @@ button.small.danger {
 }
 @media (min-width: 900px) {
   #zoom #lang-map {
+    display: none;
+  }
+}
+
+/* Меню и язык — в левом углу шапки, перед логотипом (на телефоне — над кнопками карты) */
+#top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 12px;
+}
+@media (max-width: 899px) {
+  #top-actions {
     display: none;
   }
 }

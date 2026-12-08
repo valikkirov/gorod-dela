@@ -371,14 +371,15 @@ export class Simulation {
     if (!this.main) this.ownHolidayDay = this.ownHoliday ? d : null;
   }
 
-  /** Сезон игрового года (calendar.ts) */
+  /** Сезон: игровой год (calendar.ts); в новогодние праздники по настоящему календарю — зима, что бы ни показывал
+   * игровой год (снег, мороз, ёлки — и не лето с верандой) */
   get season(): Season {
-    return seasonOf(this.day);
+    return this.holiday ? 'winter' : seasonOf(this.day);
   }
 
-  /** Месяц игрового года для подписи */
+  /** Подпись в часах: месяц игрового года, в праздники — праздники */
   get monthName(): string {
-    return MONTHS[monthOf(this.day)];
+    return this.holiday ? L('новогодние праздники') : MONTHS[monthOf(this.day)];
   }
 
   /** Сезонную позицию сейчас можно добавить и в свой сезон она нравится больше (несезонная — всегда «в сезоне») */

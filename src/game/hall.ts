@@ -408,8 +408,10 @@ function verandaBlock(sim: Simulation): string {
   if (sim.veranda) {
     const state = sim.verandaOpen
       ? tr`открыта: +${VERANDA.seats} мест, посидеть хочется чаще`
-      : sim.season === 'summer'
-        ? L('сегодня дождь\u00a0— сложена')
+      : sim.holiday
+        ? L('сложена на\u00a0новогодние праздники')
+        : sim.season === 'summer'
+          ? L('сегодня дождь\u00a0— сложена')
         : tr`сложена до\u00a0лета (через ${daysUntil(sim.today, 'summer')}\u00a0дн.)`;
     return tr`<div class="annex-offer"><b>☀️ Летняя веранда</b> <small>${state}</small></div>`;
   }

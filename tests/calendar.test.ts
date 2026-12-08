@@ -100,4 +100,20 @@ describe('Календарь сезонов: игровой год', () => {
     expect(b.orgs.institute!.deal!.left).toBe(left);
     expect(b.residents.filter((r) => r.activity === 'study').length).toBe(0);
   }, 300_000);
+
+  it('в новогодние праздники — зима, что бы ни показывал игровой год: веранда сложена, летнего меню нет', () => {
+    const s = new Simulation(4);
+    s.openCafe('cafe');
+    s.cash = 1e6;
+    s.buyVeranda();
+    toDay(s, 16);
+    s.weather = { ...s.weather, kind: 'sunny' };
+    expect(s.season).toBe('summer');
+    expect(s.verandaOpen).toBe(true);
+    s.setHoliday(true);
+    expect(s.season).toBe('winter');
+    expect(s.verandaOpen).toBe(false);
+    expect(s.inSeason('icecream')).toBe(false);
+    expect(s.monthName).not.toBe('июнь');
+  }, 120_000);
 });
