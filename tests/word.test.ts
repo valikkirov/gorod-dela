@@ -67,5 +67,9 @@ describe('Смена жителей', () => {
     expect(back.residents.map((r) => [r.name, r.workId, r.homeId, r.weekday.length].join('|'))).toEqual(before);
     const moved = s.reports.reduce((n, r) => n + (r.movedIn ?? 0), 0);
     expect(moved).toBe(born.length);
+    // Компании коллег — по нынешним местам работы, после загрузки — те же
+    const groups = (s as unknown as { groups: { workId: string; members: number[]; friends?: boolean }[] }).groups;
+    for (const g of groups) if (!g.friends) for (const id of g.members) expect(s.residents[id].workId).toBe(g.workId);
+    expect((back as unknown as { groups: unknown }).groups).toEqual(groups);
   }, 60_000);
 });

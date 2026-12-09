@@ -1853,7 +1853,7 @@
    "at": "src/game/hud.ts:2316"
   },
   {
-   "key": "<div class=\"bakery-block\">\n      <div class=\"row\"><span class=\"grow\">🥖 Печь: утром {0}, днём {1} из {2}{3}</span><button class=\"small secondary\" data-action=\"tab\" data-item=\"production\">Производство</button></div>\n      {4}\n      <h5>Уценка своей выпечки вечером</h5>\n      <div class=\"chips\">{5}</div>\n      <small>Что не продали к ночи, станет вчерашним: утром его можно отвезти в «Продукты» дешевле или списать.</small>\n    </div>",
+   "key": "<div class=\"bakery-block\">\n      <div class=\"stack-line\"><span>🥖 Печь: утром {0}, днём {1} из {2}{3}</span><div class=\"row\"><button class=\"small secondary\" data-action=\"tab\" data-item=\"production\">Производство</button></div></div>\n      {4}\n      <h5>Уценка своей выпечки вечером</h5>\n      <div class=\"chips\">{5}</div>\n      <small>Что не продали к ночи, станет вчерашним: утром его можно отвезти в «Продукты» дешевле или списать.</small>\n    </div>",
    "at": "src/game/hud.ts:2317"
   },
   {
@@ -6346,523 +6346,523 @@
   },
   {
    "key": "{0}: открыто",
-   "at": "src/sim/simulation.ts:691"
+   "at": "src/sim/simulation.ts:692"
   },
   {
    "key": "Нанят бариста",
-   "at": "src/sim/simulation.ts:757"
+   "at": "src/sim/simulation.ts:758"
   },
   {
    "key": "на смену",
-   "at": "src/sim/simulation.ts:757"
+   "at": "src/sim/simulation.ts:758"
   },
   {
    "key": "Уволен бариста",
-   "at": "src/sim/simulation.ts:772"
+   "at": "src/sim/simulation.ts:773"
   },
   {
    "key": "почасовой",
-   "at": "src/sim/simulation.ts:772"
+   "at": "src/sim/simulation.ts:773"
   },
   {
    "key": "График бариста {0}",
-   "at": "src/sim/simulation.ts:788"
+   "at": "src/sim/simulation.ts:789"
   },
   {
    "key": "Твои часы за стойкой",
-   "at": "src/sim/simulation.ts:800"
+   "at": "src/sim/simulation.ts:801"
   },
   {
    "key": "Меню: {0}",
-   "at": "src/sim/simulation.ts:815"
+   "at": "src/sim/simulation.ts:816"
   },
   {
    "key": "добавлен",
-   "at": "src/sim/simulation.ts:815"
+   "at": "src/sim/simulation.ts:816"
   },
   {
    "key": "убран",
-   "at": "src/sim/simulation.ts:815"
+   "at": "src/sim/simulation.ts:816"
   },
   {
    "key": "Своё блюдо: {0}",
-   "at": "src/sim/simulation.ts:835"
+   "at": "src/sim/simulation.ts:836"
   },
   {
    "key": "убрано",
-   "at": "src/sim/simulation.ts:835"
+   "at": "src/sim/simulation.ts:836"
   },
   {
    "key": "в меню",
-   "at": "src/sim/simulation.ts:835"
+   "at": "src/sim/simulation.ts:836"
   },
   {
    "key": "Адрес",
-   "at": "src/sim/simulation.ts:1021"
+   "at": "src/sim/simulation.ts:1022"
   },
   {
    "key": "{0} и ещё {1}",
-   "at": "src/sim/simulation.ts:1285"
-  },
-  {
-   "key": "большинству не по душе",
    "at": "src/sim/simulation.ts:1286"
   },
   {
-   "key": "🍻 {0} теперь собираются у вас по пятницам",
-   "at": "src/sim/simulation.ts:1290"
+   "key": "большинству не по душе",
+   "at": "src/sim/simulation.ts:1287"
   },
   {
-   "key": "🍻 {0} в эту пятницу сидят не у вас — {1}",
+   "key": "🍻 {0} теперь собираются у вас по пятницам",
    "at": "src/sim/simulation.ts:1291"
   },
   {
-   "key": "{0}: {1} теперь обедают у вас компанией",
-   "at": "src/sim/simulation.ts:1297"
+   "key": "🍻 {0} в эту пятницу сидят не у вас — {1}",
+   "at": "src/sim/simulation.ts:1292"
   },
   {
-   "key": "{0}: {1} сегодня обедают не у вас — {2}",
+   "key": "{0}: {1} теперь обедают у вас компанией",
    "at": "src/sim/simulation.ts:1298"
   },
   {
+   "key": "{0}: {1} сегодня обедают не у вас — {2}",
+   "at": "src/sim/simulation.ts:1299"
+  },
+  {
    "key": "коллегу",
-   "at": "src/sim/simulation.ts:1481"
+   "at": "src/sim/simulation.ts:1482"
   },
   {
    "key": "соседку",
-   "at": "src/sim/simulation.ts:1481"
+   "at": "src/sim/simulation.ts:1482"
   },
   {
    "key": "соседа",
-   "at": "src/sim/simulation.ts:1481"
+   "at": "src/sim/simulation.ts:1482"
   },
   {
    "key": "подругу",
-   "at": "src/sim/simulation.ts:1481"
+   "at": "src/sim/simulation.ts:1482"
   },
   {
    "key": "друга",
-   "at": "src/sim/simulation.ts:1481"
+   "at": "src/sim/simulation.ts:1482"
   },
   {
    "key": "{0} {1} {2} — {3} взял{4} {5}",
-   "at": "src/sim/simulation.ts:1483"
+   "at": "src/sim/simulation.ts:1484"
   },
   {
    "key": "привела",
-   "at": "src/sim/simulation.ts:1483"
+   "at": "src/sim/simulation.ts:1484"
   },
   {
    "key": "привёл",
-   "at": "src/sim/simulation.ts:1483"
+   "at": "src/sim/simulation.ts:1484"
   },
   {
    "key": "План: {0}, {1}",
-   "at": "src/sim/simulation.ts:1797"
+   "at": "src/sim/simulation.ts:1798"
   },
   {
    "key": "{0} шт.",
-   "at": "src/sim/simulation.ts:1797"
+   "at": "src/sim/simulation.ts:1798"
   },
   {
    "key": "Вчерашняя выпечка",
-   "at": "src/sim/simulation.ts:1804"
+   "at": "src/sim/simulation.ts:1805"
   },
   {
    "key": "в «Продукты» дешевле",
-   "at": "src/sim/simulation.ts:1804"
+   "at": "src/sim/simulation.ts:1805"
   },
   {
    "key": "в списание",
-   "at": "src/sim/simulation.ts:1804"
+   "at": "src/sim/simulation.ts:1805"
   },
   {
    "key": "Вторая печь",
-   "at": "src/sim/simulation.ts:1814"
+   "at": "src/sim/simulation.ts:1815"
   },
   {
    "key": "Выпечка в свои точки",
-   "at": "src/sim/simulation.ts:1821"
+   "at": "src/sim/simulation.ts:1822"
   },
   {
    "key": "возим",
-   "at": "src/sim/simulation.ts:1821"
+   "at": "src/sim/simulation.ts:1822"
   },
   {
    "key": "не возим",
-   "at": "src/sim/simulation.ts:1821"
+   "at": "src/sim/simulation.ts:1822"
   },
   {
    "key": "Хлеб в «Продукты»",
-   "at": "src/sim/simulation.ts:1828"
+   "at": "src/sim/simulation.ts:1829"
   },
   {
    "key": "Повешена вывеска",
-   "at": "src/sim/simulation.ts:1872"
+   "at": "src/sim/simulation.ts:1873"
   },
   {
    "key": "раздаём",
-   "at": "src/sim/simulation.ts:1879"
+   "at": "src/sim/simulation.ts:1880"
   },
   {
    "key": "остановлены",
-   "at": "src/sim/simulation.ts:1879"
+   "at": "src/sim/simulation.ts:1880"
   },
   {
    "key": "Запущены соцсети",
-   "at": "src/sim/simulation.ts:1887"
+   "at": "src/sim/simulation.ts:1888"
   },
   {
    "key": "{0} дней",
-   "at": "src/sim/simulation.ts:1887"
+   "at": "src/sim/simulation.ts:1888"
   },
   {
    "key": "со следующего утра",
-   "at": "src/sim/simulation.ts:1887"
+   "at": "src/sim/simulation.ts:1888"
   },
   {
    "key": "Счастливые часы",
-   "at": "src/sim/simulation.ts:1896"
+   "at": "src/sim/simulation.ts:1897"
   },
   {
    "key": "включена",
-   "at": "src/sim/simulation.ts:1900"
+   "at": "src/sim/simulation.ts:1901"
   },
   {
    "key": "выключена",
-   "at": "src/sim/simulation.ts:1900"
+   "at": "src/sim/simulation.ts:1901"
   },
   {
    "key": "Заказ: {0}",
-   "at": "src/sim/simulation.ts:1924"
+   "at": "src/sim/simulation.ts:1925"
   },
   {
    "key": "{0} порц.",
-   "at": "src/sim/simulation.ts:1924"
+   "at": "src/sim/simulation.ts:1925"
   },
   {
    "key": "привезут в 6:00",
-   "at": "src/sim/simulation.ts:1924"
+   "at": "src/sim/simulation.ts:1925"
   },
   {
    "key": "Держать {0} ({1})",
-   "at": "src/sim/simulation.ts:1942"
+   "at": "src/sim/simulation.ts:1943"
   },
   {
    "key": "выходные",
-   "at": "src/sim/simulation.ts:1942"
+   "at": "src/sim/simulation.ts:1943"
   },
   {
    "key": "будни",
-   "at": "src/sim/simulation.ts:1942"
+   "at": "src/sim/simulation.ts:1943"
   },
   {
    "key": "автозаказ ночью",
-   "at": "src/sim/simulation.ts:1945"
+   "at": "src/sim/simulation.ts:1946"
   },
   {
    "key": "Сначала открой точку",
-   "at": "src/sim/simulation.ts:2043"
-  },
-  {
-   "key": "Сначала верни текущий кредит",
    "at": "src/sim/simulation.ts:2044"
   },
   {
+   "key": "Сначала верни текущий кредит",
+   "at": "src/sim/simulation.ts:2045"
+  },
+  {
    "key": "Новый кредит — через {0} дн. после погашения прошлого",
-   "at": "src/sim/simulation.ts:2047"
+   "at": "src/sim/simulation.ts:2048"
   },
   {
    "key": "Частник выручал уже {0} раза и больше не даёт",
-   "at": "src/sim/simulation.ts:2050"
+   "at": "src/sim/simulation.ts:2051"
   },
   {
    "key": "Банк смотрит историю: приходи через {0} дн. работы",
-   "at": "src/sim/simulation.ts:2054"
+   "at": "src/sim/simulation.ts:2055"
   },
   {
    "key": "Банк не кредитует точку в убытке: за неделю {0}",
-   "at": "src/sim/simulation.ts:2057"
+   "at": "src/sim/simulation.ts:2058"
   },
   {
    "key": "Кредит: {0}",
-   "at": "src/sim/simulation.ts:2077"
+   "at": "src/sim/simulation.ts:2078"
   },
   {
    "key": "Кредит погашен досрочно",
-   "at": "src/sim/simulation.ts:2088"
+   "at": "src/sim/simulation.ts:2089"
   },
   {
    "key": "🔑 {0} уступил: с нового срока {1} в день",
-   "at": "src/sim/simulation.ts:2332"
-  },
-  {
-   "key": "🔑 {0} не уступил и обиделся: с нового срока {1} в день",
    "at": "src/sim/simulation.ts:2333"
   },
   {
-   "key": "🧑‍🍳 {0} ушла к конкуренту, за ней потянулись постоянные гости: {1}",
-   "at": "src/sim/simulation.ts:2354"
+   "key": "🔑 {0} не уступил и обиделся: с нового срока {1} в день",
+   "at": "src/sim/simulation.ts:2334"
   },
   {
-   "key": "🧑‍🍳 {0} ушёл к конкуренту, за ним потянулись постоянные гости: {1}",
+   "key": "🧑‍🍳 {0} ушла к конкуренту, за ней потянулись постоянные гости: {1}",
    "at": "src/sim/simulation.ts:2355"
   },
   {
+   "key": "🧑‍🍳 {0} ушёл к конкуренту, за ним потянулись постоянные гости: {1}",
+   "at": "src/sim/simulation.ts:2356"
+  },
+  {
    "key": "🤝 Обеды для «Севера» по договору: {0} × {1}, +{2}. Стойка была занята {3} мин",
-   "at": "src/sim/simulation.ts:2446"
+   "at": "src/sim/simulation.ts:2447"
   },
   {
    "key": "🎄 Корпоратив: {0} × {1}, +{2}. Стойка была занята {3} мин",
-   "at": "src/sim/simulation.ts:2448"
-  },
-  {
-   "key": "🏢 Заказ офиса: {0} × {1}, +{2}. Стойка была занята {3} мин",
    "at": "src/sim/simulation.ts:2449"
   },
   {
+   "key": "🏢 Заказ офиса: {0} × {1}, +{2}. Стойка была занята {3} мин",
+   "at": "src/sim/simulation.ts:2450"
+  },
+  {
    "key": "🤝 Договор с «Севером» закончился: {0} заказов, +{1}",
-   "at": "src/sim/simulation.ts:2466"
+   "at": "src/sim/simulation.ts:2467"
   },
   {
    "key": "🤝 «Север» расторг договор: в 11:00 кафе было закрыто уже {0} раза",
-   "at": "src/sim/simulation.ts:2496"
-  },
-  {
-   "key": "🤝 Заказ «Севера» сорван: в 11:00 кафе закрыто, продукты пропали. Ещё срыв — и договор расторгнут",
    "at": "src/sim/simulation.ts:2497"
   },
   {
+   "key": "🤝 Заказ «Севера» сорван: в 11:00 кафе закрыто, продукты пропали. Ещё срыв — и договор расторгнут",
+   "at": "src/sim/simulation.ts:2498"
+  },
+  {
    "key": "{0} {1}: пришла оплата за заказы, +{2}",
-   "at": "src/sim/simulation.ts:2546"
+   "at": "src/sim/simulation.ts:2547"
   },
   {
    "key": "{0} {1}: договор закончился, {2} заказов, +{3}",
-   "at": "src/sim/simulation.ts:2553"
+   "at": "src/sim/simulation.ts:2554"
   },
   {
    "key": "{0} {1}: каникулы, заказов не будет до сентября",
-   "at": "src/sim/simulation.ts:2562"
+   "at": "src/sim/simulation.ts:2563"
   },
   {
    "key": "{0} {1}: абонемент на {2} дн. оплачен вперёд, +{3}",
-   "at": "src/sim/simulation.ts:2572"
+   "at": "src/sim/simulation.ts:2573"
   },
   {
    "key": "точка закрыта",
-   "at": "src/sim/simulation.ts:2624"
+   "at": "src/sim/simulation.ts:2625"
   },
   {
    "key": "за стойкой никого",
-   "at": "src/sim/simulation.ts:2624"
+   "at": "src/sim/simulation.ts:2625"
   },
   {
    "key": "стойка занята другим заказом",
-   "at": "src/sim/simulation.ts:2624"
+   "at": "src/sim/simulation.ts:2625"
   },
   {
    "key": "в меню нет «{0}»",
-   "at": "src/sim/simulation.ts:2624"
+   "at": "src/sim/simulation.ts:2625"
   },
   {
    "key": "{0} {1}: договор расторгнут, заказ снова сорван ({2}). Месяц не обратятся",
-   "at": "src/sim/simulation.ts:2632"
-  },
-  {
-   "key": "{0} {1}: заказ сорван, {2}. Доверие {3} из 100",
    "at": "src/sim/simulation.ts:2633"
   },
   {
+   "key": "{0} {1}: заказ сорван, {2}. Доверие {3} из 100",
+   "at": "src/sim/simulation.ts:2634"
+  },
+  {
    "key": "{0} {1}: {2} по абонементу. Стойка была занята {3} мин",
-   "at": "src/sim/simulation.ts:2651"
+   "at": "src/sim/simulation.ts:2652"
   },
   {
    "key": "{0} {1}: {2}. Оплата {3} придёт через {4} дней. Стойка была занята {5} мин",
-   "at": "src/sim/simulation.ts:2654"
+   "at": "src/sim/simulation.ts:2655"
   },
   {
    "key": "{0} {1}: {2}, +{3}. Стойка была занята {4} мин",
-   "at": "src/sim/simulation.ts:2658"
+   "at": "src/sim/simulation.ts:2659"
   },
   {
    "key": "🧊 Подлатанный холодильник встал ночью: продуктов испортилось на {0}, компрессор всё равно пришлось менять за {1}",
-   "at": "src/sim/simulation.ts:2706"
-  },
-  {
-   "key": "🧊 Подлатанный холодильник встал ночью. Повезло, что он был пуст, но компрессор всё равно пришлось менять за {0}",
    "at": "src/sim/simulation.ts:2707"
   },
   {
+   "key": "🧊 Подлатанный холодильник встал ночью. Повезло, что он был пуст, но компрессор всё равно пришлось менять за {0}",
+   "at": "src/sim/simulation.ts:2708"
+  },
+  {
    "key": "💬 {0} {1} соседям, как вы извинились за вчерашнее: о вас узнали ещё {2} чел.",
-   "at": "src/sim/simulation.ts:2734"
-  },
-  {
-   "key": "рассказала",
-   "at": "src/sim/simulation.ts:2734"
-  },
-  {
-   "key": "рассказал",
-   "at": "src/sim/simulation.ts:2734"
-  },
-  {
-   "key": "💬 {0} {1} соседям, как вы извинились за вчерашнее",
    "at": "src/sim/simulation.ts:2735"
   },
   {
+   "key": "рассказала",
+   "at": "src/sim/simulation.ts:2735"
+  },
+  {
+   "key": "рассказал",
+   "at": "src/sim/simulation.ts:2735"
+  },
+  {
+   "key": "💬 {0} {1} соседям, как вы извинились за вчерашнее",
+   "at": "src/sim/simulation.ts:2736"
+  },
+  {
    "key": "💬 {0} {1} в чат дома, как {2} не выслушали. {3} чел. из ваших гостей стали относиться к вам холоднее",
-   "at": "src/sim/simulation.ts:2745"
-  },
-  {
-   "key": "написала",
-   "at": "src/sim/simulation.ts:2745"
-  },
-  {
-   "key": "написал",
-   "at": "src/sim/simulation.ts:2745"
-  },
-  {
-   "key": "её",
-   "at": "src/sim/simulation.ts:2745"
-  },
-  {
-   "key": "его",
-   "at": "src/sim/simulation.ts:2745"
-  },
-  {
-   "key": "💬 {0} {1} в чат дома, как {2} не выслушали. Обошлось: ваших гостей там почти нет",
    "at": "src/sim/simulation.ts:2746"
   },
   {
+   "key": "написала",
+   "at": "src/sim/simulation.ts:2746"
+  },
+  {
+   "key": "написал",
+   "at": "src/sim/simulation.ts:2746"
+  },
+  {
+   "key": "её",
+   "at": "src/sim/simulation.ts:2746"
+  },
+  {
+   "key": "его",
+   "at": "src/sim/simulation.ts:2746"
+  },
+  {
+   "key": "💬 {0} {1} в чат дома, как {2} не выслушали. Обошлось: ваших гостей там почти нет",
+   "at": "src/sim/simulation.ts:2747"
+  },
+  {
    "key": "🧾 Пришла санитарная проверка. Всё было готово: {0} минут, нарушений нет",
-   "at": "src/sim/simulation.ts:2765"
+   "at": "src/sim/simulation.ts:2766"
   },
   {
    "key": "🧾 Пришла санитарная проверка и нашла нарушения: штраф {0}, {1} часа стойка не обслуживала гостей",
-   "at": "src/sim/simulation.ts:2767"
-  },
-  {
-   "key": "🧾 Пришла санитарная проверка. Без подготовки, но обошлось: нарушений не нашли, час стойка стояла",
    "at": "src/sim/simulation.ts:2768"
   },
   {
+   "key": "🧾 Пришла санитарная проверка. Без подготовки, но обошлось: нарушений не нашли, час стойка стояла",
+   "at": "src/sim/simulation.ts:2769"
+  },
+  {
    "key": "🚜 Ферма привезла испорченную партию: {0}, {1} порц. в списание. Сегодня только то, что осталось со вчера",
-   "at": "src/sim/simulation.ts:2785"
+   "at": "src/sim/simulation.ts:2786"
   },
   {
    "key": "🚜 Договор с фермой закончился: сэкономили {0}, на испорченных партиях потеряли {1}",
-   "at": "src/sim/simulation.ts:2790"
+   "at": "src/sim/simulation.ts:2791"
   },
   {
    "key": "📱 Обзор блогера так и не вышел",
-   "at": "src/sim/simulation.ts:2801"
+   "at": "src/sim/simulation.ts:2802"
   },
   {
    "key": "📱 Вышел обзор блогера: о вас узнали {0} человек",
-   "at": "src/sim/simulation.ts:2811"
+   "at": "src/sim/simulation.ts:2812"
   },
   {
    "key": "куплено за {0}",
-   "at": "src/sim/simulation.ts:2895"
+   "at": "src/sim/simulation.ts:2896"
   },
   {
    "key": "Стиль зала",
-   "at": "src/sim/simulation.ts:2938"
+   "at": "src/sim/simulation.ts:2939"
   },
   {
    "key": "без стиля",
-   "at": "src/sim/simulation.ts:2938"
+   "at": "src/sim/simulation.ts:2939"
   },
   {
    "key": "продано",
-   "at": "src/sim/simulation.ts:2951"
+   "at": "src/sim/simulation.ts:2952"
   },
   {
    "key": "комплектация «{0}»",
-   "at": "src/sim/simulation.ts:2963"
+   "at": "src/sim/simulation.ts:2964"
   },
   {
    "key": "🧳 {0} переехала: одной постоянной гостьей меньше",
-   "at": "src/sim/simulation.ts:3020"
+   "at": "src/sim/simulation.ts:3030"
   },
   {
    "key": "🧳 {0} переехал: одним постоянным гостем меньше",
-   "at": "src/sim/simulation.ts:3020"
+   "at": "src/sim/simulation.ts:3030"
   },
   {
    "key": "🏠 Помещение на Садовой теперь твоя пекарня — платить за пустое больше не нужно",
-   "at": "src/sim/simulation.ts:3217"
+   "at": "src/sim/simulation.ts:3245"
   },
   {
    "key": "🏛️ Торги выиграны: помещение за тобой, {0} в день",
-   "at": "src/sim/simulation.ts:3229"
+   "at": "src/sim/simulation.ts:3257"
   },
   {
    "key": "🏛️ Торги проиграны: помещение досталось новому заведению",
-   "at": "src/sim/simulation.ts:3232"
+   "at": "src/sim/simulation.ts:3260"
   },
   {
    "key": "🆕 Открылось новое заведение: {0}",
-   "at": "src/sim/simulation.ts:3236"
+   "at": "src/sim/simulation.ts:3264"
   },
   {
    "key": "🆕 Открылся новый конкурент: {0}. {1}",
-   "at": "src/sim/simulation.ts:3237"
+   "at": "src/sim/simulation.ts:3265"
   },
   {
    "key": "Второй зал",
-   "at": "src/sim/simulation.ts:3272"
+   "at": "src/sim/simulation.ts:3300"
   },
   {
    "key": "открыт за {0}",
-   "at": "src/sim/simulation.ts:3272"
+   "at": "src/sim/simulation.ts:3300"
   },
   {
    "key": "Помещение",
-   "at": "src/sim/simulation.ts:3325"
+   "at": "src/sim/simulation.ts:3353"
   },
   {
    "key": "аренда {0} в день",
-   "at": "src/sim/simulation.ts:3325"
+   "at": "src/sim/simulation.ts:3353"
   },
   {
    "key": "своё, налог {0} в день",
-   "at": "src/sim/simulation.ts:3325"
+   "at": "src/sim/simulation.ts:3353"
   },
   {
    "key": "🏠 Помещение продано за {0}: с завтра снова аренда",
-   "at": "src/sim/simulation.ts:3335"
+   "at": "src/sim/simulation.ts:3363"
   },
   {
    "key": "своё",
-   "at": "src/sim/simulation.ts:3338"
+   "at": "src/sim/simulation.ts:3366"
   },
   {
    "key": "продано за {0}, аренда {1} в день",
-   "at": "src/sim/simulation.ts:3338"
+   "at": "src/sim/simulation.ts:3366"
   },
   {
    "key": "🔑 Новый договор аренды на 12 недель: {0} в день (было {1})",
-   "at": "src/sim/simulation.ts:3355"
+   "at": "src/sim/simulation.ts:3383"
   },
   {
    "key": "🔑 Аренда продлена на 4 недели: {0} в день (было {1})",
-   "at": "src/sim/simulation.ts:3356"
+   "at": "src/sim/simulation.ts:3384"
   },
   {
    "key": "Нанят: {0}",
-   "at": "src/sim/simulation.ts:3396"
+   "at": "src/sim/simulation.ts:3424"
   },
   {
    "key": "с {0} −{1} %",
-   "at": "src/sim/simulation.ts:3491"
+   "at": "src/sim/simulation.ts:3519"
   },
   {
    "key": "без уценки",
-   "at": "src/sim/simulation.ts:3491"
+   "at": "src/sim/simulation.ts:3519"
   },
   {
    "key": "Уценка выпечки вечером",
-   "at": "src/sim/simulation.ts:3492"
+   "at": "src/sim/simulation.ts:3520"
   },
   {
    "key": "быстрая",

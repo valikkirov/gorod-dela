@@ -4394,13 +4394,19 @@ a.foot-tile:hover {
 }
 
 /* Предложение переехать: текст, под ним кнопки */
-.move-offer small {
+.move-offer small,
+.stack-line > span {
   display: block;
   margin-bottom: 6px;
 }
-.move-offer .row {
+.move-offer .row,
+.stack-line .row {
   gap: 8px;
 }
-.move-offer .row button {
+.stack-line {
+  margin: 6px 0;
+}
+.move-offer .row button,
+.stack-line .row button {
   flex: 1;
 }

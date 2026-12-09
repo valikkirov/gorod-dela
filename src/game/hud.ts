@@ -2315,7 +2315,7 @@ export class Hud {
       .join('');
     const noBaker = cafe.staff.length === 0 ? warnLine(L('Печь стоит: в пекарне нет своего человека. Найми во вкладке «Персонал».')) : '';
     return tr`<div class="bakery-block">
-      <div class="row"><span class="grow">🥖 Печь: утром ${p.planned('morning')}, днём ${p.planned('day')} из ${p.capacity}${y?.baked ? tr`, вчера испекли ${y.baked}` : ''}</span><button class="small secondary" data-action="tab" data-item="production">Производство</button></div>
+      <div class="stack-line"><span>🥖 Печь: утром ${p.planned('morning')}, днём ${p.planned('day')} из ${p.capacity}${y?.baked ? tr`, вчера испекли ${y.baked}` : ''}</span><div class="row"><button class="small secondary" data-action="tab" data-item="production">Производство</button></div></div>
       ${noBaker}
       <h5>Уценка своей выпечки вечером</h5>
       <div class="chips">${mdOpts}</div>
@@ -2434,7 +2434,7 @@ export class Hud {
   /** Сарафан в обе стороны и смена жителей (word.ts) — строки в итогах дня */
   private streetLines(r: DayReport): string {
     const lines: string[] = [];
-    if (r.wordBad) lines.push(tr`🗣️ Недовольные пожаловались знакомым: ${r.wordBad}. Те зайдут к\u00a0вам неохотнее, пока не\u00a0убедятся сами`);
+    if ((r.wordBad ?? 0) > 3) lines.push(tr`🗣️ Недовольные пожаловались знакомым: ${r.wordBad}. Те зайдут к\u00a0вам неохотнее, пока не\u00a0убедятся сами`);
     if (r.movedIn) lines.push(tr`🧳 На\u00a0улицу переехали новые жители: ${r.movedIn}. О\u00a0вас они пока не\u00a0знают`);
     if (r.jobChanged) lines.push(tr`💼 Кто-то сменил работу: теперь ходит другой дорогой`);
     return lines.map((l) => `<p class="hint-line">${l}</p>`).join('');

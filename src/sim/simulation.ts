@@ -618,6 +618,7 @@ export class Simulation {
       }
       if (s.job) sim.applyJob(r, s.job.workId, s.job.day);
     });
+    if (d.residents.some((s) => s.born !== undefined || s.job)) sim.regroup();
     sim.applyDaySchedules();
     d.residents.forEach((s, i) => {
       const r = sim.residents[i];
@@ -3011,6 +3012,15 @@ export class Simulation {
     const keep = this.keepIds();
     const free = (r: Resident) => !keep.has(r.id) && !r.commute && !r.visit && !r.rivalVisit && !r.walking && r.placeId === r.homeId;
     const t = this.cafe.today;
+    const before = (t.movedIn ?? 0) + (t.jobChanged ?? 0);
+    try {
+      this.moveOut(rng, free, t);
+    } finally {
+      if ((t.movedIn ?? 0) + (t.jobChanged ?? 0) !== before) this.regroup();
+    }
+  }
+
+  private moveOut(rng: Rng, free: (r: Resident) => boolean, t: DayReport): void {
     for (const r of this.residents) {
       if (!rng.chance(TURNOVER.movePerWeek / 7) || !free(r)) continue;
       const fresh = bornResident(this.seed, this.district, r.id, this.day);
@@ -3046,6 +3056,24 @@ export class Simulation {
     const r = rng.pick(pool);
     this.applyJob(r, rng.pick(offices.filter((w) => w !== r.workId)), this.day);
     t.jobChanged = (t.jobChanged ?? 0) + 1;
+  }
+
+  /**
+   * Компании коллег и друзей заново: новичок попадает к своим коллегам, сменивший работу — к новым.
+   * Компания, у которой поменялся состав, забывает вчерашние решения.
+   */
+  regroup(): void {
+    const old = new Map(this.groups.map((g) => [g.id, g.members.join(',')]));
+    const colleagues = formGroups(this.residents);
+    this.groups = [...colleagues, ...formFriends(this.residents, colleagues.length)];
+    this.groupOf.clear();
+    for (const g of this.groups) {
+      for (const id of g.members) this.groupOf.set(id, g);
+      if (old.get(g.id) !== g.members.join(',')) {
+        delete this.groupDay[g.id];
+        delete this.groupWas[g.id];
+      }
+    }
   }
 
   /** Новый житель на месте уехавшего: имя, дом, работа, вкус, характер */
