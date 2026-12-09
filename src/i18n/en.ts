@@ -1922,5 +1922,6 @@ export const EN: Record<string, string> = {
  "В тени и под кронами в дождь, снег и жару люди чаще выходят из дома": "With shade and cover, people go out more often in rain, snow and heat",
  "Велопарковка у метро": "Bike parking at the metro",
  "Студентам и молодёжи удобнее: заходят чаще": "Easier for students and young people: they drop in more often",
- "Мэрия": "City Hall"
+ "Мэрия": "City Hall",
+ "БЦ «Восток»": "Eastgate Business Center"
 };

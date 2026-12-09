@@ -403,7 +403,9 @@ export const DELOVOY_PLACES: Place[] = [
   building('bc-alfa', 'office', L('БЦ «Альфа»'), 'left', 100, 268, 200, PROSPEKT),
   building('bistro', 'cafe', L('Помещение под\u00a0бистро'), 'left', 308, 496, 204, PROSPEKT),
   building('cowork', 'office', L('Коворкинг «Улей»'), 'left', 536, 704, 183, PROSPEKT),
-  building('bc-meridian', 'office', L('БЦ «Меридиан»'), 'left', 744, 952, 117, PROSPEKT),
+  // «Меридиан» — вперёд, к Садовой; за ним — БЦ «Восток», переехавший с площади (там теперь мэрия)
+  building('bc-meridian', 'office', L('БЦ «Меридиан»'), 'left', 832, 1040, 117, PROSPEKT),
+  { ...building('bc-vostok', 'office', L('БЦ «Восток»'), 'left', 701, 890, 117, PROSPEKT), decor: true, closed: true },
   building('bc-tower', 'office', L('Башня «Деловая»'), 'right', 100, 348, 32, PROSPEKT),
   building('shop', 'shop', L('Магазин «Перекус»'), 'right', 388, 526, 25, PROSPEKT),
   building('apart-1', 'home', L('Апартаменты «Сити»'), 'right', 566, 734, 45, PROSPEKT),

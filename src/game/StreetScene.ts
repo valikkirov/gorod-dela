@@ -141,6 +141,7 @@ const DELOVOY_SPRITE: Record<string, string> = {
   bistro: 'building-bistro-rent',
   cowork: 'building-dl-cowork',
   'bc-meridian': 'building-dl-meridian',
+  'bc-vostok': 'building-dl-east',
   'bc-tower': 'building-dl-tower',
   shop: 'building-dl-shop',
   'apart-1': 'building-dl-apart-1',
