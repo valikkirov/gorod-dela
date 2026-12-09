@@ -7,6 +7,7 @@ import type { Resident } from '../sim/residents';
 import type { Simulation } from '../sim/simulation';
 import { WANT_LABEL } from '../sim/demand';
 import { formatMoney, PREMISES, type PremisesId } from '../sim/economy';
+import type { ProjectId } from '../sim/mayor';
 import { Borders, BORDER } from './borders';
 import type { SkyScene } from './sky';
 import { BIG_PARK, CROSSWALK_Y, DISTRICTS, GRID, place, PLAZA, ROAD, SAD_SOUTH, SADOVAYA, SQUARE, WORLD, type DistrictId, type Place } from '../sim/world';
@@ -348,6 +349,48 @@ const DELOVOY_PROPS: [string, number, number][] = [
 
 const DISTRICT_PROPS: Record<DistrictId, [string, number, number][]> = { klenovaya: PROPS, delovoy: DELOVOY_PROPS };
 
+/** Улучшения мэрии (mayor.ts): что появляется на карте; пока строят — заборчики на тех же местах */
+const STREET_FLOWERS: [string, number, number][] = [
+  ['prop-flowerbed', 296, 470],
+  ['prop-flowerbed', 296, 750],
+  ['prop-flowerbed', 424, 360],
+  ['prop-flowerbed', 424, 590],
+];
+const CIVIC_PROPS: Record<DistrictId, Partial<Record<ProjectId, [string, number, number][]>>> = {
+  klenovaya: {
+    flowers: STREET_FLOWERS,
+    lights: [
+      ['prop-lamp', 330, 1440],
+      ['prop-bench', 420, 1436],
+      ['prop-lamp', 1010, 1440],
+      ['prop-bench', 760, 1436],
+    ],
+    yard: [['prop-playground', 560, 1528]],
+    fair: [
+      ['prop-icecream', 880, 700],
+      ['prop-carousel', 1330, 360],
+    ],
+  },
+  delovoy: {
+    flowers: STREET_FLOWERS,
+    lights: [
+      ['prop-lamp', 880, 836],
+      ['prop-lamp', 1360, 836],
+      ['prop-bench', 1360, 772],
+    ],
+    green: [
+      ['prop-tree-round', 860, 486],
+      ['prop-tree-round', 1260, 486],
+      ['prop-planter', 940, 600],
+      ['prop-planter', 1180, 600],
+    ],
+    fair: [
+      ['prop-icecream', 870, 660],
+      ['prop-icecream', 1250, 660],
+    ],
+  },
+};
+
 /** Ограда большого сквера за Кленовой: вдоль леса, насыпи и дворов; со стороны маленького сквера — вход */
 function parkFence(): [string, number, number][] {
   const out: [string, number, number][] = [];
@@ -535,6 +578,12 @@ export class StreetScene extends Phaser.Scene {
         this.trees.push({ img, phase: x * 0.013 + y * 0.007 });
         this.treeBases.push({ x, y });
       }
+    }
+    for (const [id, list] of Object.entries(CIVIC_PROPS[this.district]) as [ProjectId, [string, number, number][]][]) {
+      this.civic.set(id, {
+        done: list.map(([f, x, y]) => this.prop(f, x, y).setVisible(false)),
+        fence: list.map(([, x, y]) => this.prop('prop-fence-h', x, y + 4).setScale(0.6 / ART_SCALE).setVisible(false)),
+      });
     }
     const c = this.at(this.district === 'delovoy' ? 'bistro' : 'cafe');
     this.menuBoard = this.prop('prop-menu-board', 246, c.rect.y + c.rect.h + 34);
@@ -930,6 +979,7 @@ export class StreetScene extends Phaser.Scene {
       }
     }
     this.drawCafe();
+    this.drawCivic();
     this.drawNight();
     // Животные и погода живут в реальном времени, но замирают на паузе и не носятся на ускорении
     const live = realSeconds * Math.min(this.hooks.getSpeed(), 1.5);
@@ -1146,6 +1196,19 @@ export class StreetScene extends Phaser.Scene {
         this.floats--;
       },
     });
+  }
+
+  /** Улучшения мэрии на карте: готовое и заборчики стройки */
+  private civic = new Map<ProjectId, { done: Phaser.GameObjects.Image[]; fence: Phaser.GameObjects.Image[] }>();
+
+  private drawCivic(): void {
+    const c = this.hooks.sim.mayor;
+    for (const [id, layer] of this.civic) {
+      const done = c.done.some((d) => d.id === id);
+      const building = c.build?.id === id;
+      for (const img of layer.done) if (img.visible !== done) img.setVisible(done);
+      for (const img of layer.fence) if (img.visible !== building) img.setVisible(building);
+    }
   }
 
   /** Куда сейчас поставлены вещи у входа: место точки */

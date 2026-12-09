@@ -10,6 +10,7 @@ import { ECONOMY, EQUIPMENT, formatMoney, PREMISES, type EquipmentId, type Premi
 import { rateVisit, remember, type Memory } from './character';
 import { bornResident, currentEntry, generateResidents, isFemale, jobSchedules, SADOVAYA_HOMES, type Resident, type ResidentKind, type ScheduleEntry } from './residents';
 import { daySeed, TURNOVER, WORD } from './word';
+import { ballotFor, civicBoost, MAYOR, newCivic, PROJECTS, tally, winner, type CivicState, type ProjectId, type Tally } from './mayor';
 import { MARKETING, Marketing, type AwareSource, type HappyHours } from './marketing';
 import { Rng } from './rng';
 import { INGREDIENTS, ingredient, orderPrice, recipeCost, recipeOf, STARTER_KEEP, STARTER_KEEP_WEEKEND, type IngredientId, type WriteOff } from './stock';
@@ -105,6 +106,8 @@ export interface SaveData {
   veranda?: boolean;
   /** Точка переехала: где стоит теперь */
   site?: string;
+  /** Мэрия района */
+  civic?: CivicState;
   /** Свободное помещение района и новый конкурент в нём */
   slot?: SlotState | null;
   newcomer?: RivalSave | null;
@@ -518,6 +521,7 @@ export class Simulation {
       lease: this.lease ?? undefined,
       veranda: this.veranda || undefined,
       site: this.site ?? undefined,
+      civic: this.civic,
       slot: this.slot,
       newcomer: this.newcomer?.toJSON() ?? null,
       eventRng: this.eventRng.snapshot,
@@ -601,6 +605,7 @@ export class Simulation {
     sim.cafe.leaseRent = sim.lease?.rent ?? null;
     sim.veranda = !!d.veranda;
     sim.site = d.site ?? null;
+    sim.civic = d.civic ?? newCivic();
     sim.slot = d.slot ? structuredClone(d.slot) : null;
     sim.newcomer = d.newcomer ? Rival.load(d.newcomer) : null;
     sim.cafe.holdRent = sim.slot?.state === 'held' || sim.slot?.state === 'annex' ? sim.slot.hold ?? 0 : 0;
@@ -993,6 +998,34 @@ export class Simulation {
   /** Точка переехала (slot.ts): где она стоит теперь; null — на своём месте */
   site: string | null = null;
 
+  /** Мэрия района (mayor.ts): голосование, стройка, сделанные улучшения. Ведёт хозяин карты */
+  civic: CivicState = newCivic();
+
+  /** Мэрия этой карты: у гостевой точки — та, что у хозяина карты */
+  get mayor(): CivicState {
+    return (this.host ?? this).civic;
+  }
+
+  /** Сделанные улучшения района */
+  get improved(): Set<ProjectId> {
+    return new Set(this.mayor.done.map((d) => d.id));
+  }
+
+  /** Голос игрока в идущем голосовании (можно передумать, пока голосование идёт) */
+  voteCivic(id: ProjectId): boolean {
+    const v = this.mayor.vote;
+    if (!v || !v.projects.includes(id)) return false;
+    v.player = id;
+    return true;
+  }
+
+  /** Ход голосования на сегодня */
+  get civicTally(): Tally | null {
+    const host: Simulation = this.host ?? this;
+    const v = host.civic.vote;
+    return v ? tally(host.seed, host.residents, v, host.today) : null;
+  }
+
   /** Можно переехать в свободное помещение района: сколько стоит (null — нельзя) */
   get moveCost(): number | null {
     const place = this.slotPlace;
@@ -1118,7 +1151,18 @@ export class Simulation {
     // В пятницу компания друзей идёт сидеть вместе — в бар, а не как придётся
     const want = this.friendsMeeting(r, entry)
       ? { kind: 'bar' as const, mode: 'replace' as const, dwell: FRIENDS.dwell }
-      : rollWant(this.rng, r, entry, prev, this.weather.kind, isWeekend(this.day), this.sitMood(), this.holidayRush(this.minute), bakery);
+      : rollWant(
+          this.rng,
+          r,
+          entry,
+          prev,
+          this.weather.kind,
+          isWeekend(this.day),
+          this.sitMood(),
+          this.holidayRush(this.minute),
+          bakery,
+          civicBoost(this.improved, r, this.minute, isWeekend(this.day)),
+        );
     const point = want ? this.pickPoint(r, want, entry) : this;
     // Хлеб домой бывает только в пекарне: закрыта — житель купит хлеб в «Продуктах», в отчёт кафе это не идёт
     const breadOnly = want?.bakery && point === this;
@@ -1998,6 +2042,7 @@ export class Simulation {
     if (this.pendingEvent) this.applyChoice(card(this.pendingEvent).fallback, true);
     this.effects = this.effects.filter((e) => !(e.type === 'boost' && e.day <= this.day) && !(e.type === 'broken' && e.until <= nextDay * MINUTES_PER_DAY - MINUTES_PER_DAY));
     this.turnover();
+    this.runCivic(nextDay);
     const news = this.updateRegulars();
     if (news.length) this.cafe.today.news = [...(this.cafe.today.news ?? []), ...news];
     const report = this.cafe.closeDay(nextDay);
@@ -3076,6 +3121,55 @@ export class Simulation {
     }
   }
 
+  /** Мэрия ночью: открыть построенное, подвести итоги голосования, объявить новое */
+  private runCivic(nextDay: number): void {
+    if (this.host) return;
+    const c = this.civic;
+    const lines = (this.cafe.today.events ??= []);
+    if (c.build && nextDay >= c.build.until) {
+      const p = PROJECTS[c.build.id];
+      c.done.push({ id: p.id, day: nextDay });
+      c.build = null;
+      // Улучшенная улица дорожает: хозяин поднимет аренду со следующего срока
+      let raised = false;
+      for (const point of [this, ...this.guests]) {
+        const l = point.lease;
+        if (!l || l.owned) continue;
+        l.base = Math.round((l.base * (1 + MAYOR.rentRise)) / 10) * 10;
+        raised = true;
+      }
+      lines.push(
+        raised
+          ? tr`🏛️ Открыто: ${p.name}. ${p.pitch}. Улица стала лучше, и\u00a0хозяин поднимет аренду на\u00a01,5\u00a0% со\u00a0следующего срока`
+          : tr`🏛️ Открыто: ${p.name}. ${p.pitch}`,
+      );
+    }
+    if (c.vote && nextDay >= c.vote.until) {
+      const v = c.vote;
+      const t = tally(this.seed, this.residents, v, nextDay, true);
+      const win = winner(t, v.projects);
+      const total = Object.values(t.votes).reduce((a, b) => a + b, 0) || 1;
+      const share = Math.round((t.votes[win] / total) * 100);
+      c.build = { id: win, until: nextDay + MAYOR.buildDays, votes: t.votes[win], share };
+      c.vote = null;
+      const yours = v.player ? (v.player === win ? L(' Твой голос был за\u00a0него.') : L(' Ты голосовал за\u00a0другое.')) : '';
+      lines.push(tr`🗳️ Итоги голосования: ${PROJECTS[win].name}, ${share}\u00a0% голосов. Стройка ${MAYOR.buildDays}\u00a0дней.${yours}`);
+    }
+    if (!c.vote && !c.build && nextDay >= c.next) {
+      c.next = nextDay + MAYOR.every;
+      const rng = new Rng(daySeed(this.seed, nextDay, 5));
+      const ballot = ballotFor(
+        this.district,
+        c.done.map((d) => d.id),
+        (open) => open.map((p) => [rng.range(0, 1), p] as const).sort((a, b) => a[0] - b[0]).map(([, p]) => p),
+      );
+      if (ballot.length) {
+        c.vote = { projects: ballot, from: nextDay, until: nextDay + MAYOR.voteDays };
+        lines.push(tr`🏛️ Мэрия спрашивает жителей, что улучшить в\u00a0районе: ${ballot.map((p) => PROJECTS[p].name).join(', ')}. Голосование ${MAYOR.voteDays}\u00a0дня, твой голос\u00a0— в\u00a0обзоре точки`);
+      }
+    }
+  }
+
   /** Новый житель на месте уехавшего: имя, дом, работа, вкус, характер */
   takeIdentity(r: Resident, fresh: Resident): void {
     r.name = fresh.name;
@@ -3533,7 +3627,9 @@ export class Simulation {
       const base = this.marketing.sign ? MARKETING.noticeWithSign : MARKETING.noticeBase;
       // Зал своего стиля виден в окне — своя аудитория замечает его чаще
       const style = this.hasHall ? 1 + INTERIOR.styleNotice * this.cafe.interior.styleFit(r.kind) : 1;
-      const p = (this.grandOpening ? Math.max(base, MARKETING.noticeOpening) : base) * look * board * style;
+      // Клумбы вдоль улицы (мэрия): идут медленнее, замечают чаще
+      const flowers = this.improved.has('flowers') ? MAYOR.noticeBoost : 1;
+      const p = (this.grandOpening ? Math.max(base, MARKETING.noticeOpening) : base) * look * board * style * flowers;
       if (this.rng.chance(Math.min(1, p))) this.learn(r, 'walk');
     }
   }

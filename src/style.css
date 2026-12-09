@@ -4410,3 +4410,39 @@ a.foot-tile:hover {
 .stack-line .row button {
   flex: 1;
 }
+
+/* Голосование мэрии: проект, доля голосов, кнопка */
+.civic {
+  margin: 8px 0;
+}
+.civic h4 {
+  margin: 0 0 2px;
+}
+.civic-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+}
+.civic-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+.civic-list .grow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.civic-list .pct {
+  white-space: nowrap;
+}
+.civic-list .grow {
+  flex: 1 1 auto;
+}
+.civic-list button {
+  flex: 0 0 auto;
+  width: auto;
+  white-space: nowrap;
+}

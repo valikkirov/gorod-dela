@@ -107,6 +107,7 @@ import { lineQty, ORG, ORGS } from '../sim/orgs';
 import { moodLabel, shiftPrice, skillLabel, STAFF } from '../sim/staff';
 import { BUYOUT, landlord, propertyTax } from '../sim/lease';
 import { SLOT } from '../sim/slot';
+import { PROJECTS, type ProjectId } from '../sim/mayor';
 import cardKiosk from './art/cards/card-kiosk.webp';
 import cardCafe from './art/cards/card-cafe.webp';
 import cardBakery from './art/cards/card-bakery.webp';
@@ -1031,6 +1032,9 @@ export class Hud {
       case 'move-no':
         this.moveAsk = false;
         break;
+      case 'civic-vote':
+        if (sim.voteCivic(item as ProjectId)) sound.play('ui-click');
+        break;
       case 'move-yes':
         this.moveAsk = false;
         if (sim.moveShop()) sound.play('ui-upgrade');
@@ -1811,6 +1815,7 @@ export class Hud {
       ${this.sim.rivals.map((r, i) => this.rivalCard(r, i)).join('')}
       ${this.slotLine()}
       ${this.moveLine()}
+      ${this.civicBlock()}
       ${this.contractLine()}
       ${this.leaseLine()}
       ${this.orgsBlock()}
@@ -2414,6 +2419,30 @@ export class Hud {
     const name = this.sim.cafe.menu.find((m) => m.id === c.itemId)?.name ?? itemName(c.itemId);
     const strikes = c.strikes ? tr` · срывов ${c.strikes} из${NB}${EVENTS.contract.strikes}` : '';
     return tr`<p class="hint-line">🤝 Договор с «Севером»: ${c.qty} × ${name} в будни к 11:00, осталось заказов: ${c.left}${strikes}. В 11:00 кафе должно быть открыто.</p>`;
+  }
+
+  /** Мэрия района (mayor.ts): голосование с решающим голосом игрока, стройка, что уже сделано */
+  private civicBlock(): string {
+    const sim = this.sim;
+    if (!sim.cafe.opened) return '';
+    const c = sim.mayor;
+    if (c.vote) {
+      const t = sim.civicTally!;
+      const left = c.vote.until - sim.today;
+      const total = Object.values(t.votes).reduce((a, b) => a + b, 0) || 1;
+      const rows = c.vote.projects
+        .map((p) => {
+          const mine = c.vote!.player === p;
+          const pct = Math.round((t.votes[p] / total) * 100);
+          return tr`<li><div class="grow"><b>${PROJECTS[p].name}</b><small>${PROJECTS[p].pitch}</small></div><b class="pct">${pct}\u00a0%</b><button class="small${mine ? '' : ' secondary'}" data-action="civic-vote" data-item="${p}">${mine ? L('✓ Твой голос') : L('Голосовать')}</button></li>`;
+        })
+        .join('');
+      return tr`<div class="civic"><h4>🏛️ Мэрия спрашивает жителей · ещё ${left}\u00a0дн.</h4><small>Проголосовали ${t.cast} из\u00a0${t.voters}. Твой голос весит как ${t.player} жителей: решает, когда мнения разделились.</small><ul class="civic-list">${rows}</ul></div>`;
+    }
+    if (c.build) return tr`<p class="hint-line">🚧 Стройка: ${PROJECTS[c.build.id].name}. Откроется через ${c.build.until - sim.today}\u00a0дн.</p>`;
+    if (c.done.length)
+      return tr`<p class="hint-line">🏛️ Сделано в\u00a0районе: ${c.done.map((d) => PROJECTS[d.id].name).join(', ')}. Следующее голосование через ${Math.max(0, c.next - sim.today)}\u00a0дн.</p>`;
+    return '';
   }
 
   /** Переезд в свободное помещение района: дешевле аренда, другой поток, постоянные теряют половину привязанности */
