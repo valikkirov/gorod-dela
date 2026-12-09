@@ -144,7 +144,7 @@ const DELOVOY_SPRITE: Record<string, string> = {
   'bc-tower': 'building-dl-tower',
   shop: 'building-dl-shop',
   'apart-1': 'building-dl-apart-1',
-  'bc-east': 'building-dl-east',
+  'bc-east': 'building-dl-cityhall',
   'bc-bank': 'building-dl-bank',
   school: 'building-dl-institute',
   'metro-2': 'building-metro-exit2-north',
@@ -356,8 +356,15 @@ const STREET_FLOWERS: [string, number, number][] = [
   ['prop-flowerbed', 424, 360],
   ['prop-flowerbed', 424, 590],
 ];
+const METRO_BIKES: [string, number, number][] = [['prop-bikes', 220, 118]];
 const CIVIC_PROPS: Record<DistrictId, Partial<Record<ProjectId, [string, number, number][]>>> = {
   klenovaya: {
+    bikes: [['prop-bikes', 486, 104]],
+    trees: [
+      ['prop-tree-round', 380, 1074],
+      ['prop-tree-tall', 800, 1074],
+      ['prop-tree-round', 1150, 1074],
+    ],
     flowers: STREET_FLOWERS,
     lights: [
       ['prop-lamp', 330, 1440],
@@ -372,6 +379,12 @@ const CIVIC_PROPS: Record<DistrictId, Partial<Record<ProjectId, [string, number,
     ],
   },
   delovoy: {
+    bikes: METRO_BIKES,
+    trees: [
+      ['prop-tree-round', 296, 240],
+      ['prop-tree-tall', 424, 830],
+      ['prop-tree-round', 296, 900],
+    ],
     flowers: STREET_FLOWERS,
     lights: [
       ['prop-lamp', 880, 836],

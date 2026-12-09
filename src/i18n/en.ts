@@ -252,7 +252,6 @@ export const EN: Record<string, string> = {
  "Аренда": "Rent",
  "Аренда, коммуналка и зарплата в выходной — {0}.": "Rent, utilities and wages on a day off — {0}.",
  "БЦ «Альфа»": "Alfa business centre",
- "БЦ «Восток»": "Eastgate Business Center",
  "БЦ «Меридиан»": "Meridian business centre",
  "БЦ «Стекло»": "The Glass Tower",
  "Банк": "Bank",
@@ -1911,5 +1910,17 @@ export const EN: Record<string, string> = {
  " Твой голос был за него.": " You voted for it.",
  " Ты голосовал за другое.": " You voted for something else.",
  "🗳️ Итоги голосования: {0}, {1} % голосов. Стройка {2} дней.{3}": "🗳️ Vote result: {0}, {1}% of votes. Construction takes {2} days.{3}",
- "🏛️ Мэрия спрашивает жителей, что улучшить в районе: {0}. Голосование {1} дня, твой голос — в обзоре точки": "🏛️ City hall asks residents what to improve in the district: {0}. Voting lasts {1} days; cast your vote in the shop overview"
+ "🏛️ Мэрия спрашивает жителей, что улучшить в районе: {0}. Голосование {1} дня, твой голос — в обзоре точки": "🏛️ City hall asks residents what to improve in the district: {0}. Voting lasts {1} days; cast your vote in the shop overview",
+ "{0}\n        <div class=\"facts\"><div>Раз в две недели мэрия спрашивает жителей каждого района, что улучшить на улице. Голосуют в обзоре точки.</div>{1}<div>Работают: {2} · сейчас на месте: {3}</div></div>\n        {4}": "{0}\n        <div class=\"facts\"><div>Every two weeks City Hall asks the residents of each district what to improve on their street. Vote in the shop overview.</div>{1}<div>Staff: {2} · here now: {3}</div></div>\n        {4}",
+ "мэрия города": "city hall",
+ "Сейчас в мэрии": "In City Hall now",
+ "голосование: {0}": "vote: {0}",
+ "строится {0}": "building: {0}",
+ "сделано: {0}": "done: {0}",
+ "первое голосование через {0} дн.": "first vote in {0} days",
+ "Аллея деревьев": "Tree-lined walk",
+ "В тени и под кронами в дождь, снег и жару люди чаще выходят из дома": "With shade and cover, people go out more often in rain, snow and heat",
+ "Велопарковка у метро": "Bike parking at the metro",
+ "Студентам и молодёжи удобнее: заходят чаще": "Easier for students and young people: they drop in more often",
+ "Мэрия": "City Hall"
 };

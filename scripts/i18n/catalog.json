@@ -54,59 +54,59 @@
   },
   {
    "key": "хочет {0}",
-   "at": "src/game/StreetScene.ts:1089"
+   "at": "src/game/StreetScene.ts:1102"
   },
   {
    "key": "заметил кафе",
-   "at": "src/game/StreetScene.ts:1096"
+   "at": "src/game/StreetScene.ts:1109"
   },
   {
    "key": "узнал о кафе",
-   "at": "src/game/StreetScene.ts:1096"
+   "at": "src/game/StreetScene.ts:1109"
   },
   {
    "key": "Открылся конкурент",
-   "at": "src/game/StreetScene.ts:1108"
+   "at": "src/game/StreetScene.ts:1121"
   },
   {
    "key": "У конкурента акция",
-   "at": "src/game/StreetScene.ts:1108"
+   "at": "src/game/StreetScene.ts:1121"
   },
   {
    "key": "{0} · второй зал",
-   "at": "src/game/StreetScene.ts:1263"
+   "at": "src/game/StreetScene.ts:1276"
   },
   {
    "key": "🔑 Держишь за собой",
-   "at": "src/game/StreetScene.ts:1263"
+   "at": "src/game/StreetScene.ts:1276"
   },
   {
    "key": "🥐 Сдаётся под пекарню",
-   "at": "src/game/StreetScene.ts:1263"
+   "at": "src/game/StreetScene.ts:1276"
   },
   {
    "key": "Сдаётся",
-   "at": "src/game/StreetScene.ts:1263"
+   "at": "src/game/StreetScene.ts:1276"
   },
   {
    "key": "🎀 открытие!",
-   "at": "src/game/StreetScene.ts:1265"
+   "at": "src/game/StreetScene.ts:1278"
   },
   {
    "key": "открыто",
-   "at": "src/game/StreetScene.ts:1265"
+   "at": "src/game/StreetScene.ts:1278"
   },
   {
    "key": "конкурент · {0}",
-   "at": "src/game/StreetScene.ts:1265"
+   "at": "src/game/StreetScene.ts:1278"
   },
   {
    "key": "открыть · {0}",
-   "at": "src/game/StreetScene.ts:1265"
+   "at": "src/game/StreetScene.ts:1278"
   },
   {
    "key": "{0} в день",
-   "at": "src/game/StreetScene.ts:1269"
+   "at": "src/game/StreetScene.ts:1282"
   },
   {
    "key": "Испытание недели №2",
@@ -1145,2172 +1145,2200 @@
    "at": "src/game/hud.ts:1542"
   },
   {
-   "key": "{0}\n        <div class=\"facts\"><div>Работают: {1} · сейчас на месте: {2}</div>{3}</div>\n        {4}",
+   "key": "{0}\n        <div class=\"facts\"><div>Раз в две недели мэрия спрашивает жителей каждого района, что улучшить на улице. Голосуют в обзоре точки.</div>{1}<div>Работают: {2} · сейчас на месте: {3}</div></div>\n        {4}",
    "at": "src/game/hud.ts:1546"
   },
   {
-   "key": "офис",
+   "key": "мэрия города",
    "at": "src/game/hud.ts:1546"
   },
   {
-   "key": "сотрудников",
-   "at": "src/game/hud.ts:1547"
-  },
-  {
-   "key": "Сейчас в офисе",
+   "key": "Сейчас в мэрии",
    "at": "src/game/hud.ts:1548"
   },
   {
+   "key": "{0}\n        <div class=\"facts\"><div>Работают: {1} · сейчас на месте: {2}</div>{3}</div>\n        {4}",
+   "at": "src/game/hud.ts:1552"
+  },
+  {
+   "key": "офис",
+   "at": "src/game/hud.ts:1552"
+  },
+  {
+   "key": "сотрудников",
+   "at": "src/game/hud.ts:1553"
+  },
+  {
+   "key": "Сейчас в офисе",
+   "at": "src/game/hud.ts:1554"
+  },
+  {
    "key": "{0}\n        <div class=\"facts\"><div>Выход на Садовую пока закрыт. Все пассажиры выходят на Кленовую, к киоску.</div></div>",
-   "at": "src/game/hud.ts:1551"
-  },
-  {
-   "key": "закрыт",
-   "at": "src/game/hud.ts:1551"
-  },
-  {
-   "key": "{0}\n        <div class=\"facts\"><div>Приезжают на улицу на метро: {1}</div>{2}</div>\n        {3}",
-   "at": "src/game/hud.ts:1556"
-  },
-  {
-   "key": "выход из метро",
-   "at": "src/game/hud.ts:1556"
-  },
-  {
-   "key": "из них",
    "at": "src/game/hud.ts:1557"
   },
   {
-   "key": "{0}\n        <div class=\"facts\"><div>Учатся: {1} · сейчас на уроках: {2}</div>{3}</div>\n        {4}",
+   "key": "закрыт",
+   "at": "src/game/hud.ts:1557"
+  },
+  {
+   "key": "{0}\n        <div class=\"facts\"><div>Приезжают на улицу на метро: {1}</div>{2}</div>\n        {3}",
    "at": "src/game/hud.ts:1562"
   },
   {
-   "key": "школа на Садовой",
+   "key": "выход из метро",
    "at": "src/game/hud.ts:1562"
   },
   {
-   "key": "учеников",
+   "key": "из них",
    "at": "src/game/hud.ts:1563"
   },
   {
-   "key": "Сейчас в школе",
-   "at": "src/game/hud.ts:1564"
+   "key": "{0}\n        <div class=\"facts\"><div>Учатся: {1} · сейчас на уроках: {2}</div>{3}</div>\n        {4}",
+   "at": "src/game/hud.ts:1568"
   },
   {
-   "key": "{0}\n        <div class=\"facts\"><div>{1}</div><div>Часы: {2}–{3}</div><div>Цены: {4}</div></div>\n        {5}",
+   "key": "школа на Садовой",
+   "at": "src/game/hud.ts:1568"
+  },
+  {
+   "key": "учеников",
    "at": "src/game/hud.ts:1569"
   },
   {
+   "key": "Сейчас в школе",
+   "at": "src/game/hud.ts:1570"
+  },
+  {
+   "key": "{0}\n        <div class=\"facts\"><div>{1}</div><div>Часы: {2}–{3}</div><div>Цены: {4}</div></div>\n        {5}",
+   "at": "src/game/hud.ts:1575"
+  },
+  {
    "key": "{0}\n        <div class=\"facts\"><div>Присоединённое помещение: здесь второй зал твоей точки, {1} мест на оба зала.</div></div>\n        <button class=\"primary\" data-action=\"back\">К управлению кафе</button>",
-   "at": "src/game/hud.ts:1577"
+   "at": "src/game/hud.ts:1583"
   },
   {
    "key": "второй зал",
-   "at": "src/game/hud.ts:1577"
+   "at": "src/game/hud.ts:1583"
   },
   {
    "key": "{0}\n        <div class=\"facts\"><div>Платишь {1} в день, чтобы здесь не открылся конкурент. Отпустишь — через пару месяцев сюда снова кто-нибудь присмотрится.</div></div>\n        {2}\n        <button data-action=\"slot-release\">Отпустить помещение</button>",
-   "at": "src/game/hud.ts:1582"
+   "at": "src/game/hud.ts:1588"
   },
   {
    "key": "держишь за собой",
-   "at": "src/game/hud.ts:1582"
+   "at": "src/game/hud.ts:1588"
   },
   {
    "key": "{0}\n        <div class=\"facts\"><div>{1}</div></div>",
-   "at": "src/game/hud.ts:1589"
+   "at": "src/game/hud.ts:1595"
   },
   {
    "key": "идут торги",
-   "at": "src/game/hud.ts:1589"
+   "at": "src/game/hud.ts:1595"
   },
   {
    "key": "пустует",
-   "at": "src/game/hud.ts:1589"
+   "at": "src/game/hud.ts:1595"
   },
   {
    "key": "Город выставил помещение на торги. Итоги через {0} дн.",
-   "at": "src/game/hud.ts:1590"
-  },
-  {
-   "key": "Бывший фитнес-клуб. Город сдаёт его с торгов, когда на улицу начинают присматриваться новые заведения.",
-   "at": "src/game/hud.ts:1590"
-  },
-  {
-   "key": "{0}\n        <div class=\"facts\"><div>Второе помещение на жилой улице. Откроется для аренды позже — когда кафе на Кленовой встанет на ноги.</div></div>",
    "at": "src/game/hud.ts:1596"
   },
   {
+   "key": "Бывший фитнес-клуб. Город сдаёт его с торгов, когда на улицу начинают присматриваться новые заведения.",
+   "at": "src/game/hud.ts:1596"
+  },
+  {
+   "key": "{0}\n        <div class=\"facts\"><div>Второе помещение на жилой улице. Откроется для аренды позже — когда кафе на Кленовой встанет на ноги.</div></div>",
+   "at": "src/game/hud.ts:1602"
+  },
+  {
    "key": "магазин",
-   "at": "src/game/hud.ts:1599"
+   "at": "src/game/hud.ts:1605"
   },
   {
    "key": "здесь гуляют и отдыхают",
-   "at": "src/game/hud.ts:1599"
+   "at": "src/game/hud.ts:1605"
   },
   {
    "key": "остановка автобуса",
-   "at": "src/game/hud.ts:1599"
+   "at": "src/game/hud.ts:1605"
   },
   {
    "key": "Сейчас гуляют",
-   "at": "src/game/hud.ts:1601"
-  },
-  {
-   "key": "Сейчас здесь",
-   "at": "src/game/hud.ts:1601"
-  },
-  {
-   "key": "<button class=\"primary\" data-action=\"go-district\" data-item=\"klenovaya\">Вернуться на Кленовую</button>",
-   "at": "src/game/hud.ts:1606"
-  },
-  {
-   "key": "<button class=\"primary\" data-action=\"go-district\" data-item=\"delovoy\">Поехать в Деловой квартал</button>",
    "at": "src/game/hud.ts:1607"
   },
   {
-   "key": "\n        <div class=\"row head\"><b>Деловой квартал</b><span class=\"badge\">Вторая точка</span></div>\n        <p class=\"demand\">Сегодня зайти хотели: <b data-live=\"wanted\"></b>. Здесь работают и учатся: утром кофе, в обед очередь за едой, после 19:00 и в выходные пусто.</p>\n        <ul class=\"menu premises-list\">{0}</ul>\n        <small>Ты стоишь за стойкой в первой точке. Во второй нужен бариста — найми его сразу после открытия. Касса общая.</small>",
-   "at": "src/game/hud.ts:1618"
+   "key": "Сейчас здесь",
+   "at": "src/game/hud.ts:1607"
   },
   {
-   "key": "\n        <div class=\"row head\"><b>Свободные помещения</b><span class=\"badge\">Сдаются</span></div>\n        <p class=\"demand\">Сегодня зайти хотели: <b data-live=\"wanted\"></b>. Посмотри, кто и когда, — нажми на жителя.</p>\n        {0}\n        <ul class=\"menu premises-list\">{1}{2}</ul>\n        <small>Формат начинается с места: у метро — поток пассажиров, в кафе с залом гости сидят и дозаказывают.</small>\n",
+   "key": "<button class=\"primary\" data-action=\"go-district\" data-item=\"klenovaya\">Вернуться на Кленовую</button>",
+   "at": "src/game/hud.ts:1612"
+  },
+  {
+   "key": "<button class=\"primary\" data-action=\"go-district\" data-item=\"delovoy\">Поехать в Деловой квартал</button>",
+   "at": "src/game/hud.ts:1613"
+  },
+  {
+   "key": "\n        <div class=\"row head\"><b>Деловой квартал</b><span class=\"badge\">Вторая точка</span></div>\n        <p class=\"demand\">Сегодня зайти хотели: <b data-live=\"wanted\"></b>. Здесь работают и учатся: утром кофе, в обед очередь за едой, после 19:00 и в выходные пусто.</p>\n        <ul class=\"menu premises-list\">{0}</ul>\n        <small>Ты стоишь за стойкой в первой точке. Во второй нужен бариста — найми его сразу после открытия. Касса общая.</small>",
    "at": "src/game/hud.ts:1624"
   },
   {
+   "key": "\n        <div class=\"row head\"><b>Свободные помещения</b><span class=\"badge\">Сдаются</span></div>\n        <p class=\"demand\">Сегодня зайти хотели: <b data-live=\"wanted\"></b>. Посмотри, кто и когда, — нажми на жителя.</p>\n        {0}\n        <ul class=\"menu premises-list\">{1}{2}</ul>\n        <small>Формат начинается с места: у метро — поток пассажиров, в кафе с залом гости сидят и дозаказывают.</small>\n",
+   "at": "src/game/hud.ts:1630"
+  },
+  {
    "key": "кафе закрыто",
-   "at": "src/game/hud.ts:1642"
-  },
-  {
-   "key": "за стойкой вместе с персоналом",
-   "at": "src/game/hud.ts:1645"
-  },
-  {
-   "key": "за стойкой",
-   "at": "src/game/hud.ts:1646"
-  },
-  {
-   "key": "отработал своё на сегодня",
    "at": "src/game/hud.ts:1648"
   },
   {
-   "key": "отдыхаешь",
-   "at": "src/game/hud.ts:1649"
+   "key": "за стойкой вместе с персоналом",
+   "at": "src/game/hud.ts:1651"
   },
   {
-   "key": " · нет в наличии",
+   "key": "за стойкой",
+   "at": "src/game/hud.ts:1652"
+  },
+  {
+   "key": "отработал своё на сегодня",
    "at": "src/game/hud.ts:1654"
   },
   {
+   "key": "отдыхаешь",
+   "at": "src/game/hud.ts:1655"
+  },
+  {
+   "key": " · нет в наличии",
+   "at": "src/game/hud.ts:1660"
+  },
+  {
    "key": "\n        <li class=\"item{0}\">\n          <button class=\"item-head\" data-action=\"item-toggle\" data-item=\"{1}\" aria-expanded=\"{2}\">\n            <span class=\"tile\">{3}</span>\n            <span class=\"info\"><b>{4}</b>\n              <small>Продано <span data-live=\"sold-{5}\"></span> · себест. {6}<span class=\"oos\" data-live=\"oos-{7}\"></span></small></span>\n            <span class=\"price\">{8}</span>\n            <span class=\"chev\" aria-hidden=\"true\">{9}</span>\n          </button>\n          {10}\n        </li>",
-   "at": "src/game/hud.ts:1659"
+   "at": "src/game/hud.ts:1665"
   },
   {
    "key": "<div class=\"item-body\">\n            <div class=\"price-row\"><b>Цена продажи</b>\n              <div class=\"stepper\">\n                <button data-action=\"price-down\" data-item=\"{0}\" aria-label=\"Дешевле\">−</button>\n                <span>{1}</span>\n                <button data-action=\"price-up\" data-item=\"{2}\" aria-label=\"Дороже\">+</button>\n              </div></div>\n            <p class=\"margin{3}\"><span>Маржа с {4}: <b>{5}{6}</b></span><span>Шаг цены {7}</span></p>\n            <small class=\"comp\">{8}по вкусу {9}</small>\n            {10}{11}\n            <div class=\"item-actions\"><button class=\"link\" data-action=\"remove-item\" data-item=\"{12}\" {13}>Убрать из меню</button></div>\n          </div>",
-   "at": "src/game/hud.ts:1670"
+   "at": "src/game/hud.ts:1676"
   },
   {
    "key": "чашки",
-   "at": "src/game/hud.ts:1677"
+   "at": "src/game/hud.ts:1683"
   },
   {
    "key": "продажи",
-   "at": "src/game/hud.ts:1677"
+   "at": "src/game/hud.ts:1683"
   },
   {
    "key": "<li>{0}<div class=\"grow\"><b>{1}</b>{2}\n                  <small>{3}от {4} · себестоимость {5}</small></div>\n                  {6}{7}{8}</li>",
-   "at": "src/game/hud.ts:1698"
-  },
-  {
-   "key": " <span class=\"badge season\">🎄 сезон</span>",
-   "at": "src/game/hud.ts:1698"
-  },
-  {
-   "key": " <span class=\"badge season\">☀️ лето</span>",
-   "at": "src/game/hud.ts:1698"
-  },
-  {
-   "key": "<span class=\"badge on\">в меню</span>",
-   "at": "src/game/hud.ts:1702"
-  },
-  {
-   "key": "<span class=\"badge\">не здесь</span>",
    "at": "src/game/hud.ts:1704"
   },
   {
+   "key": " <span class=\"badge season\">🎄 сезон</span>",
+   "at": "src/game/hud.ts:1704"
+  },
+  {
+   "key": " <span class=\"badge season\">☀️ лето</span>",
+   "at": "src/game/hud.ts:1704"
+  },
+  {
+   "key": "<span class=\"badge on\">в меню</span>",
+   "at": "src/game/hud.ts:1708"
+  },
+  {
+   "key": "<span class=\"badge\">не здесь</span>",
+   "at": "src/game/hud.ts:1710"
+  },
+  {
    "key": "<span class=\"badge warn\">нужно оборудование</span>",
-   "at": "src/game/hud.ts:1706"
-  },
-  {
-   "key": "<button class=\"small\" data-action=\"add-item\" data-item=\"{0}\" {1}>Добавить</button>",
-   "at": "src/game/hud.ts:1707"
-  },
-  {
-   "key": "<small class=\"note\">ИП может продавать только пиво и сидр. Вино и крепкое — с лицензией ООО, позже</small>",
    "at": "src/game/hud.ts:1712"
   },
   {
+   "key": "<button class=\"small\" data-action=\"add-item\" data-item=\"{0}\" {1}>Добавить</button>",
+   "at": "src/game/hud.ts:1713"
+  },
+  {
+   "key": "<small class=\"note\">ИП может продавать только пиво и сидр. Вино и крепкое — с лицензией ООО, позже</small>",
+   "at": "src/game/hud.ts:1718"
+  },
+  {
    "key": "<p class=\"equip on\"><b>{0}</b> <span class=\"badge on\">установлено</span></p>",
-   "at": "src/game/hud.ts:1720"
+   "at": "src/game/hud.ts:1726"
   },
   {
    "key": "<p class=\"equip\"><span class=\"grow\">Нужна покупка: <b>{0}</b>. Свет и вода +{1} за час работы</span>\n                      <button class=\"small\" data-action=\"buy-equipment\" data-item=\"{2}\" {3}>{4}</button></p>",
-   "at": "src/game/hud.ts:1721"
+   "at": "src/game/hud.ts:1727"
   },
   {
    "key": "{0} ночи",
-   "at": "src/game/hud.ts:1736"
+   "at": "src/game/hud.ts:1742"
   },
   {
    "key": "<option value=\"{0}\" {1}>круглосуточно</option>",
-   "at": "src/game/hud.ts:1739"
-  },
-  {
-   "key": "<div class=\"row hours\">\n          <select data-action=\"open-at\" aria-label=\"Открытие\">{0}</select>\n          <span>—</span>\n          <select data-action=\"close-at\" aria-label=\"Закрытие\">{1}</select>\n        </div>\n        <button class=\"link\" data-action=\"hours-by-day\">Свои часы и выходные по дням недели</button>",
    "at": "src/game/hud.ts:1745"
   },
   {
+   "key": "<div class=\"row hours\">\n          <select data-action=\"open-at\" aria-label=\"Открытие\">{0}</select>\n          <span>—</span>\n          <select data-action=\"close-at\" aria-label=\"Закрытие\">{1}</select>\n        </div>\n        <button class=\"link\" data-action=\"hours-by-day\">Свои часы и выходные по дням недели</button>",
+   "at": "src/game/hud.ts:1751"
+  },
+  {
    "key": "<select data-action=\"day-open\" data-item=\"{0}\" aria-label=\"{1}, открытие\">\n            <option value=\"{2}\" {3}>выходной</option>{4}</select>",
-   "at": "src/game/hud.ts:1754"
-  },
-  {
-   "key": "<span>—</span><select data-action=\"day-close\" data-item=\"{0}\" aria-label=\"{1}, закрытие\">{2}</select>",
-   "at": "src/game/hud.ts:1756"
-  },
-  {
-   "key": "<ul class=\"week-hours\">{0}</ul>\n        <button class=\"link\" data-action=\"hours-same\">Одинаково каждый день — как {1}</button>",
    "at": "src/game/hud.ts:1760"
   },
   {
+   "key": "<span>—</span><select data-action=\"day-close\" data-item=\"{0}\" aria-label=\"{1}, закрытие\">{2}</select>",
+   "at": "src/game/hud.ts:1762"
+  },
+  {
+   "key": "<ul class=\"week-hours\">{0}</ul>\n        <button class=\"link\" data-action=\"hours-same\">Одинаково каждый день — как {1}</button>",
+   "at": "src/game/hud.ts:1766"
+  },
+  {
    "key": "Обзор",
-   "at": "src/game/hud.ts:1769"
-  },
-  {
-   "key": "Меню и цены",
-   "at": "src/game/hud.ts:1773"
-  },
-  {
-   "key": "Склад",
-   "at": "src/game/hud.ts:1774"
-  },
-  {
-   "key": "Производство",
    "at": "src/game/hud.ts:1775"
   },
   {
-   "key": "Команда",
-   "at": "src/game/hud.ts:1778"
-  },
-  {
-   "key": "Персонал",
-   "at": "src/game/hud.ts:1778"
-  },
-  {
-   "key": "Часы работы",
-   "at": "src/game/hud.ts:1778"
-  },
-  {
-   "key": "Гости",
+   "key": "Меню и цены",
    "at": "src/game/hud.ts:1779"
   },
   {
-   "key": "Знакомые",
-   "at": "src/game/hud.ts:1779"
+   "key": "Склад",
+   "at": "src/game/hud.ts:1780"
   },
   {
-   "key": "Реклама",
-   "at": "src/game/hud.ts:1779"
-  },
-  {
-   "key": "Акции",
-   "at": "src/game/hud.ts:1779"
-  },
-  {
-   "key": "Развитие",
+   "key": "Производство",
    "at": "src/game/hud.ts:1781"
   },
   {
-   "key": "Зал",
-   "at": "src/game/hud.ts:1783"
-  },
-  {
-   "key": "Стойка",
+   "key": "Команда",
    "at": "src/game/hud.ts:1784"
   },
   {
-   "key": "Вехи и улучшения",
+   "key": "Персонал",
+   "at": "src/game/hud.ts:1784"
+  },
+  {
+   "key": "Часы работы",
+   "at": "src/game/hud.ts:1784"
+  },
+  {
+   "key": "Гости",
    "at": "src/game/hud.ts:1785"
   },
   {
+   "key": "Знакомые",
+   "at": "src/game/hud.ts:1785"
+  },
+  {
+   "key": "Реклама",
+   "at": "src/game/hud.ts:1785"
+  },
+  {
+   "key": "Акции",
+   "at": "src/game/hud.ts:1785"
+  },
+  {
+   "key": "Развитие",
+   "at": "src/game/hud.ts:1787"
+  },
+  {
+   "key": "Зал",
+   "at": "src/game/hud.ts:1789"
+  },
+  {
+   "key": "Стойка",
+   "at": "src/game/hud.ts:1790"
+  },
+  {
+   "key": "Вехи и улучшения",
+   "at": "src/game/hud.ts:1791"
+  },
+  {
    "key": "\n      {0}\n      {1}\n      {2}\n      <div class=\"kpis\">\n        <div><small>Гостей сегодня</small><b data-live=\"guests\"></b></div>\n        <div><small>Выручка</small><b data-live=\"revenue\"></b></div>\n        <div><small>Внутри сейчас</small><b data-live=\"queue\"></b></div>\n      </div>\n      <p class=\"hint-line\" data-live=\"stock-warn\"></p>\n      {3}\n      {4}\n      {5}\n      {6}\n      {7}\n      {8}\n      {9}\n      {10}\n      {11}\n      {12}\n      {13}\n      {14}",
-   "at": "src/game/hud.ts:1805"
+   "at": "src/game/hud.ts:1811"
   },
   {
    "key": "<button class=\"secondary\" data-action=\"report\">Итоги дня {0}</button>",
-   "at": "src/game/hud.ts:1826"
+   "at": "src/game/hud.ts:1832"
   },
   {
    "key": "\n      <div class=\"menu-head\"><h4>Меню и цены</h4>\n        <button class=\"small\" data-action=\"toggle-catalog\">{0}</button></div>\n      <p class=\"hint-line\">{1} из {2} позиций{3} · нажми позицию, чтобы поменять цену</p>\n      <p class=\"hint-line\">{4}</p>\n      <ul class=\"menu items\">{5}</ul>\n      {6}",
-   "at": "src/game/hud.ts:1828"
+   "at": "src/game/hud.ts:1834"
   },
   {
    "key": "+ Добавить",
-   "at": "src/game/hud.ts:1830"
+   "at": "src/game/hud.ts:1836"
   },
   {
    "key": " — мест нет, сначала убери позицию",
-   "at": "src/game/hud.ts:1831"
+   "at": "src/game/hud.ts:1837"
   },
   {
    "key": "Каталог",
-   "at": "src/game/hud.ts:1835"
-  },
-  {
-   "key": "<h4>Часы работы</h4>\n      {0}\n      {1}",
    "at": "src/game/hud.ts:1841"
   },
   {
-   "key": "\n      {0}\n      {1}\n      <ul class=\"menu staff\">{2}</ul>\n      {3}\n      <p class=\"wages\">Сегодня на зарплату: <b data-live=\"wages\"></b> <small>ночью (22:00–6:00) +20 %</small></p>",
-   "at": "src/game/hud.ts:1867"
+   "key": "<h4>Часы работы</h4>\n      {0}\n      {1}",
+   "at": "src/game/hud.ts:1847"
   },
   {
-   "key": "<h5 class=\"cand-head\">Ищут работу</h5>\n      <ul class=\"menu candidates\">{0}</ul>\n      <small>Смена — до {1} часов с открытия, платишь всю сумму в дни по графику. Почасовой работает в окне графика — сузь его до пиков. Без выходных человек устаёт, недовольного переманит конкурент.</small>",
+   "key": "\n      {0}\n      {1}\n      <ul class=\"menu staff\">{2}</ul>\n      {3}\n      <p class=\"wages\">Сегодня на зарплату: <b data-live=\"wages\"></b> <small>ночью (22:00–6:00) +20 %</small></p>",
    "at": "src/game/hud.ts:1873"
   },
   {
+   "key": "<h5 class=\"cand-head\">Ищут работу</h5>\n      <ul class=\"menu candidates\">{0}</ul>\n      <small>Смена — до {1} часов с открытия, платишь всю сумму в дни по графику. Почасовой работает в окне графика — сузь его до пиков. Без выходных человек устаёт, недовольного переманит конкурент.</small>",
+   "at": "src/game/hud.ts:1879"
+  },
+  {
    "key": "<div class=\"rename\">\n          <input data-action=\"rename-input\" maxlength=\"{0}\" value=\"{1}\" aria-label=\"Название заведения\" enterkeyhint=\"done\" />\n          <button class=\"small\" data-action=\"rename-save\">Готово</button>\n          <button class=\"icon\" data-action=\"rename-cancel\" aria-label=\"Отмена\">✕</button>\n        </div>",
-   "at": "src/game/hud.ts:1902"
-  },
-  {
-   "key": "<div class=\"biz-name\"><b>{0}</b><button class=\"icon\" data-action=\"rename\" aria-label=\"Переименовать\" title=\"Переименовать\">✎</button><button class=\"icon\" data-action=\"look-at\" aria-label=\"Показать на карте\" title=\"Показать на карте\">📍</button></div>",
-   "at": "src/game/hud.ts:1907"
-  },
-  {
-   "key": "<header class=\"biz\">\n      <small class=\"eyebrow\">Твоё заведение</small>\n      {0}\n      <div class=\"biz-line\"><span class=\"biz-status {1}\" data-live=\"status\"></span></div>\n      <div class=\"biz-line\" title=\"Выручка минус проданные продукты по себестоимости, зарплаты, налог, аренда и коммуналка за день\">Сегодня пока <b data-live=\"biz-result\"></b> · <span data-live=\"biz-guests\"></span></div>\n      <button class=\"link only-peek\" data-action=\"expand\">Открыть управление</button>\n    </header>",
    "at": "src/game/hud.ts:1908"
   },
   {
+   "key": "<div class=\"biz-name\"><b>{0}</b><button class=\"icon\" data-action=\"rename\" aria-label=\"Переименовать\" title=\"Переименовать\">✎</button><button class=\"icon\" data-action=\"look-at\" aria-label=\"Показать на карте\" title=\"Показать на карте\">📍</button></div>",
+   "at": "src/game/hud.ts:1913"
+  },
+  {
+   "key": "<header class=\"biz\">\n      <small class=\"eyebrow\">Твоё заведение</small>\n      {0}\n      <div class=\"biz-line\"><span class=\"biz-status {1}\" data-live=\"status\"></span></div>\n      <div class=\"biz-line\" title=\"Выручка минус проданные продукты по себестоимости, зарплаты, налог, аренда и коммуналка за день\">Сегодня пока <b data-live=\"biz-result\"></b> · <span data-live=\"biz-guests\"></span></div>\n      <button class=\"link only-peek\" data-action=\"expand\">Открыть управление</button>\n    </header>",
+   "at": "src/game/hud.ts:1914"
+  },
+  {
    "key": "С {0} до {1}",
-   "at": "src/game/hud.ts:1929"
+   "at": "src/game/hud.ts:1935"
   },
   {
    "key": "{0} ушли из-за очереди",
-   "at": "src/game/hud.ts:1935"
-  },
-  {
-   "key": "Настроить смены",
-   "at": "src/game/hud.ts:1935"
-  },
-  {
-   "key": "{0} не получили заказ: кончились продукты",
-   "at": "src/game/hud.ts:1936"
-  },
-  {
-   "key": "Открыть склад",
-   "at": "src/game/hud.ts:1936"
-  },
-  {
-   "key": "{0} решили, что дорого",
-   "at": "src/game/hud.ts:1937"
-  },
-  {
-   "key": "Посмотреть цены",
-   "at": "src/game/hud.ts:1937"
-  },
-  {
-   "key": "{0} ушли к конкуренту",
-   "at": "src/game/hud.ts:1938"
-  },
-  {
-   "key": "Сравнить цены",
-   "at": "src/game/hud.ts:1938"
-  },
-  {
-   "key": "{0} не нашли нужного в меню",
-   "at": "src/game/hud.ts:1939"
-  },
-  {
-   "key": "Изменить меню",
-   "at": "src/game/hud.ts:1939"
-  },
-  {
-   "key": "{0} пришли, а было закрыто",
-   "at": "src/game/hud.ts:1940"
-  },
-  {
-   "key": "{0} прошли мимо: не знают о тебе",
    "at": "src/game/hud.ts:1941"
   },
   {
+   "key": "Настроить смены",
+   "at": "src/game/hud.ts:1941"
+  },
+  {
+   "key": "{0} не получили заказ: кончились продукты",
+   "at": "src/game/hud.ts:1942"
+  },
+  {
+   "key": "Открыть склад",
+   "at": "src/game/hud.ts:1942"
+  },
+  {
+   "key": "{0} решили, что дорого",
+   "at": "src/game/hud.ts:1943"
+  },
+  {
+   "key": "Посмотреть цены",
+   "at": "src/game/hud.ts:1943"
+  },
+  {
+   "key": "{0} ушли к конкуренту",
+   "at": "src/game/hud.ts:1944"
+  },
+  {
+   "key": "Сравнить цены",
+   "at": "src/game/hud.ts:1944"
+  },
+  {
+   "key": "{0} не нашли нужного в меню",
+   "at": "src/game/hud.ts:1945"
+  },
+  {
+   "key": "Изменить меню",
+   "at": "src/game/hud.ts:1945"
+  },
+  {
+   "key": "{0} пришли, а было закрыто",
+   "at": "src/game/hud.ts:1946"
+  },
+  {
+   "key": "{0} прошли мимо: не знают о тебе",
+   "at": "src/game/hud.ts:1947"
+  },
+  {
    "key": "обслужено {0} {1}, без заметных потерь.",
-   "at": "src/game/hud.ts:1962"
-  },
-  {
-   "key": "гостей не было. Посмотри, кто сейчас на улице и куда идёт.",
-   "at": "src/game/hud.ts:1963"
-  },
-  {
-   "key": "<section class=\"insight-now\"><h4>Что происходит</h4><p><b data-live=\"insight-time\"></b> <span data-live=\"insight\"></span></p>{0}</section>",
    "at": "src/game/hud.ts:1968"
   },
   {
+   "key": "гостей не было. Посмотри, кто сейчас на улице и куда идёт.",
+   "at": "src/game/hud.ts:1969"
+  },
+  {
+   "key": "<section class=\"insight-now\"><h4>Что происходит</h4><p><b data-live=\"insight-time\"></b> <span data-live=\"insight\"></span></p>{0}</section>",
+   "at": "src/game/hud.ts:1974"
+  },
+  {
    "key": "в свободном помещении",
-   "at": "src/game/hud.ts:1976"
+   "at": "src/game/hud.ts:1982"
   },
   {
    "key": "в киоске у метро",
-   "at": "src/game/hud.ts:1976"
+   "at": "src/game/hud.ts:1982"
   },
   {
    "key": "в кафе напротив",
-   "at": "src/game/hud.ts:1976"
+   "at": "src/game/hud.ts:1982"
   },
   {
    "key": "<div class=\"rival soon\"><b>Через {0} дн. {1} откроется {2}</b><small>{3}. Цены ниже твоих — подумай, чем ты будешь отличаться.</small></div>",
-   "at": "src/game/hud.ts:1979"
+   "at": "src/game/hud.ts:1985"
   },
   {
    "key": "<span class=\"badge neg\">акция −{0} % до конца недели</span>",
-   "at": "src/game/hud.ts:1983"
+   "at": "src/game/hud.ts:1989"
   },
   {
    "key": "<small>Следующая акция через {0} дн.</small>",
-   "at": "src/game/hud.ts:1984"
+   "at": "src/game/hud.ts:1990"
   },
   {
    "key": "<div class=\"rival\"><div class=\"row\"><b class=\"grow\">Конкурент: {0}</b>{1}</div>\n      <small>{2}. {3}–{4}.</small>\n      <small>{5}</small>\n      <small>Сегодня у него гостей: <b data-live=\"rival-today-{6}\"></b>{7}</small></div>",
-   "at": "src/game/hud.ts:1986"
+   "at": "src/game/hud.ts:1992"
   },
   {
    "key": "<li><div class=\"grow\"><b>{0}</b>\n            <small>{1}себестоимость {2} · по вкусу {3} жителям</small></div>\n          {4}\n          <button class=\"icon\" data-action=\"dish-delete\" data-item=\"{5}\" aria-label=\"Забыть блюдо\">✕</button></li>",
-   "at": "src/game/hud.ts:2001"
+   "at": "src/game/hud.ts:2007"
   },
   {
    "key": "<button class=\"small\" data-action=\"add-item\" data-item=\"{0}\" {1}>Вернуть</button>",
-   "at": "src/game/hud.ts:2006"
-  },
-  {
-   "key": "<h4>Свои блюда · {0} из {1}</h4>",
-   "at": "src/game/hud.ts:2011"
-  },
-  {
-   "key": "<p class=\"hint-line\">Собери блюдо под вкус своих гостей: основа и до двух добавок. Вкус блюда видно сразу, а в карточках жителей — что любят они.</p>",
    "at": "src/game/hud.ts:2012"
   },
   {
+   "key": "<h4>Свои блюда · {0} из {1}</h4>",
+   "at": "src/game/hud.ts:2017"
+  },
+  {
+   "key": "<p class=\"hint-line\">Собери блюдо под вкус своих гостей: основа и до двух добавок. Вкус блюда видно сразу, а в карточках жителей — что любят они.</p>",
+   "at": "src/game/hud.ts:2018"
+  },
+  {
    "key": "Придумать блюдо",
-   "at": "src/game/hud.ts:2015"
+   "at": "src/game/hud.ts:2021"
   },
   {
    "key": "Своих блюд уже {0} — забудь одно, чтобы придумать новое",
-   "at": "src/game/hud.ts:2015"
+   "at": "src/game/hud.ts:2021"
   },
   {
    "key": "Закрыть",
-   "at": "src/game/hud.ts:2024"
+   "at": "src/game/hud.ts:2030"
   },
   {
    "key": "Такое блюдо уже есть",
-   "at": "src/game/hud.ts:2063"
-  },
-  {
-   "key": "Нужна покупка: {0}",
-   "at": "src/game/hud.ts:2065"
-  },
-  {
-   "key": "В меню нет места — убери позицию",
-   "at": "src/game/hud.ts:2067"
-  },
-  {
-   "key": "\n        <small>Добавки · до {0}</small>\n        <div class=\"chips\">{1}</div>\n        <div class=\"profile\">{2}</div>\n        <p class=\"hint-line\">По вкусу <b>{3}</b> жителям из {4}{5}.</p>\n        <small>Себестоимость {6}{7}</small>\n        <input class=\"dish-name\" data-action=\"dish-name\" maxlength=\"{8}\" value=\"{9}\" aria-label=\"Название блюда\" enterkeyhint=\"done\" />\n        <div class=\"row\">\n          <span class=\"grow\">Цена</span>\n          <div class=\"stepper\">\n            <button data-action=\"dish-price-down\" aria-label=\"Дешевле\">−</button>\n            <span>{10}</span>\n            <button data-action=\"dish-price-up\" aria-label=\"Дороже\">+</button>\n          </div>\n        </div>\n        {11}\n        <button class=\"primary\" data-action=\"dish-create\" {12}>{13}</button>",
    "at": "src/game/hud.ts:2069"
   },
   {
-   "key": ", больше всего {0}",
+   "key": "Нужна покупка: {0}",
+   "at": "src/game/hud.ts:2071"
+  },
+  {
+   "key": "В меню нет места — убери позицию",
    "at": "src/game/hud.ts:2073"
   },
   {
+   "key": "\n        <small>Добавки · до {0}</small>\n        <div class=\"chips\">{1}</div>\n        <div class=\"profile\">{2}</div>\n        <p class=\"hint-line\">По вкусу <b>{3}</b> жителям из {4}{5}.</p>\n        <small>Себестоимость {6}{7}</small>\n        <input class=\"dish-name\" data-action=\"dish-name\" maxlength=\"{8}\" value=\"{9}\" aria-label=\"Название блюда\" enterkeyhint=\"done\" />\n        <div class=\"row\">\n          <span class=\"grow\">Цена</span>\n          <div class=\"stepper\">\n            <button data-action=\"dish-price-down\" aria-label=\"Дешевле\">−</button>\n            <span>{10}</span>\n            <button data-action=\"dish-price-up\" aria-label=\"Дороже\">+</button>\n          </div>\n        </div>\n        {11}\n        <button class=\"primary\" data-action=\"dish-create\" {12}>{13}</button>",
+   "at": "src/game/hud.ts:2075"
+  },
+  {
+   "key": ", больше всего {0}",
+   "at": "src/game/hud.ts:2079"
+  },
+  {
    "key": " · готовится на {0} мин дольше",
-   "at": "src/game/hud.ts:2074"
+   "at": "src/game/hud.ts:2080"
   },
   {
    "key": "<small>{0} — на складе нет. Закажу по 15 порций, привезут утром</small>",
-   "at": "src/game/hud.ts:2084"
+   "at": "src/game/hud.ts:2090"
   },
   {
    "key": "Добавить в меню",
-   "at": "src/game/hud.ts:2085"
+   "at": "src/game/hud.ts:2091"
   },
   {
    "key": "<div class=\"dish-builder\">\n        <small>Основа</small>\n        <div class=\"chips\">{0}</div>\n        {1}\n        <button class=\"secondary\" data-action=\"dish-close\">Отмена</button>\n      </div>",
-   "at": "src/game/hud.ts:2087"
+   "at": "src/game/hud.ts:2093"
   },
   {
    "key": "категория",
-   "at": "src/game/hud.ts:2118"
-  },
-  {
-   "key": "категории",
-   "at": "src/game/hud.ts:2118"
-  },
-  {
-   "key": "категорий",
-   "at": "src/game/hud.ts:2118"
-  },
-  {
-   "key": "Где в категории 3+ позиции, за ней заходят охотнее (+{0} %) — есть из чего выбрать.",
-   "at": "src/game/hud.ts:2120"
-  },
-  {
-   "key": "{0} {1} в меню: стойка работает медленнее на {2} % — каждая категория сверх трёх добавляет {3} %.",
-   "at": "src/game/hud.ts:2123"
-  },
-  {
-   "key": "{0} {1} в меню — это специализация: за ними идут именно к вам (+{2} %), руки набиты — обслуживание быстрее с 7 до 20, а довольные гости чаще советуют знакомым. Четвёртая категория снимет специализацию и замедлит стойку.",
    "at": "src/game/hud.ts:2124"
   },
   {
+   "key": "категории",
+   "at": "src/game/hud.ts:2124"
+  },
+  {
+   "key": "категорий",
+   "at": "src/game/hud.ts:2124"
+  },
+  {
+   "key": "Где в категории 3+ позиции, за ней заходят охотнее (+{0} %) — есть из чего выбрать.",
+   "at": "src/game/hud.ts:2126"
+  },
+  {
+   "key": "{0} {1} в меню: стойка работает медленнее на {2} % — каждая категория сверх трёх добавляет {3} %.",
+   "at": "src/game/hud.ts:2129"
+  },
+  {
+   "key": "{0} {1} в меню — это специализация: за ними идут именно к вам (+{2} %), руки набиты — обслуживание быстрее с 7 до 20, а довольные гости чаще советуют знакомым. Четвёртая категория снимет специализацию и замедлит стойку.",
+   "at": "src/game/hud.ts:2130"
+  },
+  {
    "key": "<small>Ты стоишь за стойкой в первой точке. Здесь работают только бариста: найми их на все часы работы.</small>",
-   "at": "src/game/hud.ts:2135"
+   "at": "src/game/hud.ts:2141"
   },
   {
    "key": "{0} мин на гостя",
-   "at": "src/game/hud.ts:2136"
+   "at": "src/game/hud.ts:2142"
   },
   {
    "key": "с",
-   "at": "src/game/hud.ts:2142"
+   "at": "src/game/hud.ts:2148"
   },
   {
    "key": "до",
-   "at": "src/game/hud.ts:2142"
+   "at": "src/game/hud.ts:2148"
   },
   {
    "key": " ночи",
-   "at": "src/game/hud.ts:2143"
+   "at": "src/game/hud.ts:2149"
   },
   {
    "key": "<small>Пока персонала нет, ты за стойкой всё время работы — отдельные часы не нужны.</small>",
-   "at": "src/game/hud.ts:2153"
+   "at": "src/game/hud.ts:2159"
   },
   {
    "key": "<small>Ты и так стоишь за стойкой весь день — добавить часы некуда.</small>",
-   "at": "src/game/hud.ts:2154"
-  },
-  {
-   "key": "<small>Твои часы вместе с персоналом — в пик две стойки вместо одной:</small>\n          <div class=\"chips\">{0}</div>\n          <div class=\"row hours staff-hours\">{1}<span>—</span>{2}\n          <button class=\"small ghost\" data-action=\"owner-off\">Убрать</button></div>",
-   "at": "src/game/hud.ts:2156"
-  },
-  {
-   "key": "<div class=\"row\"><small class=\"grow\">Встань за стойку вместе с персоналом в час пик — две стойки вместо одной.</small>\n          <button class=\"small\" data-action=\"owner-on\">Добавить часы</button></div>",
    "at": "src/game/hud.ts:2160"
   },
   {
-   "key": "<ul class=\"menu staff\"><li class=\"staff-card owner\">\n      <div class=\"row\"><div class=\"grow\"><b>Ты · владелец</b><small data-live=\"owner-status\"></small></div></div>\n      <small>Бесплатно, {0}, не больше {1} ч в день. {2}</small>\n      <p class=\"hint-line\">Сегодня за стойкой: <b data-live=\"owner-hours\"></b> из {3} ч</p>\n      {4}\n    </li></ul>",
+   "key": "<small>Твои часы вместе с персоналом — в пик две стойки вместо одной:</small>\n          <div class=\"chips\">{0}</div>\n          <div class=\"row hours staff-hours\">{1}<span>—</span>{2}\n          <button class=\"small ghost\" data-action=\"owner-off\">Убрать</button></div>",
    "at": "src/game/hud.ts:2162"
   },
   {
+   "key": "<div class=\"row\"><small class=\"grow\">Встань за стойку вместе с персоналом в час пик — две стойки вместо одной.</small>\n          <button class=\"small\" data-action=\"owner-on\">Добавить часы</button></div>",
+   "at": "src/game/hud.ts:2166"
+  },
+  {
+   "key": "<ul class=\"menu staff\"><li class=\"staff-card owner\">\n      <div class=\"row\"><div class=\"grow\"><b>Ты · владелец</b><small data-live=\"owner-status\"></small></div></div>\n      <small>Бесплатно, {0}, не больше {1} ч в день. {2}</small>\n      <p class=\"hint-line\">Сегодня за стойкой: <b data-live=\"owner-hours\"></b> из {3} ч</p>\n      {4}\n    </li></ul>",
+   "at": "src/game/hud.ts:2168"
+  },
+  {
    "key": "По умолчанию — когда никого из персонала нет.",
-   "at": "src/game/hud.ts:2164"
+   "at": "src/game/hud.ts:2170"
   },
   {
    "key": "Свой бариста ушёл к конкуренту — тянет туда",
-   "at": "src/game/hud.ts:2175"
+   "at": "src/game/hud.ts:2181"
   },
   {
    "key": "<div class=\"taste\"><span>Свой бариста:</span> {0}</div>",
-   "at": "src/game/hud.ts:2178"
+   "at": "src/game/hud.ts:2184"
   },
   {
    "key": " · <span class=\"warn-text\">устала: {0} дн. без выходного</span>",
-   "at": "src/game/hud.ts:2187"
+   "at": "src/game/hud.ts:2193"
   },
   {
    "key": " · <span class=\"warn-text\">устал: {0} дн. без выходного</span>",
-   "at": "src/game/hud.ts:2187"
+   "at": "src/game/hud.ts:2193"
   },
   {
    "key": " · своих гостей {0}",
-   "at": "src/game/hud.ts:2189"
+   "at": "src/game/hud.ts:2195"
   },
   {
    "key": "<small>скорость {0} % · опыт {1} дн. · {2}/ч · {3}{4}{5}</small>",
-   "at": "src/game/hud.ts:2190"
+   "at": "src/game/hud.ts:2196"
   },
   {
    "key": "Сейчас никто не ищет работу",
-   "at": "src/game/hud.ts:2197"
-  },
-  {
-   "key": " · в будни после 14:00",
-   "at": "src/game/hud.ts:2202"
-  },
-  {
-   "key": " · до 16:00",
-   "at": "src/game/hud.ts:2202"
-  },
-  {
-   "key": "<li class=\"staff-card cand\">\n          <div class=\"row\"><div class=\"grow\"><b>{0}</b><small>{1} · {2} ({3} %){4}</small></div></div>\n          <div class=\"hire\">\n            <button class=\"small\" data-action=\"hire-c\" data-contract=\"shift\" data-item=\"{5}\">На смену · {6}</button>\n            <button class=\"small\" data-action=\"hire-c\" data-contract=\"hourly\" data-item=\"{7}\">Почасово · {8}/ч</button>\n          </div>\n        </li>",
    "at": "src/game/hud.ts:2203"
   },
   {
+   "key": " · в будни после 14:00",
+   "at": "src/game/hud.ts:2208"
+  },
+  {
+   "key": " · до 16:00",
+   "at": "src/game/hud.ts:2208"
+  },
+  {
+   "key": "<li class=\"staff-card cand\">\n          <div class=\"row\"><div class=\"grow\"><b>{0}</b><small>{1} · {2} ({3} %){4}</small></div></div>\n          <div class=\"hire\">\n            <button class=\"small\" data-action=\"hire-c\" data-contract=\"shift\" data-item=\"{5}\">На смену · {6}</button>\n            <button class=\"small\" data-action=\"hire-c\" data-contract=\"hourly\" data-item=\"{7}\">Почасово · {8}/ч</button>\n          </div>\n        </li>",
+   "at": "src/game/hud.ts:2209"
+  },
+  {
    "key": "выйдет, когда кафе откроется",
-   "at": "src/game/hud.ts:2223"
+   "at": "src/game/hud.ts:2229"
   },
   {
    "key": "отпущен до конца дня",
-   "at": "src/game/hud.ts:2225"
+   "at": "src/game/hud.ts:2231"
   },
   {
    "key": "по графику {0}–{1}",
-   "at": "src/game/hud.ts:2228"
+   "at": "src/game/hud.ts:2234"
   },
   {
    "key": "сегодня выходной",
-   "at": "src/game/hud.ts:2228"
+   "at": "src/game/hud.ts:2234"
   },
   {
    "key": "смена окончена",
-   "at": "src/game/hud.ts:2235"
+   "at": "src/game/hud.ts:2241"
   },
   {
    "key": "на смене ещё {0} ч {1} мин",
-   "at": "src/game/hud.ts:2237"
+   "at": "src/game/hud.ts:2243"
   },
   {
    "key": "выйдет к открытию",
-   "at": "src/game/hud.ts:2238"
+   "at": "src/game/hud.ts:2244"
   },
   {
    "key": "<ul class=\"week-hours staff-days\">{0}</ul>\n          <button class=\"link\" data-action=\"staff-same\" data-item=\"{1}\">Одинаково каждый день</button>",
-   "at": "src/game/hud.ts:2256"
+   "at": "src/game/hud.ts:2262"
   },
   {
    "key": "<button class=\"link\" data-action=\"staff-by-day\" data-item=\"{0}\">Свои часы по дням</button>",
-   "at": "src/game/hud.ts:2265"
+   "at": "src/game/hud.ts:2271"
   },
   {
    "key": "{0}<div class=\"row hours staff-hours\">{1}<span>—</span>{2}</div>\n           {3}\n           <div class=\"row\"><small class=\"grow\">Разовый вызов — только на сегодня, график не меняется</small>\n           <button class=\"small {4}\" data-action=\"duty\" data-item=\"{5}\">{6}</button></div>",
-   "at": "src/game/hud.ts:2268"
+   "at": "src/game/hud.ts:2274"
   },
   {
    "key": "<small>Обычные часы</small>",
-   "at": "src/game/hud.ts:2268"
+   "at": "src/game/hud.ts:2274"
   },
   {
    "key": "Отпустить сейчас",
-   "at": "src/game/hud.ts:2271"
+   "at": "src/game/hud.ts:2277"
   },
   {
    "key": "Вызвать сейчас",
-   "at": "src/game/hud.ts:2271"
+   "at": "src/game/hud.ts:2277"
   },
   {
    "key": "<li class=\"staff-card\">\n      <div class=\"row\"><div class=\"grow\"><b>{0} · {1}</b>\n        <small data-live=\"staff-{2}\"></small>{3}</div>\n        <button class=\"icon\" data-action=\"fire\" data-item=\"{4}\" aria-label=\"Уволить\">✕</button></div>\n      <div class=\"chips\">{5}</div>\n      {6}\n    </li>",
-   "at": "src/game/hud.ts:2273"
+   "at": "src/game/hud.ts:2279"
   },
   {
    "key": "Бариста {0}",
-   "at": "src/game/hud.ts:2274"
+   "at": "src/game/hud.ts:2280"
   },
   {
    "key": "на смене",
-   "at": "src/game/hud.ts:2274"
+   "at": "src/game/hud.ts:2280"
   },
   {
    "key": "почасово",
-   "at": "src/game/hud.ts:2274"
+   "at": "src/game/hud.ts:2280"
   },
   {
    "key": "<p class=\"first-week\">Первая неделя почти всегда в минусе: вывеска, реклама и стартовые закупки — это вложения в известность. Смотри не на итог, а растёт ли число гостей и тех, кто о тебе знает.</p>",
-   "at": "src/game/hud.ts:2286"
+   "at": "src/game/hud.ts:2292"
   },
   {
    "key": "<div class=\"other-point\"><span>{0} {1}: сегодня {2} {3}, выручка {4}</span><button class=\"small secondary\" data-action=\"point\" data-item=\"{5}:{6}\">Перейти</button></div>",
-   "at": "src/game/hud.ts:2296"
+   "at": "src/game/hud.ts:2302"
   },
   {
    "key": "Нет",
-   "at": "src/game/hud.ts:2310"
+   "at": "src/game/hud.ts:2316"
   },
   {
    "key": "18:00 −30 %",
-   "at": "src/game/hud.ts:2311"
+   "at": "src/game/hud.ts:2317"
   },
   {
    "key": "19:00 −30 %",
-   "at": "src/game/hud.ts:2312"
+   "at": "src/game/hud.ts:2318"
   },
   {
    "key": "19:00 −50 %",
-   "at": "src/game/hud.ts:2313"
+   "at": "src/game/hud.ts:2319"
   },
   {
    "key": "20:00 −50 %",
-   "at": "src/game/hud.ts:2314"
+   "at": "src/game/hud.ts:2320"
   },
   {
    "key": "Печь стоит: в пекарне нет своего человека. Найми во вкладке «Персонал».",
-   "at": "src/game/hud.ts:2321"
+   "at": "src/game/hud.ts:2327"
   },
   {
    "key": "<div class=\"bakery-block\">\n      <div class=\"stack-line\"><span>🥖 Печь: утром {0}, днём {1} из {2}{3}</span><div class=\"row\"><button class=\"small secondary\" data-action=\"tab\" data-item=\"production\">Производство</button></div></div>\n      {4}\n      <h5>Уценка своей выпечки вечером</h5>\n      <div class=\"chips\">{5}</div>\n      <small>Что не продали к ночи, станет вчерашним: утром его можно отвезти в «Продукты» дешевле или списать.</small>\n    </div>",
-   "at": "src/game/hud.ts:2322"
+   "at": "src/game/hud.ts:2328"
   },
   {
    "key": ", вчера испекли {0}",
-   "at": "src/game/hud.ts:2323"
+   "at": "src/game/hud.ts:2329"
   },
   {
    "key": "<div class=\"row\"><span class=\"grow\">{0} <small>{1}/шт.</small></span>{2}</div>",
-   "at": "src/game/hud.ts:2348"
+   "at": "src/game/hud.ts:2354"
   },
   {
    "key": "<div class=\"plan-run\">\n        <div class=\"row\"><b class=\"grow\">{0}</b><small>{1}</small></div>\n        <div class=\"oven-bar\"><i style=\"width:{2}%\"></i></div>\n        <small>Печь: {3} из {4}. Сырьё на закладку — {5}</small>\n        {6}\n      </div>",
-   "at": "src/game/hud.ts:2351"
+   "at": "src/game/hud.ts:2357"
   },
   {
    "key": "испечено",
-   "at": "src/game/hud.ts:2352"
+   "at": "src/game/hud.ts:2358"
   },
   {
    "key": "ещё не пекли",
-   "at": "src/game/hud.ts:2352"
+   "at": "src/game/hud.ts:2358"
   },
   {
    "key": "Печь стоит: в пекарне нет своего человека. Найми во вкладке «Персонал» — без него закладки не будет.",
-   "at": "src/game/hud.ts:2360"
+   "at": "src/game/hud.ts:2366"
   },
   {
    "key": "<li class=\"row\"><span class=\"grow\">{0}</span><b>{1}</b>&nbsp;<small>вчерашнего {2}</small></li>",
-   "at": "src/game/hud.ts:2363"
-  },
-  {
-   "key": "Вчерашнего было {0}: в «Продукты» отвезли, продали {1}.",
    "at": "src/game/hud.ts:2369"
   },
   {
+   "key": "Вчерашнего было {0}: в «Продукты» отвезли, продали {1}.",
+   "at": "src/game/hud.ts:2375"
+  },
+  {
    "key": "Вчерашнего было {0}: списали.",
-   "at": "src/game/hud.ts:2370"
-  },
-  {
-   "key": "точки докупили у поставщика {0} шт. по {1} — пеки больше круассанов",
-   "at": "src/game/hud.ts:2373"
-  },
-  {
-   "key": "в «Продукты» отвезли на {0} шт. хлеба меньше",
-   "at": "src/game/hud.ts:2374"
-  },
-  {
-   "key": "В «Продукты»: взяли {0}, продали {1}.",
    "at": "src/game/hud.ts:2376"
   },
   {
-   "key": "<h4>Вчера</h4>\n        <small>Испекли {0}. Точкам отвезли {1}{2}. {3} {4}</small>\n        {5}\n        {6}",
-   "at": "src/game/hud.ts:2378"
-  },
-  {
-   "key": ", из них днём {0}",
+   "key": "точки докупили у поставщика {0} шт. по {1} — пеки больше круассанов",
    "at": "src/game/hud.ts:2379"
   },
   {
-   "key": "Не хватило: {0}.",
+   "key": "в «Продукты» отвезли на {0} шт. хлеба меньше",
    "at": "src/game/hud.ts:2380"
   },
   {
+   "key": "В «Продукты»: взяли {0}, продали {1}.",
+   "at": "src/game/hud.ts:2382"
+  },
+  {
+   "key": "<h4>Вчера</h4>\n        <small>Испекли {0}. Точкам отвезли {1}{2}. {3} {4}</small>\n        {5}\n        {6}",
+   "at": "src/game/hud.ts:2384"
+  },
+  {
+   "key": ", из них днём {0}",
+   "at": "src/game/hud.ts:2385"
+  },
+  {
+   "key": "Не хватило: {0}.",
+   "at": "src/game/hud.ts:2386"
+  },
+  {
    "key": "Закладки не было: некому печь.",
-   "at": "src/game/hud.ts:2381"
+   "at": "src/game/hud.ts:2387"
   },
   {
    "key": "В «Продукты» по {0}",
-   "at": "src/game/hud.ts:2387"
-  },
-  {
-   "key": "Списывать",
-   "at": "src/game/hud.ts:2387"
-  },
-  {
-   "key": "<div class=\"row\"><span class=\"grow\">Вторая печь: по {0} шт. за закладку</span><button class=\"small\" data-action=\"buy-oven\" {1}>{2}</button></div>",
    "at": "src/game/hud.ts:2393"
   },
   {
+   "key": "Списывать",
+   "at": "src/game/hud.ts:2393"
+  },
+  {
+   "key": "<div class=\"row\"><span class=\"grow\">Вторая печь: по {0} шт. за закладку</span><button class=\"small\" data-action=\"buy-oven\" {1}>{2}</button></div>",
+   "at": "src/game/hud.ts:2399"
+  },
+  {
    "key": "<small>Печей две: по {0} шт. за закладку.</small>",
-   "at": "src/game/hud.ts:2394"
+   "at": "src/game/hud.ts:2400"
   },
   {
    "key": "<h4>План выпечки</h4>\n      <small>Сырьё (мука, начинка) списывается само при выпечке. Хлеб и булки после закладки идут на витрину, круассаны — в свои точки.</small>\n      {0}\n      {1}\n      {2}\n      <h4>Склад готового</h4>\n      <ul class=\"menu prod-stock\">{3}</ul>\n      <small>На витрине сейчас {4}. Ночью остаток витрины и склада становится вчерашним.</small>\n      <h4>Отгрузка</h4>\n      <h5>Свои точки</h5>\n      <small>Кафе, киоск и бистро берут выпечку по {5} вместо {6} у поставщика: в 6:00 — сколько заказали на своём складе, в 13:00 — добираем до их запаса.</small>\n      <button class=\"small{7}\" data-action=\"supply\">{8}</button>\n      <h5>Хлеб в «Продукты»</h5>\n      <div class=\"row\"><span class=\"grow\">Каждое утро в 7:00</span><button class=\"icon\" data-action=\"wholesale\" data-item=\"-5\" aria-label=\"−\">−</button><b class=\"qty\">{9}</b><button class=\"icon\" data-action=\"wholesale\" data-item=\"5\" aria-label=\"+\">+</button></div>\n      <small>Магазин платит по {10} за проданный хлеб, непроданное возвращает. Берётся из утренней закладки, остальной хлеб — на витрину.</small>\n      <h5>Вчерашнее</h5>\n      <div class=\"chips\">{11}</div>\n      {12}",
-   "at": "src/game/hud.ts:2395"
+   "at": "src/game/hud.ts:2401"
   },
   {
    "key": "Возим в свои точки",
-   "at": "src/game/hud.ts:2406"
+   "at": "src/game/hud.ts:2412"
   },
   {
    "key": "Не возим",
-   "at": "src/game/hud.ts:2406"
+   "at": "src/game/hud.ts:2412"
   },
   {
    "key": " · срывов {0} из {1}",
-   "at": "src/game/hud.ts:2420"
+   "at": "src/game/hud.ts:2426"
   },
   {
    "key": "<p class=\"hint-line\">🤝 Договор с «Севером»: {0} × {1} в будни к 11:00, осталось заказов: {2}{3}. В 11:00 кафе должно быть открыто.</p>",
-   "at": "src/game/hud.ts:2421"
+   "at": "src/game/hud.ts:2427"
   },
   {
-   "key": "<li><div class=\"grow\"><b>{0}</b><small>{1}</small></div><b class=\"pct\">{2} %</b><button class=\"small{3}\" data-action=\"civic-vote\" data-item=\"{4}\">{5}</button></li>",
+   "key": "голосование: {0}",
    "at": "src/game/hud.ts:2437"
   },
   {
-   "key": "✓ Твой голос",
-   "at": "src/game/hud.ts:2437"
+   "key": "строится {0}",
+   "at": "src/game/hud.ts:2439"
   },
   {
-   "key": "Голосовать",
-   "at": "src/game/hud.ts:2437"
+   "key": "сделано: {0}",
+   "at": "src/game/hud.ts:2441"
   },
   {
-   "key": "<div class=\"civic\"><h4>🏛️ Мэрия спрашивает жителей · ещё {0} дн.</h4><small>Проголосовали {1} из {2}. Твой голос весит как {3} жителей: решает, когда мнения разделились.</small><ul class=\"civic-list\">{4}</ul></div>",
-   "at": "src/game/hud.ts:2440"
-  },
-  {
-   "key": "<p class=\"hint-line\">🚧 Стройка: {0}. Откроется через {1} дн.</p>",
+   "key": "первое голосование через {0} дн.",
    "at": "src/game/hud.ts:2442"
   },
   {
-   "key": "<p class=\"hint-line\">🏛️ Сделано в районе: {0}. Следующее голосование через {1} дн.</p>",
-   "at": "src/game/hud.ts:2444"
+   "key": "<li><div class=\"grow\"><b>{0}</b><small>{1}</small></div><b class=\"pct\">{2} %</b><button class=\"small{3}\" data-action=\"civic-vote\" data-item=\"{4}\">{5}</button></li>",
+   "at": "src/game/hud.ts:2461"
   },
   {
-   "key": "<button class=\"small\" data-action=\"move-yes\">Да, переезжаем</button><button class=\"small secondary\" data-action=\"move-no\">Отмена</button>",
-   "at": "src/game/hud.ts:2458"
+   "key": "✓ Твой голос",
+   "at": "src/game/hud.ts:2461"
   },
   {
-   "key": "<button class=\"small secondary\" data-action=\"move-ask\" {0}>Переехать</button>",
-   "at": "src/game/hud.ts:2459"
+   "key": "Голосовать",
+   "at": "src/game/hud.ts:2461"
   },
   {
-   "key": "<div class=\"hint-line move-offer\"><small>🚚 Можно переехать: {0}. Аренда {1} в день вместо {2}, переезд {3}. Мимо ходят другие люди, а постоянные гости теряют половину привязанности.</small><div class=\"row\">{4}</div></div>",
-   "at": "src/game/hud.ts:2460"
+   "key": "<div class=\"civic\"><h4>🏛️ Мэрия спрашивает жителей · ещё {0} дн.</h4><small>Проголосовали {1} из {2}. Твой голос весит как {3} жителей: решает, когда мнения разделились.</small><ul class=\"civic-list\">{4}</ul></div>",
+   "at": "src/game/hud.ts:2464"
   },
   {
-   "key": "🗣️ Недовольные пожаловались знакомым: {0}. Те зайдут к вам неохотнее, пока не убедятся сами",
+   "key": "<p class=\"hint-line\">🚧 Стройка: {0}. Откроется через {1} дн.</p>",
    "at": "src/game/hud.ts:2466"
   },
   {
-   "key": "🧳 На улицу переехали новые жители: {0}. О вас они пока не знают",
-   "at": "src/game/hud.ts:2467"
-  },
-  {
-   "key": "💼 Кто-то сменил работу: теперь ходит другой дорогой",
+   "key": "<p class=\"hint-line\">🏛️ Сделано в районе: {0}. Следующее голосование через {1} дн.</p>",
    "at": "src/game/hud.ts:2468"
   },
   {
+   "key": "<button class=\"small\" data-action=\"move-yes\">Да, переезжаем</button><button class=\"small secondary\" data-action=\"move-no\">Отмена</button>",
+   "at": "src/game/hud.ts:2482"
+  },
+  {
+   "key": "<button class=\"small secondary\" data-action=\"move-ask\" {0}>Переехать</button>",
+   "at": "src/game/hud.ts:2483"
+  },
+  {
+   "key": "<div class=\"hint-line move-offer\"><small>🚚 Можно переехать: {0}. Аренда {1} в день вместо {2}, переезд {3}. Мимо ходят другие люди, а постоянные гости теряют половину привязанности.</small><div class=\"row\">{4}</div></div>",
+   "at": "src/game/hud.ts:2484"
+  },
+  {
+   "key": "🗣️ Недовольные пожаловались знакомым: {0}. Те зайдут к вам неохотнее, пока не убедятся сами",
+   "at": "src/game/hud.ts:2490"
+  },
+  {
+   "key": "🧳 На улицу переехали новые жители: {0}. О вас они пока не знают",
+   "at": "src/game/hud.ts:2491"
+  },
+  {
+   "key": "💼 Кто-то сменил работу: теперь ходит другой дорогой",
+   "at": "src/game/hud.ts:2492"
+  },
+  {
    "key": "<div class=\"row hint-line\"><span class=\"grow\">🔑 Держишь пустое помещение: {0} в день{1}</span><button class=\"small\" data-action=\"slot-release\">Отпустить</button></div>",
-   "at": "src/game/hud.ts:2478"
+   "at": "src/game/hud.ts:2502"
   },
   {
    "key": ". Можно сделать там второй зал — вкладка «Зал»",
-   "at": "src/game/hud.ts:2478"
+   "at": "src/game/hud.ts:2502"
   },
   {
    "key": "<div class=\"row hint-line\"><span class=\"grow\">🛋️ Второй зал: аренда {0} в день</span><button class=\"small\" data-action=\"slot-release\">Закрыть</button></div>",
-   "at": "src/game/hud.ts:2480"
+   "at": "src/game/hud.ts:2504"
   },
   {
    "key": "<p class=\"hint-line\">🏛️ Торги за помещение: итоги через {0} дн. Против тебя — {1}</p>",
-   "at": "src/game/hud.ts:2485"
+   "at": "src/game/hud.ts:2509"
   },
   {
    "key": "<p class=\"hint-line\">🏚️ Через {0} дн. в свободном помещении откроется {1}</p>",
-   "at": "src/game/hud.ts:2486"
+   "at": "src/game/hud.ts:2510"
   },
   {
    "key": "<div class=\"row hint-line\"><span class=\"grow\">🏠 Помещение твоё: налог на имущество {0} в день, аренды нет</span>{1}</div>",
-   "at": "src/game/hud.ts:2498"
+   "at": "src/game/hud.ts:2522"
   },
   {
    "key": "<button class=\"small\" data-action=\"premises-sell\">Да, продать (−{0})</button>",
-   "at": "src/game/hud.ts:2500"
+   "at": "src/game/hud.ts:2524"
   },
   {
    "key": "<button class=\"small secondary\" data-action=\"premises-sell-ask\">Продать за {0}</button>",
-   "at": "src/game/hud.ts:2501"
+   "at": "src/game/hud.ts:2525"
   },
   {
    "key": "на 12 недель",
-   "at": "src/game/hud.ts:2505"
+   "at": "src/game/hud.ts:2529"
   },
   {
    "key": "помесячно",
-   "at": "src/game/hud.ts:2505"
+   "at": "src/game/hud.ts:2529"
   },
   {
    "key": " · договорились: {0}",
-   "at": "src/game/hud.ts:2507"
-  },
-  {
-   "key": "12 недель",
-   "at": "src/game/hud.ts:2507"
-  },
-  {
-   "key": "4 недели",
-   "at": "src/game/hud.ts:2507"
-  },
-  {
-   "key": "<p class=\"hint-line\"><small>Выкупить помещение можно будет через {0} дн., после первого срока аренды: {1}, потом только налог {2} в день.</small></p>",
-   "at": "src/game/hud.ts:2515"
-  },
-  {
-   "key": "<div class=\"row hint-line\"><small class=\"grow\">Выкупить помещение: {0}, потом только налог {1} в день. Окупится примерно за {2} дн.</small><button class=\"small\" data-action=\"premises-buy\" {3}>{4}</button></div>",
-   "at": "src/game/hud.ts:2516"
-  },
-  {
-   "key": "Выкупить",
-   "at": "src/game/hud.ts:2516"
-  },
-  {
-   "key": "<p class=\"hint-line\">🔑 Аренда {0} в день, {1}, ещё {2} дн. · {3}{4}</p>{5}",
-   "at": "src/game/hud.ts:2517"
-  },
-  {
-   "key": "хозяин улицы {0}",
-   "at": "src/game/hud.ts:2517"
-  },
-  {
-   "key": " · ждём оплату {0}",
    "at": "src/game/hud.ts:2531"
   },
   {
-   "key": "<li>{0}: {1} в будни к {2} · осталось заказов {3} · доверие {4} из 100{5}</li>",
-   "at": "src/game/hud.ts:2535"
+   "key": "12 недель",
+   "at": "src/game/hud.ts:2531"
   },
   {
-   "key": "<li>{0}: снова обратится через {1} дн.{2}</li>",
-   "at": "src/game/hud.ts:2537"
+   "key": "4 недели",
+   "at": "src/game/hud.ts:2531"
   },
   {
-   "key": "<li>{0}: о тебе знают {1} % сотрудников, договор предложат от {2} %{3}</li>",
+   "key": "<p class=\"hint-line\"><small>Выкупить помещение можно будет через {0} дн., после первого срока аренды: {1}, потом только налог {2} в день.</small></p>",
    "at": "src/game/hud.ts:2539"
   },
   {
-   "key": "Клиенты района",
+   "key": "<div class=\"row hint-line\"><small class=\"grow\">Выкупить помещение: {0}, потом только налог {1} в день. Окупится примерно за {2} дн.</small><button class=\"small\" data-action=\"premises-buy\" {3}>{4}</button></div>",
+   "at": "src/game/hud.ts:2540"
+  },
+  {
+   "key": "Выкупить",
+   "at": "src/game/hud.ts:2540"
+  },
+  {
+   "key": "<p class=\"hint-line\">🔑 Аренда {0} в день, {1}, ещё {2} дн. · {3}{4}</p>{5}",
    "at": "src/game/hud.ts:2541"
   },
   {
+   "key": "хозяин улицы {0}",
+   "at": "src/game/hud.ts:2541"
+  },
+  {
+   "key": " · ждём оплату {0}",
+   "at": "src/game/hud.ts:2555"
+  },
+  {
+   "key": "<li>{0}: {1} в будни к {2} · осталось заказов {3} · доверие {4} из 100{5}</li>",
+   "at": "src/game/hud.ts:2559"
+  },
+  {
+   "key": "<li>{0}: снова обратится через {1} дн.{2}</li>",
+   "at": "src/game/hud.ts:2561"
+  },
+  {
+   "key": "<li>{0}: о тебе знают {1} % сотрудников, договор предложат от {2} %{3}</li>",
+   "at": "src/game/hud.ts:2563"
+  },
+  {
+   "key": "Клиенты района",
+   "at": "src/game/hud.ts:2565"
+  },
+  {
    "key": "🧾 На этой неделе придёт санитарная проверка. К ней всё готово.",
-   "at": "src/game/hud.ts:2550"
-  },
-  {
-   "key": "🧾 На этой неделе придёт санитарная проверка. Вы решили не готовиться.",
-   "at": "src/game/hud.ts:2550"
-  },
-  {
-   "key": "🚜 Договор с фермой: {0} дешевле ещё {1} дн. Сэкономили {2}{3}.",
-   "at": "src/game/hud.ts:2554"
-  },
-  {
-   "key": ", потеряли на испорченном {0}",
-   "at": "src/game/hud.ts:2554"
-  },
-  {
-   "key": "<div class=\"chronicle\"><div class=\"chronicle-head\"><b>{0}</b><small>неделя {1}</small></div><ul>{2}</ul></div>",
    "at": "src/game/hud.ts:2574"
   },
   {
+   "key": "🧾 На этой неделе придёт санитарная проверка. Вы решили не готовиться.",
+   "at": "src/game/hud.ts:2574"
+  },
+  {
+   "key": "🚜 Договор с фермой: {0} дешевле ещё {1} дн. Сэкономили {2}{3}.",
+   "at": "src/game/hud.ts:2578"
+  },
+  {
+   "key": ", потеряли на испорченном {0}",
+   "at": "src/game/hud.ts:2578"
+  },
+  {
+   "key": "<div class=\"chronicle\"><div class=\"chronicle-head\"><b>{0}</b><small>неделя {1}</small></div><ul>{2}</ul></div>",
+   "at": "src/game/hud.ts:2598"
+  },
+  {
    "key": "<div class=\"chronicle teaser\"><div class=\"chronicle-head\"><b>📰 {0}</b><small>вышел свежий номер</small></div>\n        <p>{1} {2}</p>\n        <button class=\"secondary small\" data-action=\"chronicle\" data-item=\"{3}\">Читать</button></div>",
-   "at": "src/game/hud.ts:2585"
+   "at": "src/game/hud.ts:2609"
   },
   {
    "key": "<p class=\"first-week\">🎆 Сегодня 31 декабря: с 16:00 народ пойдёт посидеть и отметить. Запаси горячее и выпечку, работай допоздна.</p>",
-   "at": "src/game/hud.ts:2594"
+   "at": "src/game/hud.ts:2618"
   },
   {
    "key": "<p class=\"first-week\">🥂 1 января: до полудня город отсыпается, а к вечеру выходит гулять к ёлке. Открываться рано смысла мало.</p>",
-   "at": "src/game/hud.ts:2596"
+   "at": "src/game/hud.ts:2620"
   },
   {
    "key": "<div class=\"event-banner\"><span>{0}</span><div class=\"grow\"><b>{1}</b><small>Ждёт решения до конца дня</small></div>\n      <button class=\"small\" data-action=\"event\">Решить</button></div>",
-   "at": "src/game/hud.ts:2605"
+   "at": "src/game/hud.ts:2629"
   },
   {
    "key": "<li class=\"face\" data-action=\"face\" data-item=\"{0}\">\n          {1}\n          <div class=\"grow\"><b>{2}</b><small>{3} · любит: {4}</small></div>\n          <span class=\"badge {5}\">{6}</span>\n        </li>",
-   "at": "src/game/hud.ts:2617"
+   "at": "src/game/hud.ts:2641"
   },
   {
    "key": "<h4>Знакомые лица</h4>\n      <small>Шесть жителей, за которыми видно, как к тебе привыкают. На карте — со звёздочкой, золотой у постоянных.</small>\n      <ul class=\"menu faces\">{0}</ul>",
-   "at": "src/game/hud.ts:2624"
+   "at": "src/game/hud.ts:2648"
   },
   {
    "key": "<span class=\"badge on\">день {0}</span>",
-   "at": "src/game/hud.ts:2647"
-  },
-  {
-   "key": "{0} из {1}",
-   "at": "src/game/hud.ts:2649"
-  },
-  {
-   "key": " · открывает: {0}",
-   "at": "src/game/hud.ts:2657"
-  },
-  {
-   "key": "<span class=\"badge on\">установлено</span>",
-   "at": "src/game/hud.ts:2666"
-  },
-  {
-   "key": "<small class=\"lock\">Откроется после вехи «{0}»</small>",
    "at": "src/game/hud.ts:2671"
   },
   {
-   "key": "Купить за {0}",
+   "key": "{0} из {1}",
    "at": "src/game/hud.ts:2673"
   },
   {
+   "key": " · открывает: {0}",
+   "at": "src/game/hud.ts:2681"
+  },
+  {
+   "key": "<span class=\"badge on\">установлено</span>",
+   "at": "src/game/hud.ts:2690"
+  },
+  {
+   "key": "<small class=\"lock\">Откроется после вехи «{0}»</small>",
+   "at": "src/game/hud.ts:2695"
+  },
+  {
+   "key": "Купить за {0}",
+   "at": "src/game/hud.ts:2697"
+  },
+  {
    "key": "\n      <h4>Вехи первой точки · {0} из {1}</h4>\n      <ul class=\"menu milestones\">{2}</ul>\n      <h4>Улучшения</h4>\n      {3}\n      {4}",
-   "at": "src/game/hud.ts:2678"
+   "at": "src/game/hud.ts:2702"
   },
   {
    "key": "<small>Улучшения киоска — во вкладке «Стойка»: там видно, где что стоит.</small>\n             <button class=\"secondary\" data-action=\"tab\" data-item=\"stand\">Открыть стойку</button>",
-   "at": "src/game/hud.ts:2684"
+   "at": "src/game/hud.ts:2708"
   },
   {
    "key": "<small>Покупаются один раз и меняют возможности заведения. Это вложение: в прибыль дня не входит, но из кассы уходит.</small>\n      <ul class=\"menu upgrades\">{0}</ul>",
-   "at": "src/game/hud.ts:2686"
-  },
-  {
-   "key": "<h4 id=\"loan\">Кредит</h4><small>Помощь, чтобы пережить трудную неделю или вложиться в рост. Один кредит за раз, проценты — расход дня.</small>",
-   "at": "src/game/hud.ts:2696"
-  },
-  {
-   "key": "{0}<div class=\"loan on\">\n          <div class=\"row\"><b class=\"grow\">{1} · {2}</b><span class=\"badge\">{3} из {4} нед.</span></div>\n          <small>Осталось вернуть {5}. Следующий платёж {6} (из них проценты {7}) — в конце дня {8}.{9}</small>\n          <button class=\"small\" data-action=\"loan-repay\" {10}>{11}</button>\n        </div>",
-   "at": "src/game/hud.ts:2701"
-  },
-  {
-   "key": " Просрочек: {0} — каждая добавляет штраф к долгу.",
-   "at": "src/game/hud.ts:2704"
-  },
-  {
-   "key": "На досрочное погашение нужно {0}",
-   "at": "src/game/hud.ts:2706"
-  },
-  {
-   "key": "Погасить досрочно · {0}",
-   "at": "src/game/hud.ts:2706"
-  },
-  {
-   "key": "{0} дн.",
    "at": "src/game/hud.ts:2710"
   },
   {
+   "key": "<h4 id=\"loan\">Кредит</h4><small>Помощь, чтобы пережить трудную неделю или вложиться в рост. Один кредит за раз, проценты — расход дня.</small>",
+   "at": "src/game/hud.ts:2720"
+  },
+  {
+   "key": "{0}<div class=\"loan on\">\n          <div class=\"row\"><b class=\"grow\">{1} · {2}</b><span class=\"badge\">{3} из {4} нед.</span></div>\n          <small>Осталось вернуть {5}. Следующий платёж {6} (из них проценты {7}) — в конце дня {8}.{9}</small>\n          <button class=\"small\" data-action=\"loan-repay\" {10}>{11}</button>\n        </div>",
+   "at": "src/game/hud.ts:2725"
+  },
+  {
+   "key": " Просрочек: {0} — каждая добавляет штраф к долгу.",
+   "at": "src/game/hud.ts:2728"
+  },
+  {
+   "key": "На досрочное погашение нужно {0}",
+   "at": "src/game/hud.ts:2730"
+  },
+  {
+   "key": "Погасить досрочно · {0}",
+   "at": "src/game/hud.ts:2730"
+  },
+  {
+   "key": "{0} дн.",
+   "at": "src/game/hud.ts:2734"
+  },
+  {
    "key": "Точка работает меньше трёх дней — пока не видно, хватит ли прибыли на платежи.",
-   "at": "src/game/hud.ts:2713"
-  },
-  {
-   "key": "За последние {0} точка заработала <b>{1}</b>{2}",
-   "at": "src/game/hud.ts:2715"
-  },
-  {
-   "key": ", а {0} ушло во вложения. Кредит поможет пережить разрыв, пока они окупаются.",
-   "at": "src/game/hud.ts:2716"
-  },
-  {
-   "key": " — платить есть из чего.",
-   "at": "src/game/hud.ts:2716"
-  },
-  {
-   "key": "За последние {0} точка сама в минусе: <b>{1}</b>. Кредит отложит закрытие, но не исправит его — сначала посмотри в отчёте, почему гости не заходят.",
-   "at": "src/game/hud.ts:2718"
-  },
-  {
-   "key": "{0} нед., {1} % в неделю",
-   "at": "src/game/hud.ts:2724"
-  },
-  {
-   "key": "Сумма зависит от истории: недели в плюсе, вехи, платежи вовремя.",
-   "at": "src/game/hud.ts:2725"
-  },
-  {
-   "key": "Даёт сразу и всем, но дорого. Не больше {0} раз за игру, просрочка — штраф 10 % долга.",
-   "at": "src/game/hud.ts:2725"
-  },
-  {
-   "key": "<small>При прибыли как за последнюю неделю после платежа останется {0} в неделю.</small>",
    "at": "src/game/hud.ts:2737"
   },
   {
-   "key": "Платёж {0} в неделю больше недельной прибыли ({1}) — платить придётся из кассы",
-   "at": "src/game/hud.ts:2738"
-  },
-  {
-   "key": "<li class=\"loan\"><div class=\"row\"><b class=\"grow\">{0}</b><span class=\"badge\">{1}</span></div>\n            <small>{2} Сейчас дадут до {3}.</small>\n            <div class=\"row\"><span class=\"grow\">Сумма</span><div class=\"stepper\">\n              <button data-action=\"loan-down\" data-item=\"{4}\" aria-label=\"Меньше\">−</button><span>{5}</span>\n              <button data-action=\"loan-up\" data-item=\"{6}\" aria-label=\"Больше\">+</button></div></div>\n            <small>Вернёшь {7}: {8} {9} по {10}, переплата {11}.</small>\n            {12}\n            <button class=\"small\" data-action=\"loan-take\" data-item=\"{13}\">Взять {14}</button></li>",
+   "key": "За последние {0} точка заработала <b>{1}</b>{2}",
    "at": "src/game/hud.ts:2739"
   },
   {
+   "key": ", а {0} ушло во вложения. Кредит поможет пережить разрыв, пока они окупаются.",
+   "at": "src/game/hud.ts:2740"
+  },
+  {
+   "key": " — платить есть из чего.",
+   "at": "src/game/hud.ts:2740"
+  },
+  {
+   "key": "За последние {0} точка сама в минусе: <b>{1}</b>. Кредит отложит закрытие, но не исправит его — сначала посмотри в отчёте, почему гости не заходят.",
+   "at": "src/game/hud.ts:2742"
+  },
+  {
+   "key": "{0} нед., {1} % в неделю",
+   "at": "src/game/hud.ts:2748"
+  },
+  {
+   "key": "Сумма зависит от истории: недели в плюсе, вехи, платежи вовремя.",
+   "at": "src/game/hud.ts:2749"
+  },
+  {
+   "key": "Даёт сразу и всем, но дорого. Не больше {0} раз за игру, просрочка — штраф 10 % долга.",
+   "at": "src/game/hud.ts:2749"
+  },
+  {
+   "key": "<small>При прибыли как за последнюю неделю после платежа останется {0} в неделю.</small>",
+   "at": "src/game/hud.ts:2761"
+  },
+  {
+   "key": "Платёж {0} в неделю больше недельной прибыли ({1}) — платить придётся из кассы",
+   "at": "src/game/hud.ts:2762"
+  },
+  {
+   "key": "<li class=\"loan\"><div class=\"row\"><b class=\"grow\">{0}</b><span class=\"badge\">{1}</span></div>\n            <small>{2} Сейчас дадут до {3}.</small>\n            <div class=\"row\"><span class=\"grow\">Сумма</span><div class=\"stepper\">\n              <button data-action=\"loan-down\" data-item=\"{4}\" aria-label=\"Меньше\">−</button><span>{5}</span>\n              <button data-action=\"loan-up\" data-item=\"{6}\" aria-label=\"Больше\">+</button></div></div>\n            <small>Вернёшь {7}: {8} {9} по {10}, переплата {11}.</small>\n            {12}\n            <button class=\"small\" data-action=\"loan-take\" data-item=\"{13}\">Взять {14}</button></li>",
+   "at": "src/game/hud.ts:2763"
+  },
+  {
    "key": "платежа",
-   "at": "src/game/hud.ts:2744"
+   "at": "src/game/hud.ts:2768"
   },
   {
    "key": "платежей",
-   "at": "src/game/hud.ts:2744"
+   "at": "src/game/hud.ts:2768"
   },
   {
    "key": "сегодня",
-   "at": "src/game/hud.ts:2760"
+   "at": "src/game/hud.ts:2784"
   },
   {
    "key": "день {0}",
-   "at": "src/game/hud.ts:2760"
+   "at": "src/game/hud.ts:2784"
   },
   {
    "key": "не {0}: {1}",
-   "at": "src/game/hud.ts:2763"
+   "at": "src/game/hud.ts:2787"
   },
   {
    "key": "зашла",
-   "at": "src/game/hud.ts:2763"
+   "at": "src/game/hud.ts:2787"
   },
   {
    "key": "зашёл",
-   "at": "src/game/hud.ts:2763"
+   "at": "src/game/hud.ts:2787"
   },
   {
    "key": "{0}<div class=\"face-card\">\n        <div class=\"row\"><b class=\"grow\">★ {1}</b><span class=\"badge {2}\">{3}</span></div>\n        <small>Обычно берёт {4}, любимое — {5}.{6}</small>\n        {7}\n      </div>",
-   "at": "src/game/hud.ts:2773"
+   "at": "src/game/hud.ts:2797"
   },
   {
    "key": " Перестал{0} заходить: {1}.",
-   "at": "src/game/hud.ts:2776"
+   "at": "src/game/hud.ts:2800"
   },
   {
    "key": "Ещё ни разу не {0} зайти",
-   "at": "src/game/hud.ts:2778"
-  },
-  {
-   "key": "хотела",
-   "at": "src/game/hud.ts:2778"
-  },
-  {
-   "key": "хотел",
-   "at": "src/game/hud.ts:2778"
-  },
-  {
-   "key": "О кафе пока не знает",
-   "at": "src/game/hud.ts:2778"
-  },
-  {
-   "key": "выкл.",
    "at": "src/game/hud.ts:2802"
   },
   {
+   "key": "хотела",
+   "at": "src/game/hud.ts:2802"
+  },
+  {
+   "key": "хотел",
+   "at": "src/game/hud.ts:2802"
+  },
+  {
+   "key": "О кафе пока не знает",
+   "at": "src/game/hud.ts:2802"
+  },
+  {
+   "key": "выкл.",
+   "at": "src/game/hud.ts:2826"
+  },
+  {
    "key": "\n      <div class=\"aware\">\n        <div class=\"row\"><span class=\"grow\">Знают о кафе</span><b data-live=\"aware\"></b></div>\n        <div class=\"meter\"><i data-live-width=\"awarebar\"></i></div>\n        <small>Кто не знает, тот не зайдёт, даже если очень хочет кофе.</small>\n      </div>\n      <h4>Как узнают</h4>\n      <ul class=\"menu\">\n        {0}\n        {1}\n        {2}\n        {3}\n      </ul>\n    ",
-   "at": "src/game/hud.ts:2806"
-  },
-  {
-   "key": "Вывеска",
-   "at": "src/game/hud.ts:2815"
-  },
-  {
-   "key": "Прохожие замечают кафе втрое чаще. Разово {0}",
-   "at": "src/game/hud.ts:2816"
-  },
-  {
-   "key": "<span class=\"badge on\">висит</span>",
-   "at": "src/game/hud.ts:2817"
-  },
-  {
-   "key": "<button class=\"small\" data-action=\"sign\">Повесить</button>",
-   "at": "src/game/hud.ts:2817"
-  },
-  {
-   "key": "Листовки у метро",
-   "at": "src/game/hud.ts:2821"
-  },
-  {
-   "key": "Утром и вечером — узнают офисные. {0} в день",
-   "at": "src/game/hud.ts:2822"
-  },
-  {
-   "key": "Остановить",
-   "at": "src/game/hud.ts:2823"
-  },
-  {
-   "key": "Раздавать",
-   "at": "src/game/hud.ts:2823"
-  },
-  {
-   "key": "Соцсети",
-   "at": "src/game/hud.ts:2827"
-  },
-  {
-   "key": "Узнают молодёжь и студенты. {0} за {1} дней",
-   "at": "src/game/hud.ts:2828"
-  },
-  {
-   "key": "<span class=\"badge on\">ещё {0} дн.</span>",
    "at": "src/game/hud.ts:2830"
   },
   {
-   "key": "<button class=\"small\" data-action=\"social\">Запустить</button>",
-   "at": "src/game/hud.ts:2831"
+   "key": "Вывеска",
+   "at": "src/game/hud.ts:2839"
   },
   {
-   "key": "Сарафан",
-   "at": "src/game/hud.ts:2834"
+   "key": "Прохожие замечают кафе втрое чаще. Разово {0}",
+   "at": "src/game/hud.ts:2840"
   },
   {
-   "key": "Постоянные гости сами рассказывают соседям и коллегам. Бесплатно",
-   "at": "src/game/hud.ts:2834"
+   "key": "<span class=\"badge on\">висит</span>",
+   "at": "src/game/hud.ts:2841"
   },
   {
-   "key": "<span class=\"badge on\">работает</span>",
-   "at": "src/game/hud.ts:2834"
+   "key": "<button class=\"small\" data-action=\"sign\">Повесить</button>",
+   "at": "src/game/hud.ts:2841"
   },
   {
-   "key": "\n      <h4>Акции</h4>\n      <ul class=\"menu\">\n        <li>{0}<div class=\"grow\"><b>Счастливые часы</b><small>Скидка на всё меню в выбранное время — чтобы заполнить пустые часы</small>\n          <div class=\"row hours happy\">\n            <select data-action=\"happy-from\" aria-label=\"С\">{1}</select><span>—</span>\n            <select data-action=\"happy-to\" aria-label=\"До\">{2}</select>\n            <select data-action=\"happy-disc\" aria-label=\"Скидка\">{3}</select>\n          </div></div></li>\n        {4}\n      </ul>\n      ",
-   "at": "src/game/hud.ts:2837"
+   "key": "Листовки у метро",
+   "at": "src/game/hud.ts:2845"
   },
   {
-   "key": "Карта лояльности",
+   "key": "Утром и вечером — узнают офисные. {0} в день",
+   "at": "src/game/hud.ts:2846"
+  },
+  {
+   "key": "Остановить",
    "at": "src/game/hud.ts:2847"
   },
   {
-   "key": "Каждый {0}-й кофе в подарок. Постоянные возвращаются чаще и охотнее рассказывают о тебе",
-   "at": "src/game/hud.ts:2848"
+   "key": "Раздавать",
+   "at": "src/game/hud.ts:2847"
   },
   {
-   "key": "Выключить",
-   "at": "src/game/hud.ts:2849"
+   "key": "Соцсети",
+   "at": "src/game/hud.ts:2851"
   },
   {
-   "key": "Включить",
-   "at": "src/game/hud.ts:2849"
+   "key": "Узнают молодёжь и студенты. {0} за {1} дней",
+   "at": "src/game/hud.ts:2852"
   },
   {
-   "key": "<p class=\"wages\">Сегодня на рекламу и акции: <b data-live=\"mkt\"></b></p>",
+   "key": "<span class=\"badge on\">ещё {0} дн.</span>",
    "at": "src/game/hud.ts:2854"
   },
   {
-   "key": "<div class=\"restart\"><small>Кафе, деньги и весь прогресс сотрутся.</small>\n          <div class=\"hire\"><button class=\"small\" data-action=\"restart-ask\">Отмена</button>\n          <button class=\"small danger\" data-action=\"restart\">Да, начать заново</button></div></div>",
-   "at": "src/game/hud.ts:2874"
+   "key": "<button class=\"small\" data-action=\"social\">Запустить</button>",
+   "at": "src/game/hud.ts:2855"
   },
   {
-   "key": "<div class=\"links\">\n           <button class=\"link\" data-action=\"tutorial\">Как играть</button>\n           <button class=\"link\" data-action=\"restart-ask\">Начать заново</button>\n         </div>\n         <small class=\"saved\">Игра сохраняется автоматически</small>",
+   "key": "Сарафан",
+   "at": "src/game/hud.ts:2858"
+  },
+  {
+   "key": "Постоянные гости сами рассказывают соседям и коллегам. Бесплатно",
+   "at": "src/game/hud.ts:2858"
+  },
+  {
+   "key": "<span class=\"badge on\">работает</span>",
+   "at": "src/game/hud.ts:2858"
+  },
+  {
+   "key": "\n      <h4>Акции</h4>\n      <ul class=\"menu\">\n        <li>{0}<div class=\"grow\"><b>Счастливые часы</b><small>Скидка на всё меню в выбранное время — чтобы заполнить пустые часы</small>\n          <div class=\"row hours happy\">\n            <select data-action=\"happy-from\" aria-label=\"С\">{1}</select><span>—</span>\n            <select data-action=\"happy-to\" aria-label=\"До\">{2}</select>\n            <select data-action=\"happy-disc\" aria-label=\"Скидка\">{3}</select>\n          </div></div></li>\n        {4}\n      </ul>\n      ",
+   "at": "src/game/hud.ts:2861"
+  },
+  {
+   "key": "Карта лояльности",
+   "at": "src/game/hud.ts:2871"
+  },
+  {
+   "key": "Каждый {0}-й кофе в подарок. Постоянные возвращаются чаще и охотнее рассказывают о тебе",
+   "at": "src/game/hud.ts:2872"
+  },
+  {
+   "key": "Выключить",
+   "at": "src/game/hud.ts:2873"
+  },
+  {
+   "key": "Включить",
+   "at": "src/game/hud.ts:2873"
+  },
+  {
+   "key": "<p class=\"wages\">Сегодня на рекламу и акции: <b data-live=\"mkt\"></b></p>",
    "at": "src/game/hud.ts:2878"
   },
   {
+   "key": "<div class=\"restart\"><small>Кафе, деньги и весь прогресс сотрутся.</small>\n          <div class=\"hire\"><button class=\"small\" data-action=\"restart-ask\">Отмена</button>\n          <button class=\"small danger\" data-action=\"restart\">Да, начать заново</button></div></div>",
+   "at": "src/game/hud.ts:2898"
+  },
+  {
+   "key": "<div class=\"links\">\n           <button class=\"link\" data-action=\"tutorial\">Как играть</button>\n           <button class=\"link\" data-action=\"restart-ask\">Начать заново</button>\n         </div>\n         <small class=\"saved\">Игра сохраняется автоматически</small>",
+   "at": "src/game/hud.ts:2902"
+  },
+  {
    "key": "<div class=\"links\">\n           <button class=\"link\" data-action=\"feedback\">Предложить идею</button>\n           <button class=\"link\" data-action=\"tutorial\">Как играть</button>\n           <button class=\"link\" data-action=\"restart-ask\">Начать заново</button>\n         </div>\n         <div class=\"links\">{0}<button class=\"link\" data-action=\"normal-game\">К обычной игре</button></div>\n         <small class=\"saved\">{1}</small>",
-   "at": "src/game/hud.ts:2884"
+   "at": "src/game/hud.ts:2908"
   },
   {
    "key": "<button class=\"link\" data-action=\"challenge-result\">Мой итог испытания</button>",
-   "at": "src/game/hud.ts:2889"
+   "at": "src/game/hud.ts:2913"
   },
   {
    "key": "Игра сохраняется в этом браузере и в облаке",
-   "at": "src/game/hud.ts:2890"
+   "at": "src/game/hud.ts:2914"
   },
   {
    "key": "Игра сохраняется автоматически в этом браузере",
-   "at": "src/game/hud.ts:2890"
+   "at": "src/game/hud.ts:2914"
   },
   {
    "key": "<div class=\"foot\">\n         {0}\n         {1}\n         <button class=\"foot-tile\" data-action=\"challenge\"><span class=\"foot-ico\">🏆</span><span class=\"grow\"><b>{2}</b><small>У всех один и тот же город — сравни свой итог с другими</small></span><span class=\"foot-go\">›</span></button>\n         <a class=\"foot-tile boosty\" href=\"{3}\" target=\"_blank\" rel=\"noopener\"><span class=\"foot-ico\">❤️</span><span class=\"grow\"><b>Поддержать игру на Boosty</b><small>Помогает делать новые кварталы и заведения</small></span><span class=\"foot-go\">›</span></a>\n         {4}\n         <div class=\"foot-links\">\n           <button class=\"link\" data-action=\"tutorial\">Как играть</button>\n           <button class=\"link\" data-action=\"feedback\">Предложить идею</button>\n           {5}\n           <button class=\"link\" data-action=\"restart-ask\">Начать заново</button>\n         </div>\n         <small class=\"saved\">{6}</small>\n         </div>",
-   "at": "src/game/hud.ts:2891"
+   "at": "src/game/hud.ts:2915"
   },
   {
    "key": "<button class=\"link\" data-action=\"transfer\">Перенести на другое устройство</button>",
-   "at": "src/game/hud.ts:2900"
+   "at": "src/game/hud.ts:2924"
   },
   {
    "key": "<button class=\"foot-tile invite\" data-action=\"invite-open\"><span class=\"foot-ico\">🏮</span><span class=\"grow\"><b>Позвать друга</b><small>{0}</small></span><span class=\"foot-go\">›</span></button>",
-   "at": "src/game/hud.ts:2911"
+   "at": "src/game/hud.ts:2935"
   },
   {
    "key": "Гирлянда дружбы: {0} из {1} фонариков",
-   "at": "src/game/hud.ts:2912"
+   "at": "src/game/hud.ts:2936"
   },
   {
    "key": "Друг открыл кафе — в зале загорается гирлянда дружбы",
-   "at": "src/game/hud.ts:2912"
+   "at": "src/game/hud.ts:2936"
   },
   {
    "key": "🎉 Друзья открыли свои заведения: +{0} фонарика на гирлянде!",
-   "at": "src/game/hud.ts:2928"
+   "at": "src/game/hud.ts:2952"
   },
   {
    "key": "🎉 Друг открыл своё заведение: +1 фонарик на гирлянде!",
-   "at": "src/game/hud.ts:2928"
+   "at": "src/game/hud.ts:2952"
   },
   {
    "key": "{0}\n      <div class=\"invite-lamps\" aria-label=\"{1}\">{2}</div>\n      <p><b>Гирлянда дружбы: {3} из {4}</b></p>\n      <p>Отправь другу свою ссылку. Когда он откроет в игре своё первое кафе или киоск, на гирлянде в твоём зале загорится фонарик — +1 уюта. У друга тоже появится гирлянда.</p>\n      <p class=\"muted\">Гирлянды нет в магазине. Засчитываем до {5} друзей.</p>\n      <button class=\"primary\" data-action=\"invite-send\">Отправить приглашение</button>\n      {6}",
-   "at": "src/game/hud.ts:2932"
+   "at": "src/game/hud.ts:2956"
   },
   {
    "key": "Фонариков: {0} из {1}",
-   "at": "src/game/hud.ts:2933"
-  },
-  {
-   "key": "<div class=\"foot-tile cloud on\"><span class=\"foot-ico\">☁️</span><span class=\"grow\"><b>Игра в облаке</b><small>Telegram: {0}. Прогресс не потеряется</small></span>{1}</div>",
-   "at": "src/game/hud.ts:2946"
-  },
-  {
-   "key": "<button class=\"link\" data-action=\"account-logout\">Выйти</button>",
-   "at": "src/game/hud.ts:2947"
-  },
-  {
-   "key": "<div class=\"foot-tile cloud\"><span class=\"foot-ico\">☁️</span><span class=\"grow\"><b>Сохрани игру в облаке</b><small>Браузер может стереть данные, а с входом через Telegram кафе останется с тобой</small>\n      <button class=\"small tg\" data-action=\"account-login\">Войти через Telegram</button></span></div>",
-   "at": "src/game/hud.ts:2951"
-  },
-  {
-   "key": "<div class=\"links\"><button class=\"link\" data-action=\"transfer\">Перенести игру на другое устройство</button></div>",
    "at": "src/game/hud.ts:2957"
   },
   {
-   "key": "<div class=\"restart transfer\">\n        <small>Скачай файл с игрой и открой его на другом устройстве или по новому адресу игры — кафе, деньги и жители будут на месте.</small>\n        <div class=\"hire\">\n          <button class=\"small\" data-action=\"save-export\">Скачать файл</button>\n          <label class=\"small button-like\">Загрузить файл<input type=\"file\" accept=\".json,application/json\" data-action=\"save-import\" hidden /></label>\n          <button class=\"small ghost\" data-action=\"transfer\">Закрыть</button>\n        </div>\n        <small class=\"transfer-note\">Загрузка заменит текущую игру в этом браузере.</small>\n        {0}\n      </div>",
-   "at": "src/game/hud.ts:2958"
+   "key": "<div class=\"foot-tile cloud on\"><span class=\"foot-ico\">☁️</span><span class=\"grow\"><b>Игра в облаке</b><small>Telegram: {0}. Прогресс не потеряется</small></span>{1}</div>",
+   "at": "src/game/hud.ts:2970"
   },
   {
-   "key": "<div class=\"event-banner\"><span>🏆</span><div class=\"grow\"><b>{0}</b>\n      <small>У всех тот же город: те же жители, погода и события. Итог — касса в конце {1}-го дня.</small></div></div>",
-   "at": "src/game/hud.ts:2973"
+   "key": "<button class=\"link\" data-action=\"account-logout\">Выйти</button>",
+   "at": "src/game/hud.ts:2971"
   },
   {
-   "key": "⚠ Нет в наличии: {0}. Закажи на складе",
+   "key": "<div class=\"foot-tile cloud\"><span class=\"foot-ico\">☁️</span><span class=\"grow\"><b>Сохрани игру в облаке</b><small>Браузер может стереть данные, а с входом через Telegram кафе останется с тобой</small>\n      <button class=\"small tg\" data-action=\"account-login\">Войти через Telegram</button></span></div>",
+   "at": "src/game/hud.ts:2975"
+  },
+  {
+   "key": "<div class=\"links\"><button class=\"link\" data-action=\"transfer\">Перенести игру на другое устройство</button></div>",
    "at": "src/game/hud.ts:2981"
   },
   {
-   "key": "Склад в порядке",
+   "key": "<div class=\"restart transfer\">\n        <small>Скачай файл с игрой и открой его на другом устройстве или по новому адресу игры — кафе, деньги и жители будут на месте.</small>\n        <div class=\"hire\">\n          <button class=\"small\" data-action=\"save-export\">Скачать файл</button>\n          <label class=\"small button-like\">Загрузить файл<input type=\"file\" accept=\".json,application/json\" data-action=\"save-import\" hidden /></label>\n          <button class=\"small ghost\" data-action=\"transfer\">Закрыть</button>\n        </div>\n        <small class=\"transfer-note\">Загрузка заменит текущую игру в этом браузере.</small>\n        {0}\n      </div>",
    "at": "src/game/hud.ts:2982"
   },
   {
+   "key": "<div class=\"event-banner\"><span>🏆</span><div class=\"grow\"><b>{0}</b>\n      <small>У всех тот же город: те же жители, погода и события. Итог — касса в конце {1}-го дня.</small></div></div>",
+   "at": "src/game/hud.ts:2997"
+  },
+  {
+   "key": "⚠ Нет в наличии: {0}. Закажи на складе",
+   "at": "src/game/hud.ts:3005"
+  },
+  {
+   "key": "Склад в порядке",
+   "at": "src/game/hud.ts:3006"
+  },
+  {
    "key": "нет — {0} привезут к 6:00",
-   "at": "src/game/hud.ts:3002"
+   "at": "src/game/hud.ts:3026"
   },
   {
    "key": "нет — кончилось: {0}",
-   "at": "src/game/hud.ts:3003"
+   "at": "src/game/hud.ts:3027"
   },
   {
    "key": "упирается в {0}",
-   "at": "src/game/hud.ts:3004"
+   "at": "src/game/hud.ts:3028"
   },
   {
    "key": "испортится сегодня: {0}",
-   "at": "src/game/hud.ts:3019"
+   "at": "src/game/hud.ts:3043"
   },
   {
    "key": "едет к 6:00: {0}",
-   "at": "src/game/hud.ts:3019"
+   "at": "src/game/hud.ts:3043"
   },
   {
    "key": "<div class=\"stepper mini\">\n          <button data-action=\"keep-down\" data-item=\"{0}\" data-weekend=\"{1}\" data-step=\"{2}\" aria-label=\"Меньше\">−</button>\n          <span>{3}</span>\n          <button data-action=\"keep-up\" data-item=\"{4}\" data-weekend=\"{5}\" data-step=\"{6}\" aria-label=\"Больше\">+</button>\n        </div>",
-   "at": "src/game/hud.ts:3025"
-  },
-  {
-   "key": "не портится",
-   "at": "src/game/hud.ts:3031"
-  },
-  {
-   "key": "хранится {0} дн.",
-   "at": "src/game/hud.ts:3031"
-  },
-  {
-   "key": "не нужно для меню",
-   "at": "src/game/hud.ts:3035"
-  },
-  {
-   "key": "не расходовалось",
-   "at": "src/game/hud.ts:3038"
-  },
-  {
-   "key": "расход пока неизвестен",
-   "at": "src/game/hud.ts:3039"
-  },
-  {
-   "key": "<b class=\"bad\">хватит меньше чем на день</b>",
-   "at": "src/game/hud.ts:3041"
-  },
-  {
-   "key": "хватит на <b>{0}</b>",
-   "at": "src/game/hud.ts:3042"
-  },
-  {
-   "key": " · уходит {0} в день",
-   "at": "src/game/hud.ts:3044"
-  },
-  {
-   "key": "меньше 1",
-   "at": "src/game/hud.ts:3044"
-  },
-  {
-   "key": "<li class=\"{0}{1}\">\n        <div class=\"row\">{2}<div class=\"grow\"><b>{3}</b>\n          <small>{4}{5}</small></div>\n          <div class=\"qty\"><b data-live=\"st-{6}\"></b><small>порц.</small></div></div>\n        {7}\n        <small class=\"exp\" data-live=\"stx-{8}\"></small>\n        {9}\n        {10}\n      </li>",
-   "at": "src/game/hud.ts:3045"
-  },
-  {
-   "key": "<div class=\"goes\"><small>идёт в</small>{0}</div>",
    "at": "src/game/hud.ts:3049"
   },
   {
-   "key": "<div class=\"row\"><small class=\"grow\">Это витрина: её наполняет печь. План — во вкладке «Производство».</small><button class=\"small secondary\" data-action=\"tab\" data-item=\"production\">Производство</button></div>",
-   "at": "src/game/hud.ts:3053"
+   "key": "не портится",
+   "at": "src/game/hud.ts:3055"
   },
   {
-   "key": "<small>{0} · {1} за порцию</small>\n        <div class=\"row keep\"><small>Держать: будни</small>{2}<small>вых.</small>{3}</div>",
-   "at": "src/game/hud.ts:3054"
+   "key": "хранится {0} дн.",
+   "at": "src/game/hud.ts:3055"
   },
   {
-   "key": "{0}\n        <div class=\"row orders\">\n          {1}\n          <button class=\"icon\" data-action=\"cancel-order\" data-item=\"{2}\" aria-label=\"Отменить заказ\">✕</button>\n        </div>",
-   "at": "src/game/hud.ts:3057"
+   "key": "не нужно для меню",
+   "at": "src/game/hud.ts:3059"
   },
   {
-   "key": "\n      <h4>Можно приготовить</h4>\n      <small>Сколько порций выйдет, если готовить только эту позицию: ингредиенты у позиций общие, поэтому числа не складываются.</small>\n      <ul class=\"menu cookable\">{0}</ul>\n      <h4>Ингредиенты</h4>\n      <small>«Хватит на» — с тем, что едет, при расходе последних {1} рабочих дней. Поставщик привозит заказ в 6:00. Опт: от 100 порций −10 %, от 300 — −20 %.\n        Скоропорт в конце срока списывается. Автозаказ каждую ночь добирает склад до уровня «держать» —\n        отдельно на будни и выходные.</small>\n      <ul class=\"menu stock\">{2}</ul>",
+   "key": "не расходовалось",
+   "at": "src/game/hud.ts:3062"
+  },
+  {
+   "key": "расход пока неизвестен",
+   "at": "src/game/hud.ts:3063"
+  },
+  {
+   "key": "<b class=\"bad\">хватит меньше чем на день</b>",
+   "at": "src/game/hud.ts:3065"
+  },
+  {
+   "key": "хватит на <b>{0}</b>",
    "at": "src/game/hud.ts:3066"
   },
   {
+   "key": " · уходит {0} в день",
+   "at": "src/game/hud.ts:3068"
+  },
+  {
+   "key": "меньше 1",
+   "at": "src/game/hud.ts:3068"
+  },
+  {
+   "key": "<li class=\"{0}{1}\">\n        <div class=\"row\">{2}<div class=\"grow\"><b>{3}</b>\n          <small>{4}{5}</small></div>\n          <div class=\"qty\"><b data-live=\"st-{6}\"></b><small>порц.</small></div></div>\n        {7}\n        <small class=\"exp\" data-live=\"stx-{8}\"></small>\n        {9}\n        {10}\n      </li>",
+   "at": "src/game/hud.ts:3069"
+  },
+  {
+   "key": "<div class=\"goes\"><small>идёт в</small>{0}</div>",
+   "at": "src/game/hud.ts:3073"
+  },
+  {
+   "key": "<div class=\"row\"><small class=\"grow\">Это витрина: её наполняет печь. План — во вкладке «Производство».</small><button class=\"small secondary\" data-action=\"tab\" data-item=\"production\">Производство</button></div>",
+   "at": "src/game/hud.ts:3077"
+  },
+  {
+   "key": "<small>{0} · {1} за порцию</small>\n        <div class=\"row keep\"><small>Держать: будни</small>{2}<small>вых.</small>{3}</div>",
+   "at": "src/game/hud.ts:3078"
+  },
+  {
+   "key": "{0}\n        <div class=\"row orders\">\n          {1}\n          <button class=\"icon\" data-action=\"cancel-order\" data-item=\"{2}\" aria-label=\"Отменить заказ\">✕</button>\n        </div>",
+   "at": "src/game/hud.ts:3081"
+  },
+  {
+   "key": "\n      <h4>Можно приготовить</h4>\n      <small>Сколько порций выйдет, если готовить только эту позицию: ингредиенты у позиций общие, поэтому числа не складываются.</small>\n      <ul class=\"menu cookable\">{0}</ul>\n      <h4>Ингредиенты</h4>\n      <small>«Хватит на» — с тем, что едет, при расходе последних {1} рабочих дней. Поставщик привозит заказ в 6:00. Опт: от 100 порций −10 %, от 300 — −20 %.\n        Скоропорт в конце срока списывается. Автозаказ каждую ночь добирает склад до уровня «держать» —\n        отдельно на будни и выходные.</small>\n      <ul class=\"menu stock\">{2}</ul>",
+   "at": "src/game/hud.ts:3090"
+  },
+  {
    "key": "Касса в минусе {0}-й день. Если на {1}-й день не выйти в плюс — банкротство.",
-   "at": "src/game/hud.ts:3086"
+   "at": "src/game/hud.ts:3110"
   },
   {
    "key": "Касса в минусе. Если к концу дня не выйти в плюс, пойдёт отсчёт: {0} дня подряд — банкротство.",
-   "at": "src/game/hud.ts:3087"
+   "at": "src/game/hud.ts:3111"
   },
   {
    "key": "Денег хватит примерно на {0} дн. постоянных расходов — {1} в день.",
-   "at": "src/game/hud.ts:3089"
+   "at": "src/game/hud.ts:3113"
   },
   {
    "key": "<button class=\"small\" data-action=\"goto-tab\" data-item=\"growth\">Кредит</button>",
-   "at": "src/game/hud.ts:3092"
+   "at": "src/game/hud.ts:3116"
   },
   {
    "key": "<button class=\"small\" data-action=\"flyers\">Остановить листовки</button>",
-   "at": "src/game/hud.ts:3093"
+   "at": "src/game/hud.ts:3117"
   },
   {
    "key": "<button class=\"small\" data-action=\"goto-tab\" data-item=\"staff\">Персонал</button>",
-   "at": "src/game/hud.ts:3094"
+   "at": "src/game/hud.ts:3118"
   },
   {
    "key": "<button class=\"small\" data-action=\"goto-tab\" data-item=\"stock\">Снизить запасы</button>",
-   "at": "src/game/hud.ts:3095"
+   "at": "src/game/hud.ts:3119"
   },
   {
    "key": "<button class=\"small\" data-action=\"goto-tab\" data-item=\"overview\">Часы работы</button>",
-   "at": "src/game/hud.ts:3096"
+   "at": "src/game/hud.ts:3120"
   },
   {
    "key": "<div class=\"cash-warn\"><b>{0}</b>\n      <small>Что можно сделать: меньше часов в пустое время, отпустить бариста, не держать лишний запас, остановить платную рекламу. Пережить трудную неделю поможет кредит — вкладка «Развитие».</small>\n      <div class=\"hire\">{1}</div></div>",
-   "at": "src/game/hud.ts:3097"
+   "at": "src/game/hud.ts:3121"
   },
   {
    "key": "{0}:00 — гостей {1}, ушли {2}",
-   "at": "src/game/hud.ts:3122"
-  },
-  {
-   "key": "обслужены",
-   "at": "src/game/hud.ts:3129"
-  },
-  {
-   "key": "ушли",
-   "at": "src/game/hud.ts:3129"
-  },
-  {
-   "key": "хотели зайти",
-   "at": "src/game/hud.ts:3129"
-  },
-  {
-   "key": "Круглосуточно",
-   "at": "src/game/hud.ts:3142"
-  },
-  {
-   "key": "Открыто до {0}",
-   "at": "src/game/hud.ts:3142"
-  },
-  {
-   "key": "Закрыто",
-   "at": "src/game/hud.ts:3144"
-  },
-  {
-   "key": "Закрыто до {0}",
    "at": "src/game/hud.ts:3146"
   },
   {
+   "key": "обслужены",
+   "at": "src/game/hud.ts:3153"
+  },
+  {
+   "key": "ушли",
+   "at": "src/game/hud.ts:3153"
+  },
+  {
+   "key": "хотели зайти",
+   "at": "src/game/hud.ts:3153"
+  },
+  {
+   "key": "Круглосуточно",
+   "at": "src/game/hud.ts:3166"
+  },
+  {
+   "key": "Открыто до {0}",
+   "at": "src/game/hud.ts:3166"
+  },
+  {
+   "key": "Закрыто",
+   "at": "src/game/hud.ts:3168"
+  },
+  {
+   "key": "Закрыто до {0}",
+   "at": "src/game/hud.ts:3170"
+  },
+  {
    "key": "завтра",
-   "at": "src/game/hud.ts:3147"
+   "at": "src/game/hud.ts:3171"
   },
   {
    "key": "в {0}",
-   "at": "src/game/hud.ts:3147"
+   "at": "src/game/hud.ts:3171"
   },
   {
    "key": "{0}, откроемся {1} в {2}",
-   "at": "src/game/hud.ts:3148"
+   "at": "src/game/hud.ts:3172"
   },
   {
    "key": "Весь бизнес",
-   "at": "src/game/hud.ts:3186"
+   "at": "src/game/hud.ts:3210"
   },
   {
    "key": "первая",
-   "at": "src/game/hud.ts:3223"
+   "at": "src/game/hud.ts:3247"
   },
   {
    "key": "вторая",
-   "at": "src/game/hud.ts:3223"
+   "at": "src/game/hud.ts:3247"
   },
   {
    "key": "третья",
-   "at": "src/game/hud.ts:3223"
+   "at": "src/game/hud.ts:3247"
   },
   {
    "key": "четвёртая",
-   "at": "src/game/hud.ts:3223"
+   "at": "src/game/hud.ts:3247"
   },
   {
    "key": "пятая",
-   "at": "src/game/hud.ts:3223"
+   "at": "src/game/hud.ts:3247"
   },
   {
    "key": "{0}-я",
-   "at": "src/game/hud.ts:3223"
+   "at": "src/game/hud.ts:3247"
   },
   {
    "key": "из двух",
-   "at": "src/game/hud.ts:3224"
+   "at": "src/game/hud.ts:3248"
   },
   {
    "key": "из трёх",
-   "at": "src/game/hud.ts:3224"
+   "at": "src/game/hud.ts:3248"
   },
   {
    "key": "из четырёх",
-   "at": "src/game/hud.ts:3224"
+   "at": "src/game/hud.ts:3248"
   },
   {
    "key": "из пяти",
-   "at": "src/game/hud.ts:3224"
+   "at": "src/game/hud.ts:3248"
   },
   {
    "key": "из {0}",
-   "at": "src/game/hud.ts:3224"
+   "at": "src/game/hud.ts:3248"
   },
   {
    "key": "<p class=\"rank-line\">{0} по прибыли {1} точек</p>",
-   "at": "src/game/hud.ts:3225"
+   "at": "src/game/hud.ts:3249"
   },
   {
    "key": "{0}–{1} день{2}",
-   "at": "src/game/hud.ts:3243"
+   "at": "src/game/hud.ts:3267"
   },
   {
    "key": " · идёт",
-   "at": "src/game/hud.ts:3243"
+   "at": "src/game/hud.ts:3267"
   },
   {
    "key": "Неделя {0}",
-   "at": "src/game/hud.ts:3244"
+   "at": "src/game/hud.ts:3268"
   },
   {
    "key": "Месяц {0}",
-   "at": "src/game/hud.ts:3244"
+   "at": "src/game/hud.ts:3268"
   },
   {
    "key": "<div class=\"card-head\"><div><b>Весь бизнес · {0}</b><small>{1}</small></div>\n        <button data-action=\"back\" aria-label=\"Закрыть\">✕</button></div>",
-   "at": "src/game/hud.ts:3245"
+   "at": "src/game/hud.ts:3269"
   },
   {
    "key": "чем вчера",
-   "at": "src/game/hud.ts:3247"
+   "at": "src/game/hud.ts:3271"
   },
   {
    "key": "чем на прошлой неделе",
-   "at": "src/game/hud.ts:3247"
+   "at": "src/game/hud.ts:3271"
   },
   {
    "key": "чем в прошлом месяце",
-   "at": "src/game/hud.ts:3247"
+   "at": "src/game/hud.ts:3271"
   },
   {
    "key": "Так же, как вчера",
-   "at": "src/game/hud.ts:3248"
+   "at": "src/game/hud.ts:3272"
   },
   {
    "key": "Так же, как на прошлой неделе",
-   "at": "src/game/hud.ts:3248"
+   "at": "src/game/hud.ts:3272"
   },
   {
    "key": "Так же, как в прошлом месяце",
-   "at": "src/game/hud.ts:3248"
+   "at": "src/game/hud.ts:3272"
   },
   {
    "key": "ко вчерашнему дню",
-   "at": "src/game/hud.ts:3249"
+   "at": "src/game/hud.ts:3273"
   },
   {
    "key": "к прошлой неделе",
-   "at": "src/game/hud.ts:3249"
+   "at": "src/game/hud.ts:3273"
   },
   {
    "key": "к прошлому месяцу",
-   "at": "src/game/hud.ts:3249"
+   "at": "src/game/hud.ts:3273"
   },
   {
    "key": "Период ещё идёт: {0} из {1} дней — сравним, когда закончится",
-   "at": "src/game/hud.ts:3252"
+   "at": "src/game/hud.ts:3276"
   },
   {
    "key": "На {0} {1}, {2}",
-   "at": "src/game/hud.ts:3257"
+   "at": "src/game/hud.ts:3281"
   },
   {
    "key": "больше",
-   "at": "src/game/hud.ts:3257"
+   "at": "src/game/hud.ts:3281"
   },
   {
    "key": "меньше",
-   "at": "src/game/hud.ts:3257"
+   "at": "src/game/hud.ts:3281"
   },
   {
    "key": "Прибыль бизнеса за день",
-   "at": "src/game/hud.ts:3258"
+   "at": "src/game/hud.ts:3282"
   },
   {
    "key": "Прибыль бизнеса за неделю",
-   "at": "src/game/hud.ts:3258"
+   "at": "src/game/hud.ts:3282"
   },
   {
    "key": "Прибыль бизнеса за месяц",
-   "at": "src/game/hud.ts:3258"
+   "at": "src/game/hud.ts:3282"
   },
   {
    "key": "<div class=\"kpis\">\n        <div><small>Выручка</small><b>{0}</b></div>\n        <div><small>Расходы</small><b>{1}</b></div>\n        <div><small>Обслужено</small><b>{2}</b><small>ушли {3}</small></div>\n        <div><small>Рентабельность</small><b>{4}</b></div>\n      </div>",
-   "at": "src/game/hud.ts:3259"
+   "at": "src/game/hud.ts:3283"
   },
   {
    "key": " · {0} % прибыли точек",
-   "at": "src/game/hud.ts:3277"
+   "at": "src/game/hud.ts:3301"
   },
   {
    "key": " · работала {0} дн.",
-   "at": "src/game/hud.ts:3278"
+   "at": "src/game/hud.ts:3302"
   },
   {
    "key": "<button class=\"biz-point{0}\" data-action=\"report-owner\" data-item=\"{1}\">\n            <div class=\"row\"><b class=\"grow\">{2}</b><b class=\"{3}\">{4}{5}</b></div>\n            {6}\n            <small>{7}{8}{9}{10}</small>\n            <small>Выручка {11} · расходы {12} · гостей {13}, ушли {14}</small>\n          </button>",
-   "at": "src/game/hud.ts:3279"
+   "at": "src/game/hud.ts:3303"
   },
   {
    "key": "<table class=\"pnl biz-total\">\n        <tr><td>Всего по заведениям</td><td>{0}{1}</td></tr>\n        {2}\n        <tr class=\"total {3}\"><td>Итог бизнеса</td><td>{4}{5}</td></tr>\n      </table>",
-   "at": "src/game/hud.ts:3287"
+   "at": "src/game/hud.ts:3311"
   },
   {
    "key": "<tr><td>Общие расходы: проценты по кредиту</td><td>−{0}</td></tr>",
-   "at": "src/game/hud.ts:3289"
+   "at": "src/game/hud.ts:3313"
   },
   {
    "key": "{0} нед.",
-   "at": "src/game/hud.ts:3304"
-  },
-  {
-   "key": "<h4>{0}</h4>\n        <div class=\"biz-chart\">{1}</div>\n        <div class=\"biz-legend\">{2}<span class=\"neg-note\">{3}</span></div>",
-   "at": "src/game/hud.ts:3308"
-  },
-  {
-   "key": "Прибыль по дням",
-   "at": "src/game/hud.ts:3308"
-  },
-  {
-   "key": "Прибыль по неделям",
-   "at": "src/game/hud.ts:3308"
-  },
-  {
-   "key": "штриховка — убыток",
-   "at": "src/game/hud.ts:3317"
-  },
-  {
-   "key": "Закуплено на склад",
-   "at": "src/game/hud.ts:3325"
-  },
-  {
-   "key": "Вложено в улучшения",
-   "at": "src/game/hud.ts:3326"
-  },
-  {
-   "key": "Взят кредит",
-   "at": "src/game/hud.ts:3327"
-  },
-  {
-   "key": "Возврат долга",
    "at": "src/game/hud.ts:3328"
   },
   {
+   "key": "<h4>{0}</h4>\n        <div class=\"biz-chart\">{1}</div>\n        <div class=\"biz-legend\">{2}<span class=\"neg-note\">{3}</span></div>",
+   "at": "src/game/hud.ts:3332"
+  },
+  {
+   "key": "Прибыль по дням",
+   "at": "src/game/hud.ts:3332"
+  },
+  {
+   "key": "Прибыль по неделям",
+   "at": "src/game/hud.ts:3332"
+  },
+  {
+   "key": "штриховка — убыток",
+   "at": "src/game/hud.ts:3341"
+  },
+  {
+   "key": "Закуплено на склад",
+   "at": "src/game/hud.ts:3349"
+  },
+  {
+   "key": "Вложено в улучшения",
+   "at": "src/game/hud.ts:3350"
+  },
+  {
+   "key": "Взят кредит",
+   "at": "src/game/hud.ts:3351"
+  },
+  {
+   "key": "Возврат долга",
+   "at": "src/game/hud.ts:3352"
+  },
+  {
    "key": "<div class=\"biz-cash\"><small>Общая касса сейчас</small><b>{0}</b>\n        <small>Остаток денег всего бизнеса — не прибыль за период.{1}</small></div>",
-   "at": "src/game/hud.ts:3331"
+   "at": "src/game/hud.ts:3355"
   },
   {
    "key": " Аренды, коммуналки и зарплат хватит на {0} {1}, если выручка встанет.",
-   "at": "src/game/hud.ts:3333"
-  },
-  {
-   "key": "<details class=\"biz-money\"{0}><summary>Расходы и движение денег</summary>\n        <table class=\"pnl\">{1}</table>\n        {2}\n      </details>",
-   "at": "src/game/hud.ts:3335"
-  },
-  {
-   "key": "<small>В прибыль не входит, но из кассы ушло или пришло:</small><table class=\"pnl\">{0}</table>",
-   "at": "src/game/hud.ts:3337"
-  },
-  {
-   "key": "<details class=\"biz-compare\"><summary>Сравнить точки</summary><table class=\"cmp\">\n          <tr><th></th>{0}</tr>\n          <tr><td>Гостей в день</td>{1}</tr>\n          <tr><td>Средний чек</td>{2}</tr>\n          <tr><td>Ушли из хотевших</td>{3}</tr>\n          <tr><td>Аренда от выручки</td>{4}</tr>\n          <tr><td>Прибыль в день</td>{5}</tr>\n        </table></details>",
-   "at": "src/game/hud.ts:3344"
-  },
-  {
-   "key": "<h4>Окупаемость</h4><ul class=\"payback\">{0}</ul>",
    "at": "src/game/hud.ts:3357"
   },
   {
-   "key": "окупилась",
+   "key": "<details class=\"biz-money\"{0}><summary>Расходы и движение денег</summary>\n        <table class=\"pnl\">{1}</table>\n        {2}\n      </details>",
+   "at": "src/game/hud.ts:3359"
+  },
+  {
+   "key": "<small>В прибыль не входит, но из кассы ушло или пришло:</small><table class=\"pnl\">{0}</table>",
    "at": "src/game/hud.ts:3361"
+  },
+  {
+   "key": "<details class=\"biz-compare\"><summary>Сравнить точки</summary><table class=\"cmp\">\n          <tr><th></th>{0}</tr>\n          <tr><td>Гостей в день</td>{1}</tr>\n          <tr><td>Средний чек</td>{2}</tr>\n          <tr><td>Ушли из хотевших</td>{3}</tr>\n          <tr><td>Аренда от выручки</td>{4}</tr>\n          <tr><td>Прибыль в день</td>{5}</tr>\n        </table></details>",
+   "at": "src/game/hud.ts:3368"
+  },
+  {
+   "key": "<h4>Окупаемость</h4><ul class=\"payback\">{0}</ul>",
+   "at": "src/game/hud.ts:3381"
+  },
+  {
+   "key": "окупилась",
+   "at": "src/game/hud.ts:3385"
   },
   {
    "key": "пока не окупается: прибыль за неделю не в плюсе",
-   "at": "src/game/hud.ts:3361"
+   "at": "src/game/hud.ts:3385"
   },
   {
    "key": "окупится примерно через {0} {1}",
-   "at": "src/game/hud.ts:3361"
+   "at": "src/game/hud.ts:3385"
   },
   {
    "key": "<li><div class=\"row\"><b class=\"grow\">{0}</b><small>{1} %</small></div>\n                <i class=\"meter\"><i style=\"width:{2}%\"></i></i>\n                <small>Вложено {3} · вернула {4} · {5}</small></li>",
-   "at": "src/game/hud.ts:3362"
+   "at": "src/game/hud.ts:3386"
   },
   {
    "key": "{0}\n      {1}\n      {2}\n      {3}\n      {4}\n      {5}\n      <h4>Как сработали заведения</h4>\n      <div class=\"biz-points\">{6}</div>\n      {7}\n      {8}\n      {9}\n      {10}\n      {11}\n      {12}\n      {13}",
-   "at": "src/game/hud.ts:3369"
+   "at": "src/game/hud.ts:3393"
   },
   {
    "key": "<h4>Главное</h4><ul class=\"observations\">{0}</ul>",
-   "at": "src/game/hud.ts:3378"
+   "at": "src/game/hud.ts:3402"
   },
   {
    "key": "День",
-   "at": "src/game/hud.ts:3389"
+   "at": "src/game/hud.ts:3413"
   },
   {
    "key": "Неделя",
-   "at": "src/game/hud.ts:3389"
+   "at": "src/game/hud.ts:3413"
   },
   {
    "key": "Месяц",
-   "at": "src/game/hud.ts:3389"
+   "at": "src/game/hud.ts:3413"
   },
   {
    "key": "<div class=\"period-bar\">\n        <button class=\"icon\" data-action=\"report-prev\" aria-label=\"Раньше\" {0}>‹</button>\n        <div class=\"chips\">{1}</div>\n        <button class=\"icon\" data-action=\"report-next\" aria-label=\"Позже\" {2}>›</button>\n      </div>",
-   "at": "src/game/hud.ts:3392"
+   "at": "src/game/hud.ts:3416"
   },
   {
    "key": "<div class=\"card-head\"><div><b>{0} · {1}</b><small>{2} · {3}–{4} день{5} · {6} гостей из {7}, кто хотел зайти</small></div>\n        <button data-action=\"back\" aria-label=\"Закрыть\">✕</button></div>",
-   "at": "src/game/hud.ts:3419"
+   "at": "src/game/hud.ts:3443"
   },
   {
    "key": "{0}{1}{2}<p class=\"hint-line\">В этот период точка ещё не работала.</p>",
-   "at": "src/game/hud.ts:3423"
+   "at": "src/game/hud.ts:3447"
   },
   {
    "key": "<div class=\"kpis\">\n        <div><small>Гостей</small><b>{0}</b></div>\n        <div><small>Выручка</small><b>{1}</b></div>\n        {2}\n      </div>",
-   "at": "src/game/hud.ts:3426"
+   "at": "src/game/hud.ts:3450"
   },
   {
    "key": "<div><small>Средний чек</small><b>{0}</b></div>",
-   "at": "src/game/hud.ts:3429"
+   "at": "src/game/hud.ts:3453"
   },
   {
    "key": "{0}{1}к",
-   "at": "src/game/hud.ts:3433"
+   "at": "src/game/hud.ts:3457"
   },
   {
    "key": "<div class=\"split\"><div class=\"spark\">{0}</div><small>Итог каждого дня: над чертой — в плюсе, под ней — в минусе{1}.</small></div>",
-   "at": "src/game/hud.ts:3452"
+   "at": "src/game/hud.ts:3476"
   },
   {
    "key": ". Самый большой день ({0}) не влез в шкалу",
-   "at": "src/game/hud.ts:3458"
+   "at": "src/game/hud.ts:3482"
   },
   {
    "key": "Прибыль",
-   "at": "src/game/hud.ts:3465"
+   "at": "src/game/hud.ts:3489"
   },
   {
    "key": "<div class=\"split\"><small>Из каждых 100 ₽ выручки</small>\n        <div class=\"split-bar\">{0}</div>\n        <ul>{1}</ul>\n        {2}\n      </div>",
-   "at": "src/game/hud.ts:3467"
+   "at": "src/game/hud.ts:3491"
   },
   {
    "key": "<small class=\"neg\">Расходы больше выручки: итог −{0}</small>",
-   "at": "src/game/hud.ts:3472"
+   "at": "src/game/hud.ts:3496"
   },
   {
    "key": "<li>{0}<div class=\"grow\"><div class=\"row\"><b class=\"grow\">{1}</b><b class=\"pos\">{2}</b></div>\n          <i class=\"meter\"><i style=\"width:{3}%\"></i></i>\n          <small>продано {4} · выручка {5}</small></div></li>",
-   "at": "src/game/hud.ts:3479"
+   "at": "src/game/hud.ts:3503"
   },
   {
    "key": "{0}\n      {1}\n      {2}\n      {3}\n      {4}\n      {5}\n      {6}\n      <h3 class=\"report-section\">Посетители</h3>\n      <h4>Гости: от желания до покупки</h4><ul class=\"funnel\">{7}</ul>\n      {8}\n      {9}\n      {10}\n      <h3 class=\"report-section\">Финансы</h3>\n      <h4>{11}</h4>\n      {12}\n      {13}\n      <h4>Куда ушли деньги</h4>\n      {14}",
-   "at": "src/game/hud.ts:3498"
+   "at": "src/game/hud.ts:3522"
   },
   {
    "key": "Итог недели",
-   "at": "src/game/hud.ts:3501"
+   "at": "src/game/hud.ts:3525"
   },
   {
    "key": "Итог месяца",
-   "at": "src/game/hud.ts:3501"
+   "at": "src/game/hud.ts:3525"
   },
   {
    "key": "<h4>Почему не зашли</h4><ul class=\"reason-bars\">{0}</ul>",
-   "at": "src/game/hud.ts:3507"
-  },
-  {
-   "key": "<h3 class=\"report-section\">Меню и продажи</h3><h4>Что приносит деньги</h4><ul class=\"items-margin\">{0}</ul><small>Зелёное — маржа: выручка минус себестоимость</small>",
-   "at": "src/game/hud.ts:3508"
-  },
-  {
-   "key": "<ul class=\"observations\">{0}</ul>",
-   "at": "src/game/hud.ts:3509"
-  },
-  {
-   "key": "Итог по дням",
-   "at": "src/game/hud.ts:3511"
-  },
-  {
-   "key": "По неделям",
-   "at": "src/game/hud.ts:3511"
-  },
-  {
-   "key": "<small>нужно: {0}</small>",
    "at": "src/game/hud.ts:3531"
   },
   {
-   "key": "<div class=\"forecast\"><small>Завтра · {0}</small>\n          <b>{1} {2}</b>\n          <span>{3}{4}</span></div>",
+   "key": "<h3 class=\"report-section\">Меню и продажи</h3><h4>Что приносит деньги</h4><ul class=\"items-margin\">{0}</ul><small>Зелёное — маржа: выручка минус себестоимость</small>",
+   "at": "src/game/hud.ts:3532"
+  },
+  {
+   "key": "<ul class=\"observations\">{0}</ul>",
+   "at": "src/game/hud.ts:3533"
+  },
+  {
+   "key": "Итог по дням",
+   "at": "src/game/hud.ts:3535"
+  },
+  {
+   "key": "По неделям",
+   "at": "src/game/hud.ts:3535"
+  },
+  {
+   "key": "<small>нужно: {0}</small>",
    "at": "src/game/hud.ts:3555"
   },
   {
+   "key": "<div class=\"forecast\"><small>Завтра · {0}</small>\n          <b>{1} {2}</b>\n          <span>{3}{4}</span></div>",
+   "at": "src/game/hud.ts:3579"
+  },
+  {
    "key": ". Выходной: офисные не придут, зато больше гуляют",
-   "at": "src/game/hud.ts:3558"
+   "at": "src/game/hud.ts:3582"
   },
   {
    "key": "\n      <div class=\"card-head\"><div><b>Итоги дня {0} · {1}</b><small>{2} · {3}{4} · {5} гостей из {6}, кто хотел зайти</small></div>\n        <button data-action=\"back\" aria-label=\"Закрыть\">✕</button></div>\n      {7}\n      {8}\n      {9}\n      {10}\n      {11}\n      <div class=\"insight\">\n        {12}\n        {13}\n        {14}\n      </div>\n      {15}\n      {16}\n      {17}\n      {18}\n      <h3 class=\"report-section\">Посетители</h3>\n      {19}\n      {20}\n      {21}\n      {22}\n      {23}\n      {24}\n      {25}\n      {26}\n      {27}\n      {28}\n      {29}\n      {30}\n      {31}\n      {32}\n      {33}",
-   "at": "src/game/hud.ts:3565"
+   "at": "src/game/hud.ts:3589"
   },
   {
    "key": "Итог дня",
-   "at": "src/game/hud.ts:3573"
-  },
-  {
-   "key": "<div class=\"milestone-hit\">Веха: <b>{0}</b>{1}</div>",
-   "at": "src/game/hud.ts:3581"
-  },
-  {
-   "key": " · <button class=\"link\" data-action=\"goto-tab\" data-item=\"growth\">открыто улучшение</button>",
-   "at": "src/game/hud.ts:3583"
-  },
-  {
-   "key": "<h4>События дня</h4><ul class=\"news\">{0}</ul>",
-   "at": "src/game/hud.ts:3586"
-  },
-  {
-   "key": "<h4>Знакомые лица</h4><ul class=\"news\">{0}</ul>",
-   "at": "src/game/hud.ts:3587"
-  },
-  {
-   "key": "<p class=\"rival-line\">У конкурента сегодня гостей: <b>{0}</b>{1}{2}</p>",
-   "at": "src/game/hud.ts:3590"
-  },
-  {
-   "key": " (шла акция)",
-   "at": "src/game/hud.ts:3590"
-  },
-  {
-   "key": " · ушли к нему от тебя: <b>{0}</b>",
-   "at": "src/game/hud.ts:3590"
-  },
-  {
-   "key": "Кто не зашёл",
-   "at": "src/game/hud.ts:3592"
-  },
-  {
-   "key": "Кто хотел зайти",
-   "at": "src/game/hud.ts:3592"
-  },
-  {
-   "key": "<h4>Не зашли — почему</h4><ul class=\"reasons\">{0}</ul>",
-   "at": "src/game/hud.ts:3593"
-  },
-  {
-   "key": "<h4>Узнали о кафе: +{0} · всего {1} из {2}</h4><ul class=\"sold\">{3}</ul>",
-   "at": "src/game/hud.ts:3594"
-  },
-  {
-   "key": "<h3 class=\"report-section\">Меню и продажи</h3>",
-   "at": "src/game/hud.ts:3596"
-  },
-  {
-   "key": "<h4>Продажи</h4><ul class=\"sold\">{0}</ul>",
    "at": "src/game/hud.ts:3597"
   },
   {
-   "key": "<h4>Искали, но не нашли в меню</h4><ul class=\"sold\">{0}</ul>",
-   "at": "src/game/hud.ts:3598"
-  },
-  {
-   "key": "<small>По карте лояльности подарено кофе на {0}</small>",
-   "at": "src/game/hud.ts:3599"
-  },
-  {
-   "key": "<h3 class=\"report-section\">Финансы</h3>\n      <p class=\"fin-line\">Выручка {0} · расходы {1} · в кассе {2}</p>\n      <details class=\"fin-details\"><summary>Подробно по статьям</summary><table class=\"pnl\">\n        {3}\n        {4}\n        {5}\n        {6}\n        {7}\n        {8}\n        {9}\n        {10}\n        {11}\n        {12}\n        {13}\n        {14}\n        {15}\n        {16}\n        {17}\n        {18}\n      </table>\n      <small>Себестоимость проданного: {19}{20}{21}{22}{23}</small></details>",
-   "at": "src/game/hud.ts:3602"
-  },
-  {
-   "key": "Выручка",
+   "key": "<div class=\"milestone-hit\">Веха: <b>{0}</b>{1}</div>",
    "at": "src/game/hud.ts:3605"
   },
   {
-   "key": "Расход на продукты",
-   "at": "src/game/hud.ts:3606"
-  },
-  {
-   "key": "Аренда",
+   "key": " · <button class=\"link\" data-action=\"goto-tab\" data-item=\"growth\">открыто улучшение</button>",
    "at": "src/game/hud.ts:3607"
   },
   {
-   "key": "Коммуналка",
-   "at": "src/game/hud.ts:3608"
-  },
-  {
-   "key": "Зарплата",
-   "at": "src/game/hud.ts:3609"
-  },
-  {
-   "key": "Налог 6 %",
+   "key": "<h4>События дня</h4><ul class=\"news\">{0}</ul>",
    "at": "src/game/hud.ts:3610"
   },
   {
-   "key": "Маркетинг",
+   "key": "<h4>Знакомые лица</h4><ul class=\"news\">{0}</ul>",
    "at": "src/game/hud.ts:3611"
   },
   {
-   "key": "События",
-   "at": "src/game/hud.ts:3612"
+   "key": "<p class=\"rival-line\">У конкурента сегодня гостей: <b>{0}</b>{1}{2}</p>",
+   "at": "src/game/hud.ts:3614"
   },
   {
-   "key": "Проценты по${NB}кредиту",
-   "at": "src/game/hud.ts:3613"
+   "key": " (шла акция)",
+   "at": "src/game/hud.ts:3614"
   },
   {
-   "key": "Штраф за${NB}просрочку (к${NB}долгу)",
-   "at": "src/game/hud.ts:3619"
+   "key": " · ушли к нему от тебя: <b>{0}</b>",
+   "at": "src/game/hud.ts:3614"
   },
   {
-   "key": "В кассе",
+   "key": "Кто не зашёл",
+   "at": "src/game/hud.ts:3616"
+  },
+  {
+   "key": "Кто хотел зайти",
+   "at": "src/game/hud.ts:3616"
+  },
+  {
+   "key": "<h4>Не зашли — почему</h4><ul class=\"reasons\">{0}</ul>",
+   "at": "src/game/hud.ts:3617"
+  },
+  {
+   "key": "<h4>Узнали о кафе: +{0} · всего {1} из {2}</h4><ul class=\"sold\">{3}</ul>",
+   "at": "src/game/hud.ts:3618"
+  },
+  {
+   "key": "<h3 class=\"report-section\">Меню и продажи</h3>",
    "at": "src/game/hud.ts:3620"
   },
   {
-   "key": " · дозаказов: {0}",
+   "key": "<h4>Продажи</h4><ul class=\"sold\">{0}</ul>",
+   "at": "src/game/hud.ts:3621"
+  },
+  {
+   "key": "<h4>Искали, но не нашли в меню</h4><ul class=\"sold\">{0}</ul>",
    "at": "src/game/hud.ts:3622"
   },
   {
-   "key": " · пришли с постоянными: {0}",
-   "at": "src/game/hud.ts:3622"
-  },
-  {
-   "key": " · сели ради стиля зала: {0}",
-   "at": "src/game/hud.ts:3622"
-  },
-  {
-   "key": " · списано (испортилось): {0} — {1}",
+   "key": "<small>По карте лояльности подарено кофе на {0}</small>",
    "at": "src/game/hud.ts:3623"
   },
   {
-   "key": "<h4>Стоит проверить</h4><ul class=\"observations\">{0}</ul>",
-   "at": "src/game/hud.ts:3627"
+   "key": "<h3 class=\"report-section\">Финансы</h3>\n      <p class=\"fin-line\">Выручка {0} · расходы {1} · в кассе {2}</p>\n      <details class=\"fin-details\"><summary>Подробно по статьям</summary><table class=\"pnl\">\n        {3}\n        {4}\n        {5}\n        {6}\n        {7}\n        {8}\n        {9}\n        {10}\n        {11}\n        {12}\n        {13}\n        {14}\n        {15}\n        {16}\n        {17}\n        {18}\n      </table>\n      <small>Себестоимость проданного: {19}{20}{21}{22}{23}</small></details>",
+   "at": "src/game/hud.ts:3626"
   },
   {
-   "key": "<h4>Изменения за день</h4><ul class=\"changes\">{0}</ul>",
-   "at": "src/game/hud.ts:3628"
+   "key": "Выручка",
+   "at": "src/game/hud.ts:3629"
   },
   {
-   "key": "\n      <div class=\"row head\"><b>Банкротство</b><span class=\"badge neg\">День {0}</span></div>\n      <p>Касса была в минусе {1} дня подряд. Кафе закрыто, имущество ушло в счёт долгов.</p>\n      <p>Это не конец: посмотри итоги дней — кто не заходил и почему — и попробуй снова.</p>\n      <button class=\"primary\" data-action=\"restart\">Начать заново</button>",
+   "key": "Расход на продукты",
+   "at": "src/game/hud.ts:3630"
+  },
+  {
+   "key": "Аренда",
+   "at": "src/game/hud.ts:3631"
+  },
+  {
+   "key": "Коммуналка",
+   "at": "src/game/hud.ts:3632"
+  },
+  {
+   "key": "Зарплата",
+   "at": "src/game/hud.ts:3633"
+  },
+  {
+   "key": "Налог 6 %",
    "at": "src/game/hud.ts:3634"
   },
   {
-   "key": "Идёт в кафе",
+   "key": "Маркетинг",
+   "at": "src/game/hud.ts:3635"
+  },
+  {
+   "key": "События",
+   "at": "src/game/hud.ts:3636"
+  },
+  {
+   "key": "Проценты по${NB}кредиту",
+   "at": "src/game/hud.ts:3637"
+  },
+  {
+   "key": "Штраф за${NB}просрочку (к${NB}долгу)",
+   "at": "src/game/hud.ts:3643"
+  },
+  {
+   "key": "В кассе",
+   "at": "src/game/hud.ts:3644"
+  },
+  {
+   "key": " · дозаказов: {0}",
+   "at": "src/game/hud.ts:3646"
+  },
+  {
+   "key": " · пришли с постоянными: {0}",
+   "at": "src/game/hud.ts:3646"
+  },
+  {
+   "key": " · сели ради стиля зала: {0}",
+   "at": "src/game/hud.ts:3646"
+  },
+  {
+   "key": " · списано (испортилось): {0} — {1}",
    "at": "src/game/hud.ts:3647"
   },
   {
-   "key": "Ждёт заказ в кафе",
-   "at": "src/game/hud.ts:3649"
+   "key": "<h4>Стоит проверить</h4><ul class=\"observations\">{0}</ul>",
+   "at": "src/game/hud.ts:3651"
   },
   {
-   "key": "Сидит в кафе",
-   "at": "src/game/hud.ts:3650"
-  },
-  {
-   "key": "{0} · в пути → {1}",
+   "key": "<h4>Изменения за день</h4><ul class=\"changes\">{0}</ul>",
    "at": "src/game/hud.ts:3652"
   },
   {
+   "key": "\n      <div class=\"row head\"><b>Банкротство</b><span class=\"badge neg\">День {0}</span></div>\n      <p>Касса была в минусе {1} дня подряд. Кафе закрыто, имущество ушло в счёт долгов.</p>\n      <p>Это не конец: посмотри итоги дней — кто не заходил и почему — и попробуй снова.</p>\n      <button class=\"primary\" data-action=\"restart\">Начать заново</button>",
+   "at": "src/game/hud.ts:3658"
+  },
+  {
+   "key": "Идёт в кафе",
+   "at": "src/game/hud.ts:3671"
+  },
+  {
+   "key": "Ждёт заказ в кафе",
+   "at": "src/game/hud.ts:3673"
+  },
+  {
+   "key": "Сидит в кафе",
+   "at": "src/game/hud.ts:3674"
+  },
+  {
+   "key": "{0} · в пути → {1}",
+   "at": "src/game/hud.ts:3676"
+  },
+  {
    "key": "Живёт на Кленовой, приезжает на метро",
-   "at": "src/game/hud.ts:3655"
+   "at": "src/game/hud.ts:3679"
   },
   {
    "key": "Приезжает на метро",
-   "at": "src/game/hud.ts:3656"
+   "at": "src/game/hud.ts:3680"
   },
   {
    "key": "Живёт: {0}",
-   "at": "src/game/hud.ts:3656"
+   "at": "src/game/hud.ts:3680"
   },
   {
    "key": "Учится",
-   "at": "src/game/hud.ts:3660"
+   "at": "src/game/hud.ts:3684"
   },
   {
    "key": "Работает",
-   "at": "src/game/hud.ts:3660"
+   "at": "src/game/hud.ts:3684"
   },
   {
    "key": "в Деловом квартале",
-   "at": "src/game/hud.ts:3661"
+   "at": "src/game/hud.ts:3685"
   },
   {
    "key": "за пределами улицы",
-   "at": "src/game/hud.ts:3661"
+   "at": "src/game/hud.ts:3685"
   },
   {
    "key": "{0} до {1}",
-   "at": "src/game/hud.ts:3664"
-  },
-  {
-   "key": "Сегодня",
-   "at": "src/game/hud.ts:3672"
-  },
-  {
-   "key": "Зашла",
-   "at": "src/game/hud.ts:3674"
-  },
-  {
-   "key": "Зашёл",
-   "at": "src/game/hud.ts:3674"
-  },
-  {
-   "key": "<div class=\"decision no\"><small>{0} · {1} {2}</small>Не {3}: {4}{5}</div>",
-   "at": "src/game/hud.ts:3675"
-  },
-  {
-   "key": " — {0} {1}, {2} до {3}",
-   "at": "src/game/hud.ts:3676"
-  },
-  {
-   "key": "готова",
-   "at": "src/game/hud.ts:3676"
-  },
-  {
-   "key": "готов",
-   "at": "src/game/hud.ts:3676"
-  },
-  {
-   "key": "\n      <div class=\"card-head\">\n        {0}\n        <div><b>{1}</b><small>{2}</small></div>\n        <button data-action=\"back\" aria-label=\"Закрыть\">✕</button>\n      </div>\n      <div class=\"status\">{3}</div>\n      {4}\n      {5}\n      {6}\n      <div class=\"facts\"><div>{7}</div>{8}<div>{9}</div>{10}{11}<div>{12} платить: {13}</div></div>\n      {14}\n      <ul class=\"schedule\">{15}</ul>",
    "at": "src/game/hud.ts:3688"
   },
   {
+   "key": "Сегодня",
+   "at": "src/game/hud.ts:3696"
+  },
+  {
+   "key": "Зашла",
+   "at": "src/game/hud.ts:3698"
+  },
+  {
+   "key": "Зашёл",
+   "at": "src/game/hud.ts:3698"
+  },
+  {
+   "key": "<div class=\"decision no\"><small>{0} · {1} {2}</small>Не {3}: {4}{5}</div>",
+   "at": "src/game/hud.ts:3699"
+  },
+  {
+   "key": " — {0} {1}, {2} до {3}",
+   "at": "src/game/hud.ts:3700"
+  },
+  {
+   "key": "готова",
+   "at": "src/game/hud.ts:3700"
+  },
+  {
+   "key": "готов",
+   "at": "src/game/hud.ts:3700"
+  },
+  {
+   "key": "\n      <div class=\"card-head\">\n        {0}\n        <div><b>{1}</b><small>{2}</small></div>\n        <button data-action=\"back\" aria-label=\"Закрыть\">✕</button>\n      </div>\n      <div class=\"status\">{3}</div>\n      {4}\n      {5}\n      {6}\n      <div class=\"facts\"><div>{7}</div>{8}<div>{9}</div>{10}{11}<div>{12} платить: {13}</div></div>\n      {14}\n      <ul class=\"schedule\">{15}</ul>",
+   "at": "src/game/hud.ts:3712"
+  },
+  {
    "key": "Архитектор",
-   "at": "src/game/hud.ts:3691"
+   "at": "src/game/hud.ts:3715"
   },
   {
    "key": "Почётный житель",
-   "at": "src/game/hud.ts:3691"
+   "at": "src/game/hud.ts:3715"
   },
   {
    "key": "Почётный житель «Города дела»: помогает игре расти. Спасибо!",
-   "at": "src/game/hud.ts:3697"
+   "at": "src/game/hud.ts:3721"
   },
   {
    "key": "Почётный житель «Города дела»: поддерживает игру на Boosty. Спасибо!",
-   "at": "src/game/hud.ts:3697"
+   "at": "src/game/hud.ts:3721"
   },
   {
    "key": "Знает о твоём кафе",
-   "at": "src/game/hud.ts:3702"
-  },
-  {
-   "key": "<b class=\"oos\">Не знает о твоём кафе</b>",
-   "at": "src/game/hud.ts:3702"
-  },
-  {
-   "key": "Готова",
-   "at": "src/game/hud.ts:3702"
-  },
-  {
-   "key": "Готов",
-   "at": "src/game/hud.ts:3702"
-  },
-  {
-   "key": " · сегодня у тебя",
-   "at": "src/game/hud.ts:3717"
-  },
-  {
-   "key": " · сегодня не у тебя: {0}",
-   "at": "src/game/hud.ts:3718"
-  },
-  {
-   "key": " · в последнюю пятницу были у тебя",
-   "at": "src/game/hud.ts:3725"
-  },
-  {
-   "key": " · в последнюю пятницу не у тебя: {0}",
    "at": "src/game/hud.ts:3726"
   },
   {
-   "key": "<div>По пятницам вечером сидит с друзьями: {0}{1}</div>",
-   "at": "src/game/hud.ts:3728"
+   "key": "<b class=\"oos\">Не знает о твоём кафе</b>",
+   "at": "src/game/hud.ts:3726"
   },
   {
-   "key": "<div>Обедает с коллегами: {0}{1}</div>",
-   "at": "src/game/hud.ts:3730"
+   "key": "Готова",
+   "at": "src/game/hud.ts:3726"
   },
   {
-   "key": "<div>Зал отчасти по душе: есть вещи в его вкусе</div>",
-   "at": "src/game/hud.ts:3739"
+   "key": "Готов",
+   "at": "src/game/hud.ts:3726"
   },
   {
-   "key": "<div>Зал по душе: {0}</div>",
+   "key": " · сегодня у тебя",
    "at": "src/game/hud.ts:3741"
   },
   {
-   "key": "<div>Зал «{0}» отчасти по душе</div>",
+   "key": " · сегодня не у тебя: {0}",
    "at": "src/game/hud.ts:3742"
   },
   {
-   "key": "<div>Зал «{0}» — не по вкусу</div>",
-   "at": "src/game/hud.ts:3742"
+   "key": " · в последнюю пятницу были у тебя",
+   "at": "src/game/hud.ts:3749"
   },
   {
-   "key": "любит {0}",
+   "key": " · в последнюю пятницу не у тебя: {0}",
+   "at": "src/game/hud.ts:3750"
+  },
+  {
+   "key": "<div>По пятницам вечером сидит с друзьями: {0}{1}</div>",
    "at": "src/game/hud.ts:3752"
   },
   {
-   "key": "не любит {0}",
-   "at": "src/game/hud.ts:3753"
-  },
-  {
-   "key": "ест всё",
+   "key": "<div>Обедает с коллегами: {0}{1}</div>",
    "at": "src/game/hud.ts:3754"
   },
   {
+   "key": "<div>Зал отчасти по душе: есть вещи в его вкусе</div>",
+   "at": "src/game/hud.ts:3763"
+  },
+  {
+   "key": "<div>Зал по душе: {0}</div>",
+   "at": "src/game/hud.ts:3765"
+  },
+  {
+   "key": "<div>Зал «{0}» отчасти по душе</div>",
+   "at": "src/game/hud.ts:3766"
+  },
+  {
+   "key": "<div>Зал «{0}» — не по вкусу</div>",
+   "at": "src/game/hud.ts:3766"
+  },
+  {
+   "key": "любит {0}",
+   "at": "src/game/hud.ts:3776"
+  },
+  {
+   "key": "не любит {0}",
+   "at": "src/game/hud.ts:3777"
+  },
+  {
+   "key": "ест всё",
+   "at": "src/game/hud.ts:3778"
+  },
+  {
    "key": "<li class=\"{0}\"><span>День {1}</span>{2}{3}</li>",
-   "at": "src/game/hud.ts:3759"
+   "at": "src/game/hud.ts:3783"
   },
   {
    "key": "<div class=\"character\">\n        {0}\n        <div class=\"taste\"><span>Вкус:</span> {1}</div>\n        {2}\n        {3}\n      </div>",
-   "at": "src/game/hud.ts:3762"
+   "at": "src/game/hud.ts:3786"
   },
   {
    "key": "<div class=\"taste\"><span>Помнит о твоём кафе:</span></div><ul class=\"memory\">{0}</ul>",
-   "at": "src/game/hud.ts:3765"
+   "at": "src/game/hud.ts:3789"
   },
   {
    "key": "Открой своё кафе в «Городе дела» — живой город, где каждый гость со своим характером. Играем вместе?",
@@ -5914,43 +5942,59 @@
   },
   {
    "key": "Клумбы вдоль улицы",
-   "at": "src/sim/mayor.ts:24"
+   "at": "src/sim/mayor.ts:28"
   },
   {
    "key": "Прохожие идут медленнее и чаще замечают вывески",
-   "at": "src/sim/mayor.ts:25"
+   "at": "src/sim/mayor.ts:29"
   },
   {
    "key": "Фонари и скамейки",
-   "at": "src/sim/mayor.ts:31"
+   "at": "src/sim/mayor.ts:35"
   },
   {
    "key": "Вечером на улице светлее: после 17:00 люди чаще куда-нибудь заходят",
-   "at": "src/sim/mayor.ts:32"
+   "at": "src/sim/mayor.ts:36"
   },
   {
    "key": "Детская площадка во дворе",
-   "at": "src/sim/mayor.ts:38"
+   "at": "src/sim/mayor.ts:42"
   },
   {
    "key": "Днём во дворе больше пенсионеров и родителей, они чаще выходят что-нибудь взять",
-   "at": "src/sim/mayor.ts:39"
+   "at": "src/sim/mayor.ts:43"
   },
   {
    "key": "Зелёная площадь",
-   "at": "src/sim/mayor.ts:45"
+   "at": "src/sim/mayor.ts:49"
   },
   {
    "key": "Деревья и кадки на площади: офисные чаще выходят на обед",
-   "at": "src/sim/mayor.ts:46"
+   "at": "src/sim/mayor.ts:50"
+  },
+  {
+   "key": "Аллея деревьев",
+   "at": "src/sim/mayor.ts:56"
+  },
+  {
+   "key": "В тени и под кронами в дождь, снег и жару люди чаще выходят из дома",
+   "at": "src/sim/mayor.ts:57"
+  },
+  {
+   "key": "Велопарковка у метро",
+   "at": "src/sim/mayor.ts:63"
+  },
+  {
+   "key": "Студентам и молодёжи удобнее: заходят чаще",
+   "at": "src/sim/mayor.ts:64"
   },
   {
    "key": "Ярмарка выходного дня",
-   "at": "src/sim/mayor.ts:52"
+   "at": "src/sim/mayor.ts:70"
   },
   {
    "key": "По выходным на улице больше людей и желаний",
-   "at": "src/sim/mayor.ts:53"
+   "at": "src/sim/mayor.ts:71"
   },
   {
    "key": "Первая сотня гостей",
@@ -7257,40 +7301,40 @@
    "at": "src/sim/world.ts:419"
   },
   {
-   "key": "БЦ «Восток»",
-   "at": "src/sim/world.ts:420"
-  },
-  {
-   "key": "Банк и офисы",
+   "key": "Мэрия",
    "at": "src/sim/world.ts:421"
   },
   {
-   "key": "Метро «Деловая», второй выход",
-   "at": "src/sim/world.ts:423"
+   "key": "Банк и офисы",
+   "at": "src/sim/world.ts:422"
   },
   {
-   "key": "Фитнес-клуб",
+   "key": "Метро «Деловая», второй выход",
    "at": "src/sim/world.ts:424"
   },
   {
-   "key": "Жилой дом",
+   "key": "Фитнес-клуб",
    "at": "src/sim/world.ts:425"
   },
   {
-   "key": "БЦ «Стекло»",
+   "key": "Жилой дом",
    "at": "src/sim/world.ts:426"
   },
   {
+   "key": "БЦ «Стекло»",
+   "at": "src/sim/world.ts:427"
+  },
+  {
    "key": "Садовая",
-   "at": "src/sim/world.ts:441"
+   "at": "src/sim/world.ts:442"
   },
   {
    "key": "Деловой проспект",
-   "at": "src/sim/world.ts:442"
+   "at": "src/sim/world.ts:443"
   },
   {
    "key": "Банковский переулок",
-   "at": "src/sim/world.ts:442"
+   "at": "src/sim/world.ts:443"
   }
  ],
  "skipped": [
@@ -7306,107 +7350,107 @@
   },
   {
    "key": "гость",
-   "at": "src/game/hud.ts:1899",
+   "at": "src/game/hud.ts:1905",
    "why": "arg:plural"
   },
   {
    "key": "гостя",
-   "at": "src/game/hud.ts:1899",
+   "at": "src/game/hud.ts:1905",
    "why": "arg:plural"
   },
   {
    "key": "гостей",
-   "at": "src/game/hud.ts:1899",
+   "at": "src/game/hud.ts:1905",
    "why": "arg:plural"
   },
   {
    "key": "человек",
-   "at": "src/game/hud.ts:1931",
+   "at": "src/game/hud.ts:1937",
    "why": "arg:plural"
   },
   {
    "key": "человека",
-   "at": "src/game/hud.ts:1931",
+   "at": "src/game/hud.ts:1937",
    "why": "arg:plural"
   },
   {
    "key": "человек",
-   "at": "src/game/hud.ts:1931",
+   "at": "src/game/hud.ts:1937",
    "why": "arg:plural"
   },
   {
    "key": "прохожий",
-   "at": "src/game/hud.ts:1932",
+   "at": "src/game/hud.ts:1938",
    "why": "arg:plural"
   },
   {
    "key": "прохожих",
-   "at": "src/game/hud.ts:1932",
+   "at": "src/game/hud.ts:1938",
    "why": "arg:plural"
   },
   {
    "key": "прохожих",
-   "at": "src/game/hud.ts:1932",
+   "at": "src/game/hud.ts:1938",
    "why": "arg:plural"
   },
   {
    "key": "гость",
-   "at": "src/game/hud.ts:1962",
+   "at": "src/game/hud.ts:1968",
    "why": "arg:plural"
   },
   {
    "key": "гостя",
-   "at": "src/game/hud.ts:1962",
+   "at": "src/game/hud.ts:1968",
    "why": "arg:plural"
   },
   {
    "key": "гостей",
-   "at": "src/game/hud.ts:1962",
+   "at": "src/game/hud.ts:1968",
    "why": "arg:plural"
   },
   {
    "key": "гость",
-   "at": "src/game/hud.ts:2296",
+   "at": "src/game/hud.ts:2302",
    "why": "arg:plural"
   },
   {
    "key": "гостя",
-   "at": "src/game/hud.ts:2296",
+   "at": "src/game/hud.ts:2302",
    "why": "arg:plural"
   },
   {
    "key": "гостей",
-   "at": "src/game/hud.ts:2296",
+   "at": "src/game/hud.ts:2302",
    "why": "arg:plural"
   },
   {
    "key": "день",
-   "at": "src/game/hud.ts:3333",
+   "at": "src/game/hud.ts:3357",
    "why": "arg:plural"
   },
   {
    "key": "дня",
-   "at": "src/game/hud.ts:3333",
+   "at": "src/game/hud.ts:3357",
    "why": "arg:plural"
   },
   {
    "key": "дней",
-   "at": "src/game/hud.ts:3333",
+   "at": "src/game/hud.ts:3357",
    "why": "arg:plural"
   },
   {
    "key": "день",
-   "at": "src/game/hud.ts:3361",
+   "at": "src/game/hud.ts:3385",
    "why": "arg:plural"
   },
   {
    "key": "дня",
-   "at": "src/game/hud.ts:3361",
+   "at": "src/game/hud.ts:3385",
    "why": "arg:plural"
   },
   {
    "key": "дней",
-   "at": "src/game/hud.ts:3361",
+   "at": "src/game/hud.ts:3385",
    "why": "arg:plural"
   },
   {
@@ -7956,7 +8000,7 @@
   },
   {
    "key": "Неизвестное место: {0}",
-   "at": "src/sim/world.ts:452",
+   "at": "src/sim/world.ts:453",
    "why": "arg:Error"
   }
  ]

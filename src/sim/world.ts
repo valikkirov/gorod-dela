@@ -417,7 +417,8 @@ export const DELOVOY_PLACES: Place[] = [
   plazaBuilding('accounting', 'office', L('Бухгалтерия «Баланс»'), 1100, 260, 130, PEREULOK),
   alley(L('Аллея'), PEREULOK),
   bigPark(L('Площадь Гордеева'), PEREULOK),
-  sadovaya('bc-east', 'office', L('БЦ «Восток»'), 900, 240, 168, 120, PEREULOK),
+  // Бывший БЦ «Восток» — мэрия (mayor.ts): здесь же работают её сотрудники
+  sadovaya('bc-east', 'office', L('Мэрия'), 900, 240, 168, 120, PEREULOK),
   sadovaya('bc-bank', 'office', L('Банк и\u00a0офисы'), 1180, 240, 168, 120, PEREULOK),
   sadovayaSouth('school', 'school', L('Институт экономики'), 20, 240, 167, 118, 280, PEREULOK),
   { ...sadovayaSouth('metro-2', 'metro', L('Метро «Деловая», второй выход'), 300, 160, 82, 78, 480, PEREULOK), decor: true, closed: true },

@@ -44,6 +44,7 @@ SIGNS: dict[str, list[tuple[tuple[int, int, int, int], str]]] = {
     'dl-glass': [((422, 307, 468, 321), 'GLASS')],
     'dl-gym': [((150, 150, 305, 177), 'FITNESS')],
     'dl-gym-bistro': [((184, 149, 290, 175), 'BISTRO')],
+    'dl-cityhall': [((170, 285, 310, 303), 'CITY HALL')],
     'dl-institute': [((150, 75, 330, 91), 'INSTITUTE OF ECONOMICS')],
     'dl-meridian': [((150, 255, 325, 275), 'MERIDIAN')],
     'dl-shop': [((120, 74, 360, 101), 'SNACK')],

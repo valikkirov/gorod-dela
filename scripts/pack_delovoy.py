@@ -28,6 +28,8 @@ SPRITES = {
     'shop': ('building-dl-shop', 480),
     'apart-1': ('building-dl-apart-1', 480),
     'bc-east': ('building-dl-east', 480),
+    # Мэрия на месте БЦ «Восток» (mayor.ts, декабрь 2026)
+    'cityhall': ('building-dl-cityhall', 480),
     'bc-bank': ('building-dl-bank', 480),
     'institute': ('building-dl-institute', 480),
     'gym': ('building-dl-gym', 480),
@@ -50,6 +52,8 @@ SPRITES = {
 # Предметы без света: файл → кадр в art-src/v2/props и ширина (2× мира)
 PROPS: dict[str, tuple[str, int]] = {
     # 'statue': ('prop-statue-founder', 190) — памятник почистил Валентин вручную (art-src/v2/props), не перегенерировать
+    # Велопарковка у метро — улучшение мэрии (mayor.ts)
+    'bikes': ('prop-bikes', 300),
 }
 PROPS_DIR = ROOT / 'art-src' / 'v2' / 'props'
 

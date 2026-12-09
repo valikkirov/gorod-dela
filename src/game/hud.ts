@@ -107,7 +107,7 @@ import { lineQty, ORG, ORGS } from '../sim/orgs';
 import { moodLabel, shiftPrice, skillLabel, STAFF } from '../sim/staff';
 import { BUYOUT, landlord, propertyTax } from '../sim/lease';
 import { SLOT } from '../sim/slot';
-import { PROJECTS, type ProjectId } from '../sim/mayor';
+import { CITY_HALL, PROJECTS, type ProjectId } from '../sim/mayor';
 import cardKiosk from './art/cards/card-kiosk.webp';
 import cardCafe from './art/cards/card-cafe.webp';
 import cardBakery from './art/cards/card-bakery.webp';
@@ -1541,6 +1541,12 @@ export class Hud {
         <div class="facts"><div>Живут: ${live.length} · дома сейчас: ${inside.length}</div>${awareLine(live, L('жильцов'))}</div>
         ${people(inside, L('Сейчас дома'))}`;
     }
+    if (p.kind === 'office' && p.id === CITY_HALL) {
+      const work = residents.filter((r) => r.workId === p.id);
+      return tr`${head(p.name, L('мэрия города'))}
+        <div class="facts"><div>Раз в\u00a0две недели мэрия спрашивает жителей каждого района, что улучшить на\u00a0улице. Голосуют в\u00a0обзоре точки.</div>${this.cityHallFacts()}<div>Работают: ${work.length} · сейчас на\u00a0месте: ${inside.length}</div></div>
+        ${people(inside, tr`Сейчас в\u00a0мэрии`)}`;
+    }
     if (p.kind === 'office') {
       const work = residents.filter((r) => r.workId === p.id);
       return tr`${head(p.name, L('офис'))}
@@ -2419,6 +2425,24 @@ export class Hud {
     const name = this.sim.cafe.menu.find((m) => m.id === c.itemId)?.name ?? itemName(c.itemId);
     const strikes = c.strikes ? tr` · срывов ${c.strikes} из${NB}${EVENTS.contract.strikes}` : '';
     return tr`<p class="hint-line">🤝 Договор с «Севером»: ${c.qty} × ${name} в будни к 11:00, осталось заказов: ${c.left}${strikes}. В 11:00 кафе должно быть открыто.</p>`;
+  }
+
+  /** Что сейчас делает мэрия в обоих районах — для карточки здания */
+  private cityHallFacts(): string {
+    return this.city.points
+      .filter((s, i, all) => all.findIndex((o) => o.district === s.district) === i)
+      .map((s) => {
+        const c = s.mayor;
+        const now = c.vote
+          ? tr`голосование: ${c.vote.projects.map((p) => PROJECTS[p].name).join(', ')}`
+          : c.build
+            ? tr`строится ${PROJECTS[c.build.id].name.toLowerCase()}`
+            : c.done.length
+              ? tr`сделано: ${c.done.map((d) => PROJECTS[d.id].name.toLowerCase()).join(', ')}`
+              : tr`первое голосование через ${Math.max(0, c.next - s.today)}\u00a0дн.`;
+        return `<div>${DISTRICTS[s.district].name}: ${now}</div>`;
+      })
+      .join('');
   }
 
   /** Мэрия района (mayor.ts): голосование с решающим голосом игрока, стройка, что уже сделано */

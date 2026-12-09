@@ -4,9 +4,13 @@
 import { L } from './i18n';
 import type { WantKind } from './demand';
 import type { Resident, ResidentKind } from './residents';
+import type { WeatherKind } from './weather';
 import type { DistrictId } from './world';
 
-export type ProjectId = 'flowers' | 'lights' | 'yard' | 'fair' | 'green';
+/** Здание мэрии на карте делового квартала (бывший БЦ «Восток») */
+export const CITY_HALL = 'bc-east';
+
+export type ProjectId = 'flowers' | 'lights' | 'yard' | 'fair' | 'green' | 'trees' | 'bikes';
 
 export interface Project {
   id: ProjectId;
@@ -47,6 +51,20 @@ export const PROJECTS: Record<ProjectId, Project> = {
     districts: ['delovoy'],
     appeal: { office: 0.8, student: 0.5 },
   },
+  trees: {
+    id: 'trees',
+    name: L('Аллея деревьев'),
+    pitch: L('В тени и под кронами в дождь, снег и жару люди чаще выходят из дома'),
+    districts: ['klenovaya', 'delovoy'],
+    appeal: { pensioner: 0.7, remote: 0.6, office: 0.5 },
+  },
+  bikes: {
+    id: 'bikes',
+    name: L('Велопарковка у метро'),
+    pitch: L('Студентам и молодёжи удобнее: заходят чаще'),
+    districts: ['klenovaya', 'delovoy'],
+    appeal: { student: 0.9, youth: 0.8 },
+  },
   fair: {
     id: 'fair',
     name: L('Ярмарка выходного дня'),
@@ -76,6 +94,8 @@ export const MAYOR = {
   yardBoost: 1.15,
   fairBoost: 1.15,
   greenLunch: 1.15,
+  treesBoost: 1.15,
+  bikesBoost: 1.15,
 } as const;
 
 export interface CivicState {
@@ -164,9 +184,17 @@ export function ballotFor(district: DistrictId, done: ProjectId[], pick: (list: 
 }
 
 /** Множители желаний от сделанных улучшений (demand.ts, rollWant) */
-export function civicBoost(done: Set<ProjectId>, r: Resident, minute: number, weekend: boolean): Partial<Record<WantKind, number>> | undefined {
+export function civicBoost(
+  done: Set<ProjectId>,
+  r: Resident,
+  minute: number,
+  weekend: boolean,
+  weather: WeatherKind = 'sunny',
+): Partial<Record<WantKind, number>> | undefined {
   if (!done.size) return undefined;
   let all = 1;
+  if (done.has('trees') && (weather === 'rain' || weather === 'snow' || weather === 'hot')) all *= MAYOR.treesBoost;
+  if (done.has('bikes') && (r.kind === 'student' || r.kind === 'youth')) all *= MAYOR.bikesBoost;
   if (done.has('lights') && minute >= MAYOR.eveningFrom) all *= MAYOR.eveningBoost;
   if (done.has('fair') && weekend) all *= MAYOR.fairBoost;
   if (done.has('yard') && (r.kind === 'pensioner' || r.kind === 'remote') && minute < MAYOR.eveningFrom) all *= MAYOR.yardBoost;

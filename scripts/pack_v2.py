@@ -35,6 +35,8 @@ PROP_HEIGHT = {
     'prop-flowerbed': 32,
     'prop-planter': 26,
     'prop-fountain': 54,
+    # Мэрия: велопарковка у метро
+    'prop-bikes': 30,
 }
 
 

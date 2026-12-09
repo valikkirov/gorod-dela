@@ -69,5 +69,10 @@ describe('Мэрия', () => {
     expect(civicBoost(new Set(['green']), office, 13 * 60, true)).toBeUndefined();
     expect(civicBoost(new Set(['lights']), office, 18 * 60, false)!.coffee).toBeCloseTo(MAYOR.eveningBoost);
     expect(civicBoost(new Set(['fair']), office, 12 * 60, true)!.bar).toBeCloseTo(MAYOR.fairBoost);
+    expect(civicBoost(new Set(['trees']), office, 12 * 60, false, 'rain')!.coffee).toBeCloseTo(MAYOR.treesBoost);
+    expect(civicBoost(new Set(['trees']), office, 12 * 60, false, 'sunny')).toBeUndefined();
+    const student = s.residents.find((r) => r.kind === 'student')!;
+    expect(civicBoost(new Set(['bikes']), student, 12 * 60, false)!.snack).toBeCloseTo(MAYOR.bikesBoost);
+    expect(civicBoost(new Set(['bikes']), office, 12 * 60, false)).toBeUndefined();
   });
 });

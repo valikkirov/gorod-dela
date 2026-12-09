@@ -1161,7 +1161,7 @@ export class Simulation {
           this.sitMood(),
           this.holidayRush(this.minute),
           bakery,
-          civicBoost(this.improved, r, this.minute, isWeekend(this.day)),
+          civicBoost(this.improved, r, this.minute, isWeekend(this.day), this.weather.kind),
         );
     const point = want ? this.pickPoint(r, want, entry) : this;
     // Хлеб домой бывает только в пекарне: закрыта — житель купит хлеб в «Продуктах», в отчёт кафе это не идёт
