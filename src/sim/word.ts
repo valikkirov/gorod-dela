@@ -24,6 +24,8 @@ export const TURNOVER = {
   movePerWeek: 0.02,
   /** Сколько человек за неделю меняют работу */
   jobsPerWeek: 1,
+  /** Новые офисы, которые заполняют приезжие: офисный новичок идёт туда и селится в доме района */
+  newOffices: { klenovaya: [], delovoy: [{ placeId: 'bc-vostok', cap: 14 }] } as Record<string, { placeId: string; cap: number }[]>,
 } as const;
 
 /** Свой генератор на каждый день: смена жителей не сдвигает остальную жизнь улицы */

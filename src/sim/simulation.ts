@@ -141,6 +141,9 @@ export interface SaveData {
     /** Сарафан и смена жителей (word.ts) */
     wary?: number;
     born?: number;
+    /** Имя приезжего (без тёзок на улице подбирается при въезде) */
+    name?: string;
+    settled?: string;
     job?: Resident['job'];
   }[];
 }
@@ -552,6 +555,8 @@ export class Simulation {
           memory: r.memory,
           wary: r.wary || undefined,
           born: r.born,
+          name: r.born !== undefined ? r.name : undefined,
+          settled: r.settled,
           job: r.job,
         };
       }),
@@ -619,8 +624,10 @@ export class Simulation {
       if (s.born !== undefined) {
         const fresh = bornResident(sim.seed, sim.district, i, s.born);
         if (fresh && fresh.kind === r.kind) sim.takeIdentity(r, fresh);
+        if (s.name) r.name = s.name;
         r.born = s.born;
       }
+      if (s.settled) sim.settle(r, s.settled);
       if (s.job) sim.applyJob(r, s.job.workId, s.job.day);
     });
     if (d.residents.some((s) => s.born !== undefined || s.job)) sim.regroup();
@@ -3075,6 +3082,22 @@ export class Simulation {
         (t.news ??= []).push(isFemale(r.name) ? tr`🧳 ${first} переехала: одной постоянной гостьей меньше` : tr`🧳 ${first} переехал: одним постоянным гостем меньше`);
       }
       this.takeIdentity(r, fresh);
+      // Без тёзок: имя у другого «кандидата» того же шаблона
+      const taken = new Set(this.residents.filter((o) => o !== r).map((o) => o.name));
+      for (let k = 1; taken.has(r.name) && k <= 8; k++) {
+        const alt = bornResident(this.seed, this.district, r.id, this.day + 1000 * k);
+        if (alt) r.name = alt.name;
+      }
+      // Офисный новичок занимает новый офис района (БЦ «Восток») и селится здесь же
+      const office = r.kind === 'office' ? this.newOffice() : null;
+      const homes = DISTRICTS[this.district].places.filter((p) => p.kind === 'home');
+      if (office && homes.length) {
+        this.settle(r, rng.pick(homes).id);
+        this.applyJob(r, office, this.day);
+        r.schedule = r.weekday;
+        r.entry = r.weekday[0];
+        r.activity = r.entry.activity;
+      }
       Object.assign(r, {
         memory: [],
         loyalty: 0,
@@ -3085,18 +3108,21 @@ export class Simulation {
         lastVisit: 0,
         tie: undefined,
         wary: 0,
-        job: undefined,
+        job: r.job?.day === this.day ? r.job : undefined,
+        settled: r.settled && r.job?.day === this.day ? r.settled : undefined,
         born: this.day,
-        placeId: fresh.homeId,
-        pos: this.spotIn(this.at(fresh.homeId)),
+        placeId: r.homeId,
+        pos: this.spotIn(this.at(r.homeId)),
         path: [],
         visible: false,
       });
       t.movedIn = (t.movedIn ?? 0) + 1;
     }
     if (!rng.chance(TURNOVER.jobsPerWeek / 7)) return;
-    const offices = [...new Set(this.residents.filter((o) => o.kind === 'office' && o.workId).map((o) => o.workId!))];
-    const pool = this.residents.filter((o) => o.kind === 'office' && o.workId && free(o));
+    // Новые офисы (БЦ «Восток») набирают только приезжих — туда не переходят
+    const fresh = new Set((TURNOVER.newOffices[this.district] ?? []).map((o) => o.placeId));
+    const offices = [...new Set(this.residents.filter((o) => o.kind === 'office' && o.workId && !fresh.has(o.workId)).map((o) => o.workId!))];
+    const pool = this.residents.filter((o) => o.kind === 'office' && o.workId && !fresh.has(o.workId) && free(o));
     if (!pool.length || offices.length < 2) return;
     const r = rng.pick(pool);
     this.applyJob(r, rng.pick(offices.filter((w) => w !== r.workId)), this.day);
@@ -3168,6 +3194,21 @@ export class Simulation {
         lines.push(tr`🏛️ Мэрия спрашивает жителей, что улучшить в\u00a0районе: ${ballot.map((p) => PROJECTS[p].name).join(', ')}. Голосование ${MAYOR.voteDays}\u00a0дня, твой голос\u00a0— в\u00a0обзоре точки`);
       }
     }
+  }
+
+  /** Новый офис района, где ещё есть места (TURNOVER.newOffices) */
+  private newOffice(): string | null {
+    for (const o of TURNOVER.newOffices[this.district] ?? []) {
+      const staff = this.residents.filter((r) => r.workId === o.placeId).length;
+      if (staff < o.cap) return o.placeId;
+    }
+    return null;
+  }
+
+  /** Приезжий живёт в доме района */
+  settle(r: Resident, homeId: string): void {
+    r.homeId = homeId;
+    r.settled = homeId;
   }
 
   /** Новый житель на месте уехавшего: имя, дом, работа, вкус, характер */

@@ -3,6 +3,7 @@ import { MINUTES_PER_DAY } from '../src/sim/clock';
 import { bornResident } from '../src/sim/residents';
 import { Simulation } from '../src/sim/simulation';
 import { TURNOVER, WORD } from '../src/sim/word';
+import { DISTRICTS } from '../src/sim/world';
 
 type Inner = { tellGood(r: unknown): void; tellBad(r: unknown): void; rng: { chance(p: number): boolean } };
 
@@ -72,4 +73,24 @@ describe('Смена жителей', () => {
     for (const g of groups) if (!g.friends) for (const id of g.members) expect(s.residents[id].workId).toBe(g.workId);
     expect((back as unknown as { groups: unknown }).groups).toEqual(groups);
   }, 60_000);
+
+  it('в квартале приезжие офисные занимают БЦ «Восток» и селятся в домах района', () => {
+    const s = new Simulation(5, undefined, 'delovoy');
+    s.openCafe('bistro');
+    for (let i = 0; i < 60; i++) {
+      s.advance(MINUTES_PER_DAY);
+      s.pendingEvent = null;
+      s.cash = Math.max(s.cash, 100_000);
+    }
+    const staff = s.residents.filter((r) => r.workId === 'bc-vostok');
+    expect(staff.length).toBeGreaterThan(0);
+    expect(staff.length).toBeLessThanOrEqual(14);
+    const homes = new Set(DISTRICTS.delovoy.places.filter((p) => p.kind === 'home').map((p) => p.id));
+    for (const r of staff) {
+      expect(homes.has(r.homeId)).toBe(true);
+      expect(r.weekday.some((e) => e.placeId === 'bc-vostok')).toBe(true);
+    }
+    const back = Simulation.restore(s.serialize())!;
+    expect(back.residents.map((r) => `${r.name}|${r.homeId}|${r.workId}`)).toEqual(s.residents.map((r) => `${r.name}|${r.homeId}|${r.workId}`));
+  }, 120_000);
 });
