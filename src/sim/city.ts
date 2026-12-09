@@ -68,7 +68,10 @@ export class City {
 
   canOpenBakery(): boolean {
     // Помещение под пекарню занял новый конкурент — открывать негде
-    const taken = this.main.newcomer?.placeId === PREMISES.bakery.placeId || (this.main.annexed && this.main.slotPlace === PREMISES.bakery.placeId);
+    const taken =
+      this.main.newcomer?.placeId === PREMISES.bakery.placeId ||
+      (this.main.annexed && this.main.slotPlace === PREMISES.bakery.placeId) ||
+      this.main.site === PREMISES.bakery.placeId;
     return this.unlocked && !this.bakery && !taken && this.main.cafe.opened && this.main.cash >= PREMISES.bakery.openingCost;
   }
 

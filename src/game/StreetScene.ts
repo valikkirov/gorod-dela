@@ -362,7 +362,7 @@ function parkFence(): [string, number, number][] {
 }
 
 /** Помещения под бизнес игрока: спрайты «сдаётся» и «открыто», окна, подписи */
-const PREMISES_ART: Record<string, { rent: string; open: string; lights: string; rival: string; windows: { x: number; y: number; w: number; h: number }[] }> = {
+const PREMISES_ART: Record<string, { rent: string; open: string; lights: string; rival: string; moved?: string; windows: { x: number; y: number; w: number; h: number }[] }> = {
   cafe: { rent: 'building-cafe-rent', open: 'building-cafe-open', lights: 'building-cafe-lights', rival: 'building-cafe-rival', windows: [] },
   bistro: { rent: 'building-bistro-rent', open: 'building-bistro-open', lights: 'building-bistro-open-lights', rival: 'building-bistro-open', windows: [] },
   kiosk: { rent: 'building-kiosk-rent', open: 'building-kiosk-open', lights: 'building-kiosk-lights', rival: 'building-kiosk-rival', windows: [{ x: 18, y: 40, w: 56, h: 24 }] },
@@ -372,10 +372,20 @@ const PREMISES_ART: Record<string, { rent: string; open: string; lights: string;
     open: 'building-bakery-open',
     lights: 'building-bakery-open-lights',
     rival: 'building-premises2-rent',
+    // Сюда переехало кафе игрока (slot.ts: переезд)
+    moved: 'building-premises2-open',
     windows: [],
   },
   // Деловой: бывший фитнес-клуб сдаёт город с торгов (slot.ts) — там может открыться новый конкурент
-  gym: { rent: 'building-dl-gym', open: 'building-dl-gym', lights: 'building-dl-gym-lights', rival: 'building-dl-gym', windows: [] },
+  gym: {
+    rent: 'building-dl-gym',
+    open: 'building-dl-gym',
+    lights: 'building-dl-gym-lights',
+    rival: 'building-dl-gym',
+    // Сюда переехало бистро игрока
+    moved: 'building-dl-gym-bistro',
+    windows: [],
+  },
 };
 
 interface Shop {
@@ -1138,6 +1148,21 @@ export class StreetScene extends Phaser.Scene {
     });
   }
 
+  /** Куда сейчас поставлены вещи у входа: место точки */
+  private frontAt = '';
+
+  private placeFrontProps(mineId: string | null): void {
+    const id = mineId ?? (this.district === 'delovoy' ? 'bistro' : 'cafe');
+    if (id === this.frontAt) return;
+    this.frontAt = id;
+    const c = this.at(id);
+    const base = c.rect.y + c.rect.h;
+    this.menuBoard.setPosition(c.rect.x + 226, base + 34).setDepth(base + 34);
+    this.terrace.setPosition(c.rect.x + 102, base + 23).setDepth(base + 0.2);
+    this.veranda.setPosition(c.rect.x + 92, base + 44).setDepth(base + 44);
+    this.noCoffee.setPosition(c.rect.x + 174, base + 6).setDepth(base + 0.4);
+  }
+
   private drawCafe(): void {
     const sim = this.hooks.sim;
     const { cafe } = sim;
@@ -1160,10 +1185,12 @@ export class StreetScene extends Phaser.Scene {
       const them = nc ?? rival;
       const theirsOpen = theirs && them!.isOpen(sim.today, sim.minute);
       const ncFrame = nc ? `building-newcomer-${nc.newcomer}` : null;
-      const frame = ncFrame ?? (theirs ? art.rival : mine ? art.open : art.rent);
+      // Своя точка переехала сюда — фасад «кафе/бистро в этом помещении»
+      const movedHere = mine && (owner ?? sim) === sim && sim.site === shop.place.id && art.moved ? art.moved : null;
+      const frame = ncFrame ?? movedHere ?? (theirs ? art.rival : mine ? art.open : art.rent);
       if (shop.sprite.frame.name !== frame) shop.sprite.setTexture(textureOf(frame), frame);
       const lights = this.windowLights.find((w) => w.place === shop.place)?.image;
-      const lightFrame = ncFrame ? `${ncFrame}-lights` : theirs ? `${art.rival}-lights` : art.lights;
+      const lightFrame = ncFrame ? `${ncFrame}-lights` : movedHere ? `${movedHere}-lights` : theirs ? `${art.rival}-lights` : art.lights;
       if (lights && lights.frame.name !== lightFrame) lights.setTexture(textureOf(lightFrame), lightFrame);
       // До открытия подписаны оба помещения; после — своё и конкурент
       // Сдаётся только то, что можно снять в этом районе (киоск в квартале займёт сеть)
@@ -1183,7 +1210,9 @@ export class StreetScene extends Phaser.Scene {
       shop.name.setX(Math.max(x0, half));
       shop.status.setX(Math.max(x0, half));
     }
-    const hall = mineId !== null && HALLS.has(mineId);
+    const hall = mineId !== null && (HALLS.has(mineId) || sim.site === mineId);
+    // Доска меню, скамейка, веранда и «нет кофе» стоят у своей точки (после переезда — у нового адреса)
+    this.placeFrontProps(mineId);
     this.menuBoard.setVisible(hall);
     const veranda = sim.verandaOpen && sim.cafe.opened;
     this.veranda.setVisible(veranda);
@@ -1202,12 +1231,18 @@ export class StreetScene extends Phaser.Scene {
     const r = this.at(mineId).rect;
     if (!open) {
       g.fillStyle(0x4a5563, 0.7);
-      const windows =
-        mineId === 'bistro' ? [...BISTRO_WINDOWS, BISTRO_DOOR_GLASS] : hall ? [...CAFE_WINDOWS, CAFE_DOOR_GLASS] : PREMISES_ART[mineId].windows;
+      // У нового адреса (переезд) окна нарисованы на фасаде вместе со светом — гасить нечего
+      const windows = sim.site
+        ? []
+        : mineId === 'bistro'
+          ? [...BISTRO_WINDOWS, BISTRO_DOOR_GLASS]
+          : hall
+            ? [...CAFE_WINDOWS, CAFE_DOOR_GLASS]
+            : PREMISES_ART[mineId].windows;
       for (const w of windows) g.fillRect(r.x + w.x, r.y + w.y, w.w, w.h);
       return;
     }
-    if (!hall) return; // в киоске не сидят
+    if (!hall || sim.site) return; // в киоске не сидят; у нового адреса гостей в окнах не рисуем
     // Места у окна парами: двое за столиком смотрят друг на друга
     const spots: { x: number; y: number; flip: boolean }[] = [];
     for (const w of mineId === 'bistro' ? BISTRO_WINDOWS : CAFE_WINDOWS) {

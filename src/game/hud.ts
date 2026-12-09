@@ -106,6 +106,7 @@ import { card, EVENTS } from '../sim/events';
 import { lineQty, ORG, ORGS } from '../sim/orgs';
 import { moodLabel, shiftPrice, skillLabel, STAFF } from '../sim/staff';
 import { BUYOUT, landlord, propertyTax } from '../sim/lease';
+import { SLOT } from '../sim/slot';
 import cardKiosk from './art/cards/card-kiosk.webp';
 import cardCafe from './art/cards/card-cafe.webp';
 import cardBakery from './art/cards/card-bakery.webp';
@@ -381,6 +382,8 @@ export class Hud {
   private tab: CafeTab = 'overview';
   /** Продажа своего помещения: второе нажатие подтверждает (теряешь 20 %) */
   private sellAsk = false;
+  /** Переезд: второе нажатие подтверждает */
+  private moveAsk = false;
   /** Карте нужен другой вид (зима ↔ не зима): main.ts ставит, отчёт дня закрывается перезапуском */
   seasonReload = false;
   /** Какая вкладка была открыта в каждом разделе — чтобы вернуться туда же */
@@ -840,11 +843,11 @@ export class Hud {
         // В другой район — камера едет туда же
         if (target.district !== sim.district) this.onSwitch(target.district);
         this.show(target);
-        this.onLookAt(target.district, PREMISES[target.cafe.premisesId].placeId);
+        this.onLookAt(target.district, target.shopId);
         return;
       }
       case 'look-at':
-        this.onLookAt(sim.district, PREMISES[sim.cafe.premisesId].placeId);
+        this.onLookAt(sim.district, sim.shopId);
         return;
       case 'plan': {
         // item: «run:изделие:шаг»
@@ -1021,6 +1024,16 @@ export class Hud {
         break;
       case 'premises-buy':
         if (sim.buyPremises()) sound.play('ui-upgrade');
+        break;
+      case 'move-ask':
+        this.moveAsk = true;
+        break;
+      case 'move-no':
+        this.moveAsk = false;
+        break;
+      case 'move-yes':
+        this.moveAsk = false;
+        if (sim.moveShop()) sound.play('ui-upgrade');
         break;
       case 'premises-sell-ask':
         this.sellAsk = true;
@@ -1488,18 +1501,18 @@ export class Hud {
       return tr`<div>О твоём кафе знают ${n} из ${list.length} ${what}</div>`;
     };
 
-    // Свободное, своё или конкурента помещение
+    // Своя точка (после переезда — и в бывшем свободном помещении)
+    if ((p.kind === 'cafe' || p.kind === 'vacant') && sim.cafe.opened && sim.shopId === p.id) {
+      const open = sim.cafe.isOpenAt(sim.minute);
+      return tr`${head(sim.cafe.title, open ? L('открыто') : L('закрыто'))}
+        <div class="facts"><div>Гостей сегодня: ${sim.cafe.today.guests} · выручка ${money(sim.cafe.today.revenue)}</div></div>
+        ${people(inside, L('Сейчас внутри'))}
+        <button class="primary" data-action="back">К управлению кафе</button>`;
+    }
+    // Свободное или конкурента помещение
     if (p.kind === 'cafe') {
       const id = p.id as PremisesId;
-      const mine = sim.cafe.opened && sim.shopId === p.id;
       const rival = sim.cafe.opened ? sim.rivals.find((r) => r.placeId === p.id) ?? null : null;
-      if (mine) {
-        const open = sim.cafe.isOpenAt(sim.minute);
-        return tr`${head(sim.cafe.title, open ? L('открыто') : L('закрыто'))}
-          <div class="facts"><div>Гостей сегодня: ${sim.cafe.today.guests} · выручка ${money(sim.cafe.today.revenue)}</div></div>
-          ${people(inside, L('Сейчас внутри'))}
-          <button class="primary" data-action="back">К управлению кафе</button>`;
-      }
       if (rival) {
         const opened = sim.today >= rival.opensDay;
         return tr`${head(rival.t.name, opened ? L('конкурент') : tr`конкурент откроется через ${rival.opensDay - sim.today} дн.`)}
@@ -1797,6 +1810,7 @@ export class Hud {
       <p class="hint-line" data-live="stock-warn"></p>
       ${this.sim.rivals.map((r, i) => this.rivalCard(r, i)).join('')}
       ${this.slotLine()}
+      ${this.moveLine()}
       ${this.contractLine()}
       ${this.leaseLine()}
       ${this.orgsBlock()}
@@ -2400,6 +2414,21 @@ export class Hud {
     const name = this.sim.cafe.menu.find((m) => m.id === c.itemId)?.name ?? itemName(c.itemId);
     const strikes = c.strikes ? tr` · срывов ${c.strikes} из${NB}${EVENTS.contract.strikes}` : '';
     return tr`<p class="hint-line">🤝 Договор с «Севером»: ${c.qty} × ${name} в будни к 11:00, осталось заказов: ${c.left}${strikes}. В 11:00 кафе должно быть открыто.</p>`;
+  }
+
+  /** Переезд в свободное помещение района: дешевле аренда, другой поток, постоянные теряют половину привязанности */
+  private moveLine(): string {
+    const sim = this.sim;
+    const cost = sim.moveCost;
+    const place = sim.slotPlace;
+    if (cost === null || !place) return '';
+    const name = sim.at(place).name;
+    const rent = SLOT.rent[sim.district];
+    const short = sim.cash < cost;
+    const button = this.moveAsk
+      ? tr`<button class="small" data-action="move-yes">Да, переезжаем</button><button class="small secondary" data-action="move-no">Отмена</button>`
+      : tr`<button class="small secondary" data-action="move-ask" ${short ? 'disabled' : ''}>Переехать</button>`;
+    return tr`<div class="hint-line move-offer"><small>🚚 Можно переехать: ${name}. Аренда ${money(rent)} в\u00a0день вместо ${money(sim.lease?.base ?? sim.cafe.premises.rentPerDay)}, переезд ${money(cost)}. Мимо ходят другие люди, а постоянные гости теряют половину привязанности.</small><div class="row">${button}</div></div>`;
   }
 
   /** Свободное помещение района: держишь за собой или идут торги */

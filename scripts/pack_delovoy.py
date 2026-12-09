@@ -31,6 +31,8 @@ SPRITES = {
     'bc-bank': ('building-dl-bank', 480),
     'institute': ('building-dl-institute', 480),
     'gym': ('building-dl-gym', 480),
+    # Бистро игрока, переехавшее в помещение фитнеса (slot.ts: переезд)
+    'gym-bistro': ('building-dl-gym-bistro', 480),
     'apart-2': ('building-dl-apart-2', 480),
     'bc-glass': ('building-dl-glass', 480),
     # Площадь Гордеева (декабрь 2026): налоговая и бухгалтерия над площадью, три старых дома на месте сквера

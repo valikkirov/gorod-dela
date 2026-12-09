@@ -4392,3 +4392,15 @@ a.foot-tile:hover {
 #menu-btn {
   font-size: 20px;
 }
+
+/* Предложение переехать: текст, под ним кнопки */
+.move-offer small {
+  display: block;
+  margin-bottom: 6px;
+}
+.move-offer .row {
+  gap: 8px;
+}
+.move-offer .row button {
+  flex: 1;
+}

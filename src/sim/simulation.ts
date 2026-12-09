@@ -102,6 +102,8 @@ export interface SaveData {
   lease?: LeaseState;
   /** Летняя веранда куплена */
   veranda?: boolean;
+  /** Точка переехала: где стоит теперь */
+  site?: string;
   /** Свободное помещение района и новый конкурент в нём */
   slot?: SlotState | null;
   newcomer?: RivalSave | null;
@@ -510,6 +512,7 @@ export class Simulation {
       orgs: this.orgs,
       lease: this.lease ?? undefined,
       veranda: this.veranda || undefined,
+      site: this.site ?? undefined,
       slot: this.slot,
       newcomer: this.newcomer?.toJSON() ?? null,
       eventRng: this.eventRng.snapshot,
@@ -589,6 +592,7 @@ export class Simulation {
     sim.lease = d.lease ? structuredClone(d.lease) : sim.cafe.opened ? newLease(sim.cafe.premises.rentPerDay, sim.day) : null;
     sim.cafe.leaseRent = sim.lease?.rent ?? null;
     sim.veranda = !!d.veranda;
+    sim.site = d.site ?? null;
     sim.slot = d.slot ? structuredClone(d.slot) : null;
     sim.newcomer = d.newcomer ? Rival.load(d.newcomer) : null;
     sim.cafe.holdRent = sim.slot?.state === 'held' || sim.slot?.state === 'annex' ? sim.slot.hold ?? 0 : 0;
@@ -963,7 +967,40 @@ export class Simulation {
 
   /** Где на карте бизнес игрока */
   get shopId(): string {
-    return this.cafe.premises.placeId;
+    return this.site ?? this.cafe.premises.placeId;
+  }
+
+  /** Точка переехала (slot.ts): где она стоит теперь; null — на своём месте */
+  site: string | null = null;
+
+  /** Можно переехать в свободное помещение района: сколько стоит (null — нельзя) */
+  get moveCost(): number | null {
+    const place = this.slotPlace;
+    if (!place || this.host || this.site || !this.cafe.opened || !this.hasHall) return null;
+    if (this.newcomer?.placeId === place || this.slot?.state === 'annex' || this.slotOwn) return null;
+    return SLOT.moveCost[this.district];
+  }
+
+  /** Переезд в свободное помещение: аренда как у него, новый договор; у знавших старый адрес — половина привязанности.
+   * Своё выкупленное помещение продаётся (80 %), то, что держал за собой, становится точкой */
+  moveShop(): boolean {
+    const cost = this.moveCost;
+    const place = this.slotPlace;
+    if (cost === null || !place || this.cash < cost) return false;
+    const from = this.at(this.shopId).name;
+    this.cash -= cost;
+    this.cafe.today.invested = (this.cafe.today.invested ?? 0) + cost;
+    if (this.lease?.owned) this.cash += Math.round(this.lease.owned.price * BUYOUT.resale);
+    this.site = place;
+    this.lease = newLease(SLOT.rent[this.district], this.day);
+    this.cafe.leaseRent = this.lease.rent;
+    this.cafe.holdRent = 0;
+    this.slot = { state: 'moved', kind: this.slot?.kind ?? 'patisserie' };
+    for (const r of this.residents) if (r.aware && r.loyalty > 0) r.loyalty *= 1 - SLOT.moveLoyaltyLoss;
+    // Кто сейчас внутри или идёт — дойдёт уже до нового адреса в следующий раз
+    for (const r of this.residents) if (r.visit && r.visit.stage === 'going') r.visit = null;
+    this.note('move', L('Адрес'), from, this.at(place).name);
+    return true;
   }
 
   get minute(): number {
@@ -3068,7 +3105,7 @@ export class Simulation {
       (t.events ??= []).push(tr`🆕 Открылся новый конкурент: ${this.newcomer.t.name}. ${this.newcomer.t.pitch}`);
       return;
     }
-    if (this.newcomer || this.pendingEvent || slot?.state === 'rumor' || slot?.state === 'held' || slot?.state === 'annex' || slot?.state === 'taken') return;
+    if (this.newcomer || this.pendingEvent || slot?.state === 'rumor' || slot?.state === 'held' || slot?.state === 'annex' || slot?.state === 'taken' || slot?.state === 'moved') return;
     if (slot?.state === 'free' && this.day < (slot.cooldown ?? 0)) return;
     if (this.day < this.openedDay + SLOT.fromDay) return;
     const share = this.residents.length ? this.loyalCount / this.residents.length : 0;

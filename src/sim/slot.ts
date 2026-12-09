@@ -22,6 +22,10 @@ export const SLOT = {
   bid: { low: { share: 0.3, win: 0.5 }, high: { share: 0.6, win: 0.9 } },
   /** Отпустил помещение — новый слух не раньше чем через столько дней */
   cooldown: 28,
+  /** Переезд точки в свободное помещение: перевезти зал, вывеску, оборудование */
+  moveCost: { klenovaya: 20_000, delovoy: 30_000 } as Record<DistrictId, number>,
+  /** Сколько привязанности теряют те, кто знал старый адрес */
+  moveLoyaltyLoss: 0.5,
   /** Присоединить помещение вторым залом: ремонт и проход (аренда остаётся той же, что платишь за пустое) */
   annexCost: { klenovaya: 20_000, delovoy: 30_000 } as Record<DistrictId, number>,
 } as const;
@@ -29,8 +33,8 @@ export const SLOT = {
 export type BidLevel = keyof typeof SLOT.bid;
 
 export interface SlotState {
-  /** rumor — идёт неделя слуха; held — держишь за собой; annex — второй зал; free — отпустил; taken — там открылся конкурент */
-  state: 'rumor' | 'held' | 'annex' | 'free' | 'taken';
+  /** rumor — идёт неделя слуха; held — держишь за собой; annex — второй зал; free — отпустил; taken — там открылся конкурент; moved — туда переехала твоя точка */
+  state: 'rumor' | 'held' | 'annex' | 'free' | 'taken' | 'moved';
   kind: NewcomerKind;
   /** Конец слуха (день открытия конкурента) */
   until?: number;
