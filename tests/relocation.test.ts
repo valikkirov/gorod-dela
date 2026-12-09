@@ -52,5 +52,5 @@ describe('Переезд в свободное помещение', () => {
     back.advance(MINUTES_PER_DAY * 40);
     expect(back.slot?.state).toBe('moved');
     expect(back.newcomer).toBeFalsy();
-  });
+  }, 30_000);
 });

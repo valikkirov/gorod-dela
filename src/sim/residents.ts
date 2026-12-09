@@ -79,6 +79,12 @@ export interface Resident {
   decision: Decision | null;
   /** Знает ли о кафе игрока */
   aware: boolean;
+  /** Настороженность после чужих жалоб (word.ts): 0…0.5, первый раз заходит реже */
+  wary?: number;
+  /** Приехал на улицу в этот день вместо уехавшего (word.ts); нет — живёт с начала игры */
+  born?: number;
+  /** Сменил работу: куда и в какой день (word.ts) */
+  job?: { workId: string; day: number };
   /** Сквозной житель: во втором районе он тоже есть (sim/commute.ts), в сохранение не идёт */
   commute?: DistrictId;
   /** Уже проходил мимо кафе в этой прогулке — второй раз не «замечает» */
@@ -568,4 +574,34 @@ export function currentEntry(schedule: ScheduleEntry[], minute: number): Schedul
     else break;
   }
   return current;
+}
+
+/** Новые жители: целое население по seed дня, кэш на несколько дней (новичков берут по номеру) */
+const BORN_CACHE = new Map<string, Resident[]>();
+
+/**
+ * Кто приехал на место жителя id в день day: человек того же шаблона (вид, откуда, куда),
+ * но со своим именем, вкусом, бюджетом и характером. Детерминирован — в сохранении хватает дня.
+ */
+export function bornResident(seed: number, district: DistrictId, id: number, day: number): Resident | null {
+  const s = (seed * 7919 + day * 104729 + 17) >>> 0;
+  const key = `${district}:${s}`;
+  let pop = BORN_CACHE.get(key);
+  if (!pop) {
+    pop = generateResidents(new Rng(s), s, district);
+    if (BORN_CACHE.size > 16) BORN_CACHE.delete(BORN_CACHE.keys().next().value!);
+    BORN_CACHE.set(key, pop);
+  }
+  const r = pop[id];
+  return r ? { ...r, budget: { ...r.budget }, favorites: { ...r.favorites }, memory: [] } : null;
+}
+
+/** Расписание на новой работе: будни и выходные (выходные у офисных обычно без работы) */
+export function jobSchedules(r: Resident, workId: string, seed: number): { weekday: ScheduleEntry[]; weekend: ScheduleEntry[] } {
+  const rng = new Rng(seed);
+  const byStart = (a: ScheduleEntry, b: ScheduleEntry) => a.start - b.start;
+  return {
+    weekday: SCHEDULES[r.kind](rng, r.homeId, workId).sort(byStart),
+    weekend: (WEEKEND[r.kind] ?? SCHEDULES[r.kind])(rng, r.homeId, workId).sort(byStart),
+  };
 }

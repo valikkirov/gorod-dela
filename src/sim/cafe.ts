@@ -147,6 +147,11 @@ export interface DayReport {
   rivalPromo?: boolean;
   /** Новости о знакомых лицах: «Анна теперь в постоянных гостях» */
   news?: string[];
+  /** Недовольные гости пожаловались знакомым (word.ts) */
+  wordBad?: number;
+  /** Новые жители вместо уехавших и сменившие работу (word.ts) */
+  movedIn?: number;
+  jobChanged?: number;
   /** Вехи, достигнутые в этот день */
   milestones?: MilestoneId[];
   /** Потрачено на улучшения — вложение, в прибыль дня не входит */

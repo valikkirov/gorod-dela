@@ -8,7 +8,8 @@ import { dayNumber, formatClock, hm, isWeekend, MINUTES_PER_DAY, minuteOfDay, we
 import { evaluate, rejectReason, rollWant, type Offer, type Want } from './demand';
 import { ECONOMY, EQUIPMENT, formatMoney, PREMISES, type EquipmentId, type PremisesId } from './economy';
 import { rateVisit, remember, type Memory } from './character';
-import { currentEntry, generateResidents, isFemale, SADOVAYA_HOMES, type Resident, type ResidentKind, type ScheduleEntry } from './residents';
+import { bornResident, currentEntry, generateResidents, isFemale, jobSchedules, SADOVAYA_HOMES, type Resident, type ResidentKind, type ScheduleEntry } from './residents';
+import { daySeed, TURNOVER, WORD } from './word';
 import { MARKETING, Marketing, type AwareSource, type HappyHours } from './marketing';
 import { Rng } from './rng';
 import { INGREDIENTS, ingredient, orderPrice, recipeCost, recipeOf, STARTER_KEEP, STARTER_KEEP_WEEKEND, type IngredientId, type WriteOff } from './stock';
@@ -134,6 +135,10 @@ export interface SaveData {
     coffeeCount: number;
     lastVisit?: number;
     memory?: Resident['memory'];
+    /** Сарафан и смена жителей (word.ts) */
+    wary?: number;
+    born?: number;
+    job?: Resident['job'];
   }[];
 }
 
@@ -541,6 +546,9 @@ export class Simulation {
           coffeeCount: r.coffeeCount,
           lastVisit: r.lastVisit,
           memory: r.memory,
+          wary: r.wary || undefined,
+          born: r.born,
+          job: r.job,
         };
       }),
     };
@@ -600,6 +608,16 @@ export class Simulation {
     if (d.parkRng !== undefined) sim.parkRng.snapshot = d.parkRng;
     sim.loan = d.loan ?? null;
     sim.loanHistory = { ...emptyHistory(), ...(d.loanHistory ?? {}) };
+    // Кто приехал вместо уехавших и кто сменил работу: тот же человек по seed дня
+    d.residents.forEach((s, i) => {
+      const r = sim.residents[i];
+      if (s.born !== undefined) {
+        const fresh = bornResident(sim.seed, sim.district, i, s.born);
+        if (fresh && fresh.kind === r.kind) sim.takeIdentity(r, fresh);
+        r.born = s.born;
+      }
+      if (s.job) sim.applyJob(r, s.job.workId, s.job.day);
+    });
     sim.applyDaySchedules();
     d.residents.forEach((s, i) => {
       const r = sim.residents[i];
@@ -622,6 +640,7 @@ export class Simulation {
         coffeeCount: s.coffeeCount,
         lastVisit: s.lastVisit ?? 0,
         memory: s.memory ?? [],
+        wary: s.wary ?? 0,
       });
     });
     // Карта поменялась: кто был в пути — идёт дальше по новым тротуарам, кто на месте — встаёт к новой двери
@@ -1354,6 +1373,7 @@ export class Simulation {
     if (this.cafe.busy >= limit || !this.cafe.join(r.id, v.itemId)) {
       r.loyalty = Math.max(0, r.loyalty - 0.1);
       this.recall(r, v.itemId, -0.5, ['queue']);
+      this.tellBad(r);
       return this.dropVisit(r, 'queue');
     }
     v.stage = 'queued';
@@ -1401,8 +1421,11 @@ export class Simulation {
       const friends = this.residents.filter(
         (o) => !o.aware && (o.homeId === r.homeId || (r.workId !== null && o.workId === r.workId) || o.kind === r.kind),
       );
-      if (friends.length) this.learn(this.rng.pick(friends), 'word');
+      if (friends.length) this.tellGood(this.rng.pick(friends));
     }
+    // Хороший визит снимает настороженность, плохой — повод пожаловаться знакомым
+    if (rated.score >= 0) r.wary = 0;
+    else if (rated.score <= WORD.badScore) this.tellBad(r);
     this.events.push({ type: 'sale', residentId, price, itemId });
     if (!r.visit) return;
     // Хотел посидеть, а все места заняты — берёт с собой и уходит
@@ -1448,6 +1471,7 @@ export class Simulation {
     t.company = (t.company ?? 0) + 1;
     this.cash += price;
     if (!friend.aware) this.learn(friend, 'word');
+    friend.wary = 0;
     friend.loyalty = Math.min(0.4, friend.loyalty + 0.05);
     friend.lastVisit = this.day;
     this.events.push({ type: 'sale', residentId: friend.id, price, itemId: pick.id });
@@ -1553,7 +1577,31 @@ export class Simulation {
   private runOut(r: Resident): void {
     r.loyalty = Math.max(0, r.loyalty - 0.1);
     if (r.visit) this.recall(r, r.visit.itemId, -0.6, ['out-of-stock']);
+    this.tellBad(r);
     this.dropVisit(r, 'out-of-stock');
+  }
+
+  /** Довольный гость рассказал знакомому: тот узнаёт о точке и приходит с авансом доверия */
+  private tellGood(friend: Resident): void {
+    this.learn(friend, 'word');
+    friend.wary = 0;
+    friend.loyalty = Math.max(friend.loyalty, WORD.trust);
+  }
+
+  /** Недовольный гость пожаловался знакомому: тот, если ещё не привязан, настораживается */
+  private tellBad(r: Resident): void {
+    if (!this.rng.chance(WORD.badChance)) return;
+    const circle = this.residents.filter(
+      (o) =>
+        o.id !== r.id &&
+        !o.commute &&
+        !o.wary &&
+        o.loyalty < WORD.waryMaxLoyalty &&
+        ((o.homeId === r.homeId && r.homeId !== 'metro') || (r.workId !== null && o.workId === r.workId) || o.kind === r.kind),
+    );
+    if (!circle.length) return;
+    this.rng.pick(circle).wary = WORD.wary;
+    this.cafe.today.wordBad = (this.cafe.today.wordBad ?? 0) + 1;
   }
 
   private receiveDelivery(): void {
@@ -1948,6 +1996,7 @@ export class Simulation {
     // Не успели решить — срабатывает вариант по умолчанию
     if (this.pendingEvent) this.applyChoice(card(this.pendingEvent).fallback, true);
     this.effects = this.effects.filter((e) => !(e.type === 'boost' && e.day <= this.day) && !(e.type === 'broken' && e.until <= nextDay * MINUTES_PER_DAY - MINUTES_PER_DAY));
+    this.turnover();
     const news = this.updateRegulars();
     if (news.length) this.cafe.today.news = [...(this.cafe.today.news ?? []), ...news];
     const report = this.cafe.closeDay(nextDay);
@@ -2942,6 +2991,89 @@ export class Simulation {
   }
 
   /** Будни или выходные: каждому жителю — расписание на сегодня */
+  // ——— Улица меняется (word.ts) ———
+
+  /** Жители, которых не трогаем: знакомые лица, свой персонал, герои событий */
+  private keepIds(): Set<number> {
+    const keep = new Set<number>(this.regularById.keys());
+    for (const point of [this, ...this.guests, ...(this.host ? [this.host] : [])])
+      for (const b of point.cafe.staff) if (b.residentId !== undefined) keep.add(b.residentId);
+    if (this.pendingEvent?.residentId !== undefined) keep.add(this.pendingEvent.residentId);
+    for (const e of this.effects) if ('residentId' in e && typeof e.residentId === 'number') keep.add(e.residentId);
+    return keep;
+  }
+
+  /** Ночью: настороженность проходит, кто-то уезжает (на его место — новый человек), кто-то меняет работу */
+  private turnover(): void {
+    for (const r of this.residents) if (r.wary) r.wary = Math.max(0, r.wary - WORD.waryDecay);
+    if (this.day < TURNOVER.fromDay) return;
+    const rng = new Rng(daySeed(this.seed, this.day, this.district === 'delovoy' ? 2 : 1));
+    const keep = this.keepIds();
+    const free = (r: Resident) => !keep.has(r.id) && !r.commute && !r.visit && !r.rivalVisit && !r.walking && r.placeId === r.homeId;
+    const t = this.cafe.today;
+    for (const r of this.residents) {
+      if (!rng.chance(TURNOVER.movePerWeek / 7) || !free(r)) continue;
+      const fresh = bornResident(this.seed, this.district, r.id, this.day);
+      if (!fresh || fresh.kind !== r.kind) continue;
+      if (r.aware && r.loyalty >= LOYAL) {
+        const first = r.name;
+        (t.news ??= []).push(isFemale(r.name) ? tr`🧳 ${first} переехала: одной постоянной гостьей меньше` : tr`🧳 ${first} переехал: одним постоянным гостем меньше`);
+      }
+      this.takeIdentity(r, fresh);
+      Object.assign(r, {
+        memory: [],
+        loyalty: 0,
+        decision: null,
+        aware: false,
+        noticed: false,
+        coffeeCount: 0,
+        lastVisit: 0,
+        tie: undefined,
+        wary: 0,
+        job: undefined,
+        born: this.day,
+        placeId: fresh.homeId,
+        pos: this.spotIn(this.at(fresh.homeId)),
+        path: [],
+        visible: false,
+      });
+      t.movedIn = (t.movedIn ?? 0) + 1;
+    }
+    if (!rng.chance(TURNOVER.jobsPerWeek / 7)) return;
+    const offices = [...new Set(this.residents.filter((o) => o.kind === 'office' && o.workId).map((o) => o.workId!))];
+    const pool = this.residents.filter((o) => o.kind === 'office' && o.workId && free(o));
+    if (!pool.length || offices.length < 2) return;
+    const r = rng.pick(pool);
+    this.applyJob(r, rng.pick(offices.filter((w) => w !== r.workId)), this.day);
+    t.jobChanged = (t.jobChanged ?? 0) + 1;
+  }
+
+  /** Новый житель на месте уехавшего: имя, дом, работа, вкус, характер */
+  takeIdentity(r: Resident, fresh: Resident): void {
+    r.name = fresh.name;
+    r.homeId = fresh.homeId;
+    r.workId = fresh.workId;
+    r.weekday = fresh.weekday;
+    r.weekend = fresh.weekend;
+    r.schedule = fresh.weekday;
+    r.entry = fresh.weekday[0];
+    r.activity = r.entry.activity;
+    r.budget = fresh.budget;
+    r.favorites = fresh.favorites;
+    r.character = fresh.character;
+    r.speed = fresh.speed;
+    r.lane = fresh.lane;
+  }
+
+  /** Житель сменил работу: новое расписание с тем же домом */
+  applyJob(r: Resident, workId: string, day: number): void {
+    const s = jobSchedules(r, workId, daySeed(this.seed, day, 1000 + r.id));
+    r.workId = workId;
+    r.weekday = s.weekday;
+    r.weekend = s.weekend;
+    r.job = { workId, day };
+  }
+
   applyDaySchedules(): void {
     this.cafe.day = this.day;
     this.cafe.weekday = weekday(this.day);

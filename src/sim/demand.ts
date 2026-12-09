@@ -227,7 +227,8 @@ export function evaluate(
   const pRoute = clamp(1 - Math.max(0, detour) / reach, 0.15, 1);
   const match = item ? matchOf(item) : 0;
   const pTaste = 1 + TASTE.weight * match;
-  const p = item ? pPrice * pRoute * pTaste * (FOCUS.base + r.loyalty) * focusFactor(menu, item.kind) : 0;
+  // Настороженный чужими жалобами (word.ts) заходит реже
+  const p = item ? pPrice * pRoute * pTaste * (FOCUS.base + r.loyalty) * (1 - (r.wary ?? 0)) * focusFactor(menu, item.kind) : 0;
   return { item, pPrice, pRoute, match, p };
 }
 

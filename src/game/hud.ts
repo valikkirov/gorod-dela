@@ -2431,6 +2431,15 @@ export class Hud {
     return tr`<div class="hint-line move-offer"><small>🚚 Можно переехать: ${name}. Аренда ${money(rent)} в\u00a0день вместо ${money(sim.lease?.base ?? sim.cafe.premises.rentPerDay)}, переезд ${money(cost)}. Мимо ходят другие люди, а постоянные гости теряют половину привязанности.</small><div class="row">${button}</div></div>`;
   }
 
+  /** Сарафан в обе стороны и смена жителей (word.ts) — строки в итогах дня */
+  private streetLines(r: DayReport): string {
+    const lines: string[] = [];
+    if (r.wordBad) lines.push(tr`🗣️ Недовольные пожаловались знакомым: ${r.wordBad}. Те зайдут к\u00a0вам неохотнее, пока не\u00a0убедятся сами`);
+    if (r.movedIn) lines.push(tr`🧳 На\u00a0улицу переехали новые жители: ${r.movedIn}. О\u00a0вас они пока не\u00a0знают`);
+    if (r.jobChanged) lines.push(tr`💼 Кто-то сменил работу: теперь ходит другой дорогой`);
+    return lines.map((l) => `<p class="hint-line">${l}</p>`).join('');
+  }
+
   /** Свободное помещение района: держишь за собой или идут торги */
   private slotLine(): string {
     const sim = this.sim;
@@ -3553,7 +3562,8 @@ export class Hud {
       ${a.lost ? `<p class="lost-line">${describeLost(a.lost)}</p>` : ''}
       ${kinds ? `<h4>${r.opened ? tr`Кто не зашёл` : tr`Кто хотел зайти`}</h4><ul class="kinds">${kinds}</ul>` : ''}
       ${missed ? tr`<h4>Не зашли — почему</h4><ul class="reasons">${missed}</ul>` : ''}
-      ${learned ? tr`<h4>Узнали о кафе: +${learnedTotal} · всего ${r.awareCount} из ${this.sim.residents.length}</h4><ul class="sold">${learned}</ul>` : ''}
+      ${learned ? tr`<h4>Узнали о кафе: +${learnedTotal} · всего ${r.awareCount} из ${this.sim.residents.length}</h4><ul class="sold">${learned}</ul>` : ''}
+      ${this.streetLines(r)}
       ${sold || missing ? tr`<h3 class="report-section">Меню и продажи</h3>` : ''}
       ${sold ? tr`<h4>Продажи</h4><ul class="sold">${sold}</ul>` : ''}
       ${missing ? tr`<h4>Искали, но не нашли в меню</h4><ul class="sold">${missing}</ul>` : ''}
