@@ -43,7 +43,8 @@ function buildPlan({ text, assets }) {
 
 async function executeStep(ctx) {
   const { job, step } = ctx;
-  const thread = job.dest.threads[job.thread];
+  if (ctx.io.staging) await healthReadOnly(ctx);
+  const thread = job.thread ? job.dest.threads[job.thread] : 0;
   const common = { chat_id: job.dest.chat, ...(thread ? { message_thread_id: thread } : {}) };
   let params;
   if (step.method === 'sendMessage') {
@@ -64,16 +65,23 @@ async function executeStep(ctx) {
   const album = step.method === 'sendMediaGroup';
   const messages = album ? result : [result];
   check(Array.isArray(messages) && messages.length === (album ? job.assets.length : 1) &&
-    messages.every(m => positive(m.message_id) && m.chat?.id === job.dest.chat), 'missing message receipt');
+    messages.every(m => positive(m.message_id) && m.chat?.id === job.dest.chat &&
+      (!ctx.io.staging || !thread || m.message_thread_id === thread)), 'missing message receipt');
   return { remoteId: messages.map(m => m.message_id) };
 }
 
 async function healthReadOnly(ctx) {
   const call = (method, params) => request(ctx, { service: 'telegram', method, params });
   const me = await call('getMe', {});
+  const rule = ctx.io.bindings[ctx.job.targetId].rule;
+  if (ctx.io.staging) check(me.is_bot === true && me.id === rule.botId, 'unexpected test bot');
   const chat_id = ctx.job.dest.chat;
   const chat = await call('getChat', { chat_id });
+  if (ctx.io.staging) check(chat.id === chat_id && ['group', 'supergroup'].includes(chat.type) &&
+    !chat.username && !chat.active_usernames?.length && !chat.linked_chat_id &&
+    (!rule.thread || chat.is_forum === true), 'expected an isolated private Telegram group');
   const member = await call('getChatMember', { chat_id, user_id: me.id });
+  if (ctx.io.staging) check(member.user?.id === rule.botId, 'unexpected test bot membership');
   check(chat.id === chat_id && positive(me.id) && ['administrator', 'creator'].includes(member.status)
     && member.can_post_messages !== false, 'Telegram rights unconfirmed');
   return 'read_only';

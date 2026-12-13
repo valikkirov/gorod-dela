@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "adapter": "mock",
+  "intervalSeconds": 300,
+  "heartbeatDir": "/run/social-v2",
+  "store": "/var/lib/social-v2/mock.sqlite",
+  "config": "/opt/gorod-dela/social/v2/config.example.json",
+  "queue": "/opt/gorod-dela/social/v2/examples",
+  "out": "/var/lib/social-v2/packages",
+  "backup": {
+    "dir": "/mnt/social-backups/mock", "keyFile": "/run/social-keys/backup.key",
+    "everySeconds": 43200, "keepDays": 30
+  }
+}

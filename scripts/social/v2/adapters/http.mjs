@@ -63,8 +63,9 @@ async function interpret(response, service, clock) {
 export async function request(ctx, { service, method, params, write = false, uploadUrl }) {
   const { job, io, before } = ctx;
   const binding = io.bindings[job.targetId];
-  check(binding && binding.destination === digest(job.dest) && /^[\w:-]+$/.test(binding.token) &&
+  check(binding && binding.destination === digest(job.dest) && /^[\w.:-]+$/.test(binding.token) &&
     typeof binding.token === 'string' && typeof io.fetch === 'function', 'unbound destination');
+  io.authorize?.(job, { service, method, params, write });
   let url, body, headers;
   if (service === 'telegram') {
     url = 'https://api.telegram.org/bot' + binding.token + '/' + method;
@@ -86,6 +87,7 @@ export async function request(ctx, { service, method, params, write = false, upl
   }
 
   for (let n = 1; ; n++) {
+    io.assertActive?.();
     before(write);
     try {
       const signal = AbortSignal.timeout(job.retry.timeoutMs);

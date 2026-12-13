@@ -1,5 +1,6 @@
 import { alias, check, digest, iso } from './common.mjs';
 import { checkClock } from './scheduler.mjs';
+import { missingVkMedia, rebuildVk } from './vk-recovery.mjs';
 
 export function tick(state, now) {
   checkClock(state, now);
@@ -23,9 +24,25 @@ export function approve(store, job, actor, now) {
 
 export function pause(store, paused, target, now) {
   store.transaction((state, emit) => {
+    check(paused || !state.recoveryHold, 'verify post-snapshot deliveries before resuming');
     if (target) state.pauses[alias(target)] = paused;
     else state.paused = paused;
     emit({ type: paused ? 'paused' : 'resumed', target, at: iso(now) });
+  });
+}
+
+export function reviewRestore(store, { snapshot, by, note, through }, now) {
+  alias(by);
+  store.transaction((state, emit) => {
+    const hold = state.recoveryHold;
+    check(state.paused && hold && hold.snapshot === snapshot && note?.trim() &&
+      through >= Date.parse(hold.from) && through >= Date.parse(hold.restoredAt) &&
+      through >= state.lastClock && through <= now && !state.telegramAlert?.attempt &&
+      Object.values(state.deliveries).every(d => !d.pending && !d.lease && d.status !== 'needs_review' &&
+        !missingVkMedia(d).length),
+    'review every delivery since this snapshot');
+    emit({ type: 'restore_reviewed', snapshot, by, through: iso(through), noteHash: digest(note), at: iso(now) });
+    delete state.recoveryHold; // Explicit resume and per-delivery reconciliation remain separate.
   });
 }
 
@@ -44,6 +61,7 @@ export function confirm(d, step, result, now) {
     id: step.id, remoteId: result.remoteId, remoteUrl: result.remoteUrl,
     at: iso(now), attempt: d.attempt, attemptId: d.pending?.id,
   };
+  if (step.id.startsWith('save-') && result.transient) receipt.requiresAccessKey = true;
   d.receipts.push(receipt);
   for (const id of result.consumed ?? []) {
     if (d.transient) delete d.transient[id];
@@ -70,7 +88,10 @@ export function reconcile(store, job, { action, actor, note, remoteId, attemptId
     const d = state.deliveries[job.key];
     check(d && !(d.lease?.until > now) && d.status !== 'published', 'missing, active or confirmed delivery');
     check(!d.pending || attemptId === d.pending.id, 'exact attempt ID required');
-    if (action === 'manual') {
+    let rebuilt;
+    if (action === 'rebuild-vk') {
+      rebuilt = rebuildVk(d, job);
+    } else if (action === 'manual') {
       check(d.status === 'manual_ready' && validId, 'manual receipt required');
       confirm(d, { id: 'manual-confirmed', public: true, last: true }, { remoteId }, now);
     } else if (action === 'published') {
@@ -94,8 +115,8 @@ export function reconcile(store, job, { action, actor, note, remoteId, attemptId
     const resolved = d.pending?.id;
     delete d.pending;
     delete d.lease;
-    emit({ type: 'reconciled', key: job.key, action, at: iso(now), actor, attemptId: resolved,
-      remoteId: action === 'absent' ? undefined : remoteId,
+    emit({ type: 'reconciled', key: job.key, action, at: iso(now), actor, attemptId: resolved, rebuilt,
+      remoteId: ['published', 'step', 'manual'].includes(action) ? remoteId : undefined,
       noteHash: digest(note.trim()) });
   });
 }

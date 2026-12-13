@@ -1,6 +1,6 @@
 import { digest } from '../common.mjs';
 
-// Deliberately closed transport. The CLI cannot instantiate a network transport.
+// Deliberately closed transport. Never reads or delegates to global fetch.
 export function mockIO(config, packageDir) {
   const bindings = Object.fromEntries(Object.entries(config.targets).map(([id, dest]) =>
     [id, { destination: digest(dest), token: 'fixture' }]));

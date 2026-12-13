@@ -31,9 +31,22 @@ function vk(ctx, method, params, write = false) {
 
 async function group(ctx) {
   const group_id = ctx.job.dest.group;
+  if (ctx.io.staging) {
+    const [user] = await vk(ctx, 'users.get', {});
+    check(user?.id === ctx.io.bindings[ctx.job.targetId].rule.userId, 'unexpected VK test account');
+    // User-token scope mask. can_post alone does not grant API write access.
+    const mask = await vk(ctx, 'account.getAppPermissions', {});
+    check(positive(mask) && (mask & 8192) && (mask & 4), 'VK wall and photos scopes required');
+  }
   const result = await vk(ctx, 'groups.getById', { group_id, fields: 'can_post' });
   const g = (result.groups ?? result)[0];
-  check(positive(g.id) && (String(g.id) === String(group_id) || g.screen_name === group_id), 'VK group mismatch');
+  if (ctx.io.staging) {
+    check(g.id === group_id && [1, 2].includes(g.is_closed) && typeof g.screen_name === 'string' &&
+      g.screen_name.toLowerCase() !== ctx.io.legacyVk && (g.can_post === 1 || g.can_post === true),
+    'expected a writable private VK test group');
+  } else {
+    check(positive(g.id) && (String(g.id) === String(group_id) || g.screen_name === group_id), 'VK group mismatch');
+  }
   return g;
 }
 
@@ -45,7 +58,7 @@ async function upload(ctx, group_id) {
     try {
       server = await vk(ctx, 'photos.getWallUploadServer', { group_id });
     } catch (error) {
-      if (!(error instanceof Refusal) || error.code !== 27) throw error;
+      if (ctx.io.staging || !(error instanceof Refusal) || error.code !== 27) throw error;
       messages = true;
     }
   }
@@ -70,7 +83,7 @@ async function save(ctx, group_id) {
     photos = messages ? await vk(ctx, 'photos.saveMessagesPhoto', fields, true)
       : await vk(ctx, 'photos.saveWallPhoto', { ...fields, group_id }, true);
   } catch (error) {
-    if (!messages && error instanceof Refusal && error.code === 27) throw new Refusal('fallback');
+    if (!ctx.io.staging && !messages && error instanceof Refusal && error.code === 27) throw new Refusal('fallback');
     throw error;
   }
   const [photo] = photos;

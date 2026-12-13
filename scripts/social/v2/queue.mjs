@@ -21,7 +21,7 @@ export function materialize(config, m, read, loadAsset) {
       'empty or invalid plain text');
     const text = raw.trim() + (link ? '\n\n' + link : '');
     const job = {
-      ...t, contentId: m.contentId, revision: m.revision, status: m.status,
+      ...t, contentId: m.contentId, revision: m.revision, status: m.status, sourceType: m.source.type,
       key: m.contentId + '/' + t.targetId, account: dest.account, dest, text, raw, link,
       start: utc(t.scheduledAt), end: utc(t.expiresAt),
       assets: t.assetIds.map(id => assets.get(id)), limits: dest.limits ?? config.limits,

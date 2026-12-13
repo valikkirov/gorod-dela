@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "environment": "isolated-test",
+  "enabled": false,
+  "storeId": "replace-after-init",
+  "issuedAt": "2000-01-01T10:00:00Z",
+  "expiresAt": "2000-01-01T11:00:00Z",
+  "targets": {
+    "smoke-tg": {
+      "adapter": "telegram",
+      "chat": -101,
+      "thread": 12,
+      "botId": 501,
+      "keySha256": "replace-with-private-sha256"
+    },
+    "smoke-vk": {
+      "adapter": "vk",
+      "group": 202,
+      "userId": 502,
+      "keySha256": "replace-with-private-sha256"
+    }
+  },
+  "digests": [],
+  "alerts": {
+    "adapter": "telegram",
+    "chat": -303,
+    "thread": 0,
+    "botId": 503,
+    "keySha256": "replace-with-private-sha256"
+  }
+}

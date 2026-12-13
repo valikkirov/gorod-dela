@@ -70,7 +70,7 @@ async function deliver(ctx, job, fence, ttl) {
           const now = tick(state, clock());
           const d = state.deliveries[key];
           if (d?.lease?.fence !== fence) return false;
-          if (current?.digest !== job.digest || decision(state, job, now, { fence }).reason !== 'ready') {
+          if (io.signal?.aborted || current?.digest !== job.digest || decision(state, job, now, { fence }).reason !== 'ready') {
             delete d.lease;
             if (d.status === 'claimed') d.status = d.receipts.length ? 'partial' : 'scheduled';
             return false;
@@ -141,9 +141,14 @@ async function deliver(ctx, job, fence, ttl) {
 
 export async function dispatch({ store, load, io, clock = Date.now, rand = Math.random, leaseMs, sink }) {
   const jobs = ordered(load());
+  const state = store.read();
+  check(io.staging ? state.profile === 'staging' && state.id === io.storeId :
+    (state.profile ?? 'mock') === 'mock', 'wrong store profile');
+  for (const job of jobs) io.checkJob?.(job);
   const used = new Map();
   store.transaction((state, emit) => recover(state, emit, tick(state, clock())));
   for (const job of jobs) {
+    if (io.signal?.aborted) break;
     const count = used.get(job.account) ?? 0;
     const ttl = leaseMs ?? Math.max(60000, job.retry.timeoutMs * 2);
     const fence = claim(store, job, clock, count, ttl);

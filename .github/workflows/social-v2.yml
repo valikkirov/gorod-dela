@@ -1,4 +1,4 @@
-name: Автопостинг v2 · проверки P0
+name: Автопостинг v2 · проверки P0.1
 
 on:
   pull_request:
@@ -7,6 +7,8 @@ on:
       - 'social/v2/**'
       - 'tests/social/**'
       - '.github/workflows/social-v2.yml'
+      - '.github/workflows/deploy.yml'
+      - 'scripts/deploy-guard.mjs'
   workflow_dispatch:
 
 permissions:
@@ -22,7 +24,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: '22.24.0'
           cache: npm
       - name: Проверка ffprobe
         run: |
@@ -31,6 +33,10 @@ jobs:
             sudo apt-get install -y --no-install-recommends ffmpeg
           fi
       - run: npm ci --no-audit --no-fund
+      - name: Синтаксис Node.js
+        run: |
+          node --check scripts/deploy-guard.mjs
+          find scripts/social/v2 tests/social -name '*.mjs' -print0 | xargs -0 -n 1 node --check
       - run: npm test -- tests/social
       - run: node scripts/social/v2/cli.mjs validate
       - run: node scripts/social/v2/cli.mjs plan --dry-run --at 2026-12-20T07:30:00Z

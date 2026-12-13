@@ -1,4 +1,5 @@
 import { check, iso, local } from './common.mjs';
+import { missingVkMedia } from './vk-recovery.mjs';
 
 export function checkClock(state, now) {
   iso(now);
@@ -48,6 +49,9 @@ export function decision(state, job, now, { fence, count = 0, reservations = [] 
     steps: job.steps.map(s => s.id), completed: d.receipts?.map(s => s.id) ?? [],
   });
   if (d.status === 'published') return row('published', 'confirmed');
+  if (job.adapter === 'vk' && d.receipts && !d.pending && missingVkMedia(d).length) {
+    return row('needs_review', 'verify_vk_media_after_restore');
+  }
   if (d.pending || d.status === 'needs_review') {
     return d.pending && held ? row('publishing', 'in_flight') : row('needs_review', d.reason ?? 'unfinished_intent');
   }
@@ -59,7 +63,7 @@ export function decision(state, job, now, { fence, count = 0, reservations = [] 
   if (now >= job.end) return row('expired', 'window_closed');
   if (d.digest && d.digest !== job.digest && partial) return row('needs_review', 'partial_revision_changed');
   if (job.status === 'draft') return row('draft', 'draft');
-  if (state.paused || state.pauses[job.targetId] || !job.dest.enabled) return row('blocked', 'paused');
+  if (state.recoveryHold || state.paused || state.pauses[job.targetId] || !job.dest.enabled) return row('blocked', 'paused');
   if (!approved) return row('blocked', a ? 'revision_changed' : 'not_approved');
   if (job.start > now) return row('scheduled', 'future', job.start);
   if (d.next > now) return row(partial ? 'partial' : 'retry_wait', 'backoff', d.next < job.end ? d.next : null);
