@@ -1,0 +1,4 @@
+{
+  "telegram": { "chat": -101, "threads": { "news": 12, "default": 0 }, "testThread": "news" },
+  "vk": { "group": 202 }
+}

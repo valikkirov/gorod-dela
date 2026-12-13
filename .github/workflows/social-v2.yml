@@ -1,0 +1,37 @@
+name: Автопостинг v2 · проверки P0
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/social/v2/**'
+      - 'social/v2/**'
+      - 'tests/social/**'
+      - '.github/workflows/social-v2.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Проверка ffprobe
+        run: |
+          if ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+      - run: npm ci --no-audit --no-fund
+      - run: npm test -- tests/social
+      - run: node scripts/social/v2/cli.mjs validate
+      - run: node scripts/social/v2/cli.mjs plan --dry-run --at 2026-12-20T07:30:00Z
+      - run: node scripts/social/v2/cli.mjs migrate --dry-run --from social/v2/fixtures/legacy --at 2026-12-20T07:30:00Z

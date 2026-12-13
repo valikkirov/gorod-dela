@@ -35,6 +35,7 @@ npm run build:crazygames  # → dist-crazygames/ + gorod-dela-crazygames.zip
 | `preview.yml` | вручную | сборка ветки в `preview/<ветка>/` бакета Яндекса |
 | `api.yml` | пуш в `server/account/**` | выкладка сервера аккаунтов в Yandex Cloud Functions |
 | `social.yml` | каждый день 10:12 МСК | автопостинг из `social/queue` в Telegram и ВК |
+| `social-v2.yml` | PR с изменениями v2 или вручную | [Проверки P0](social-automation.md) на тестовых данных без секретов и отправок |
 | `cert.yml` | 1-го и 15-го | перенос сертификата Let's Encrypt в S3 Selectel |
 | `dns-check.yml` | вручную | что DNS знает о домене |
 

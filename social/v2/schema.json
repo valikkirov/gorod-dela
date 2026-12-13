@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Social v2 manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "contentId", "revision", "campaignId", "language", "status", "source", "assets", "targets"],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "contentId": { "$ref": "#/$defs/alias" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "campaignId": { "$ref": "#/$defs/alias" },
+    "language": { "enum": ["ru", "en"] },
+    "status": { "enum": ["draft", "in_review", "approved", "cancelled"] },
+    "source": {
+      "type": "object", "additionalProperties": false, "required": ["type", "ref"],
+      "properties": { "type": { "$ref": "#/$defs/alias" }, "ref": { "type": "string", "minLength": 1 } }
+    },
+    "link": { "type": "string", "pattern": "^https://(www\\.)?gorod-dela\\.ru([/?#]|$)" },
+    "assets": {
+      "type": "array", "maxItems": 10,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "path", "type"],
+        "properties": {
+          "id": { "$ref": "#/$defs/alias" }, "path": { "type": "string", "minLength": 1 },
+          "type": { "enum": ["image/jpeg", "image/png", "video/mp4"] }
+        }
+      }
+    },
+    "targets": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["targetId", "adapter", "scheduledAt", "timezone", "expiresAt", "textFile", "assetIds"],
+        "properties": {
+          "targetId": { "$ref": "#/$defs/alias" },
+          "adapter": { "enum": ["telegram", "vk", "manual"] },
+          "scheduledAt": { "$ref": "#/$defs/utc" },
+          "timezone": { "type": "string", "minLength": 1 },
+          "expiresAt": { "$ref": "#/$defs/utc" },
+          "textFile": { "type": "string", "pattern": "\\.md$" },
+          "assetIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/alias" } },
+          "thread": { "$ref": "#/$defs/alias" }
+        },
+        "if": { "required": ["thread"] },
+        "then": { "properties": { "adapter": { "const": "telegram" } } }
+      }
+    }
+  },
+  "$defs": {
+    "alias": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,99}$" },
+    "utc": { "type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{3})?Z$" }
+  }
+}
