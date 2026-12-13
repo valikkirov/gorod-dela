@@ -5,7 +5,7 @@
 //   ВКонтакте (VK Bridge): dev.vk.ru/ru/mini-apps/getting-started
 //   CrazyGames (SDK v3): docs.crazygames.com/requirements/technical
 import { compressToBase64, decompressFromBase64 } from 'lz-string';
-import { accountCloud, initAccount, isFreshLogin } from './account';
+import { accountCloud, initAccount } from './account';
 
 export type Platform = 'web' | 'yandex' | 'vk' | 'crazygames';
 export const PLATFORM = (import.meta.env.VITE_PLATFORM ?? 'web') as Platform;
@@ -51,20 +51,26 @@ interface Cloud {
   write(save: string | null, savedAt: number, urgent: boolean, day?: number): void;
 }
 
+interface CloudCopy {
+  json: string;
+  savedAt: number;
+}
+
+interface CloudConnection {
+  storage: Cloud;
+  save: CloudCopy | null;
+}
+
 let ya: YaSdk | null = null;
 /** VK Bridge (только в сборке для ВКонтакте): облако, приглашения друзей */
 let vkBridge: typeof import('@vkontakte/vk-bridge').default | null = null;
 let cg: CgSdk | null = null;
-let cloud: Cloud | null = null;
-/** Сохранение из облака, если оно новее местного (строка JSON) */
-let cloudSave: string | null = null;
+/** null — облако не настроено. Запись разрешена после успешного чтения или подтверждения пустого облака. */
+let cloud: CloudConnection | 'unavailable' | null = null;
+let lastCloud = 0;
 let onPause: (() => void) | null = null;
 let onResume: (() => void) | null = null;
 
-/** Местная метка времени последнего сохранения — чтобы выбрать, что новее: облако или браузер */
-const STAMP = 'gorod-dela:savedAt';
-/** День игры в последнем местном сохранении: при первом входе в аккаунт сравниваем, где игра дальше */
-const STAMP_DAY = 'gorod-dela:savedDay';
 const CG_SAVE = 'gorod-dela:save';
 const CG_AT = 'gorod-dela:savedAt';
 
@@ -76,14 +82,6 @@ function loadScript(src: string): Promise<void> {
     s.onerror = () => reject(new Error(src));
     document.head.append(s);
   });
-}
-
-function localNumber(key: string): number {
-  try {
-    return Number(localStorage.getItem(key) ?? 0) || 0;
-  } catch {
-    return 0;
-  }
 }
 
 async function initYandex(): Promise<Cloud | null> {
@@ -175,7 +173,7 @@ async function initVk(): Promise<Cloud | null> {
   };
 }
 
-async function readPlatformSave(): Promise<{ storage: Cloud; save: string | null } | null> {
+async function readPlatformSave(): Promise<CloudConnection | null> {
   let storage: Cloud | null;
   if (PLATFORM === 'web') {
     if (!CLOUD_SAVES || !(await initAccount())) return null;
@@ -185,76 +183,67 @@ async function readPlatformSave(): Promise<{ storage: Cloud; save: string | null
   }
   if (!storage) return null;
   const data = await storage.read();
-  const stamp = localNumber(STAMP);
-  // При первом входе сравниваем прогресс, при следующих запусках — время сохранения.
-  const takeCloud = PLATFORM === 'web' && isFreshLogin() && stamp > 0
-    ? Number(data.day ?? 0) >= localNumber(STAMP_DAY)
-    : Number(data.savedAt ?? 0) > stamp;
-  const save = takeCloud && typeof data.save === 'string' ? decompressFromBase64(data.save) || null : null;
-  return { storage, save };
+  if (data.save == null) return { storage, save: null };
+  const json = typeof data.save === 'string' ? decompressFromBase64(data.save) : null;
+  if (!json) throw new Error('Облачную копию не удалось распаковать');
+  const savedAt = Number(data.savedAt ?? 0);
+  return { storage, save: { json, savedAt: Number.isFinite(savedAt) ? savedAt : 0 } };
 }
 
 /**
- * Подключить площадку до старта игры. На сайте — сразу. На площадках — SDK и облачное сохранение
- * (если оно новее, чем в этом браузере). Ошибки SDK игру не ломают: она идёт с местным сохранением.
+ * Подключить SDK или аккаунт и проверить облачную копию до старта игры.
+ * По истечении срока ожидания игра запускается с местной копии и без синхронизации.
  */
 export async function initPlatform(): Promise<void> {
   cloud = null;
-  cloudSave = null;
+  lastCloud = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const timeout = new Promise<null>((resolve) => {
-      timer = setTimeout(() => resolve(null), 6000);
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Истёк срок чтения облачной копии')), 6000);
     });
-    const loaded = await Promise.race([readPlatformSave(), timeout]);
-    cloud = loaded?.storage ?? null;
-    cloudSave = loaded?.save ?? null;
+    cloud = await Promise.race([readPlatformSave(), timeout]);
   } catch {
-    // Если облако недоступно, стартуем с местным сохранением.
+    suspendCloudSync();
   } finally {
     clearTimeout(timer);
   }
 }
 
-/** Облачное сохранение новее местного: его и загружаем (один раз) */
-export function takeCloudSave(): string | null {
-  const s = cloudSave;
-  cloudSave = null;
-  return s;
+export function cloudSaveStatus(): 'disabled' | 'unavailable' | 'ready' {
+  return cloud === 'unavailable' ? 'unavailable' : cloud ? 'ready' : 'disabled';
 }
 
-let lastCloud = 0;
+/** Блокируем изменения в облаке до следующей проверки при запуске. */
+export function suspendCloudSync(): void {
+  cloud = 'unavailable';
+}
 
-/** Метка относится только к сохранению, которое браузер принял. */
-export function stampLocalSave(now: number, day: number): void {
-  try {
-    localStorage.setItem(STAMP, String(now));
-    localStorage.setItem(STAMP_DAY, String(day));
-  } catch {
-    /* без хранилища метки нет */
-  }
+/** Полученную копию проверяет и сравнивает с местной загрузчик игры. */
+export function takeCloudSave(): CloudCopy | null {
+  if (!cloud || cloud === 'unavailable') return null;
+  const save = cloud.save;
+  cloud.save = null;
+  return save;
 }
 
 /** Раз в минуту и при сворачивании отправляем сохранение в облако. */
-export function syncSave(json: string, day: number, urgent: boolean, storedLocally: boolean): void {
-  const now = Date.now();
-  if (storedLocally) stampLocalSave(now, day);
-  if (!cloud || (!urgent && now - lastCloud < (PLATFORM === 'vk' ? VK_EVERY : 60_000))) return;
+export function syncSave(json: string, savedAt: number, day: number, urgent: boolean): void {
+  if (!cloud || cloud === 'unavailable' || (!urgent && savedAt - lastCloud < (PLATFORM === 'vk' ? VK_EVERY : 60_000))) return;
   try {
     // Лимит Яндекса — 200 КБ на игрока: сжатое сохранение в 5–10 раз меньше
-    cloud.write(compressToBase64(json), now, urgent, day);
-    lastCloud = now;
+    cloud.storage.write(compressToBase64(json), savedAt, urgent, day);
+    lastCloud = savedAt;
   } catch {
     /* локальная игра уже сохранена */
   }
 }
 
-/** «Начать заново»: стереть и облачное сохранение, иначе на другом устройстве вернётся старая игра */
-export function clearCloud(): void {
-  const now = Date.now();
-  stampLocalSave(now, 0);
+/** «Начать заново» удаляет облачную копию после успешной проверки облака. */
+export function clearCloud(savedAt: number): void {
+  if (!cloud || cloud === 'unavailable') return;
   try {
-    cloud?.write(null, now, true);
+    cloud.storage.write(null, savedAt, true);
   } catch {
     /* местное сохранение можно удалить и без облака */
   }

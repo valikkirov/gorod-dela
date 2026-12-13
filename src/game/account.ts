@@ -36,17 +36,14 @@ export const accountName = (): string | null => session()?.name ?? null;
 let freshLogin = false;
 export const isFreshLogin = (): boolean => freshLogin;
 
-async function auth(body: unknown): Promise<boolean> {
-  try {
-    const res = await fetch(`${API}?action=auth`, { method: 'POST', body: JSON.stringify(body) });
-    if (!res.ok) return false;
-    const s = (await res.json()) as Session;
-    localStorage.setItem(KEY, JSON.stringify({ token: s.token, name: s.name }));
-    freshLogin = true;
-    return true;
-  } catch {
-    return false;
-  }
+async function auth(body: unknown): Promise<void> {
+  const res = await fetch(`${API}?action=auth`, { method: 'POST', body: JSON.stringify(body) });
+  if (res.status >= 500 || res.status === 429) throw new Error(`Сервер аккаунтов недоступен (${res.status})`);
+  if (!res.ok) return;
+  const s = (await res.json()) as Session | null;
+  if (typeof s?.token !== 'string' || !s.token) throw new Error('В ответе сервера нет сессии');
+  localStorage.setItem(KEY, JSON.stringify({ token: s.token, name: s.name }));
+  freshLogin = true;
 }
 
 /** До старта игры: вернулись со страницы входа Telegram или открыты в Mini App — входим */
@@ -55,12 +52,13 @@ export async function initAccount(): Promise<boolean> {
   const m = location.hash.match(/tgAuthResult=([^&]+)/);
   if (m) {
     history.replaceState(null, '', location.pathname + location.search);
+    let tg: Record<string, unknown> | undefined;
     try {
-      const tg = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))) as Record<string, unknown>;
-      await auth({ tg });
+      tg = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))) as Record<string, unknown>;
     } catch {
       /* испорченный ответ — играем без входа */
     }
+    if (tg) await auth({ tg });
   } else if (!session()) {
     const initData = telegramInitData();
     if (initData) await auth({ initData });
@@ -101,7 +99,11 @@ async function call(method: string, body?: unknown, keepalive = false): Promise<
 export const accountCloud = {
   async read(): Promise<{ save?: unknown; savedAt?: unknown; day?: unknown }> {
     const res = await call('GET');
-    return res?.ok ? ((await res.json()) as { save: string; savedAt: number; day: number }) : {};
+    if (res?.status === 404) return {};
+    if (!res?.ok) throw new Error(`Ошибка чтения облачной копии (${res?.status ?? 'нет сессии'})`);
+    const data = (await res.json()) as { save?: unknown; savedAt?: unknown; day?: unknown } | null;
+    if (typeof data?.save !== 'string' || !data.save) throw new Error('В ответе сервера нет облачной копии');
+    return data;
   },
   write(save: string | null, savedAt: number, urgent: boolean, day = 0): void {
     // keepalive переживает закрытие вкладки, но берёт не больше 64 КБ
