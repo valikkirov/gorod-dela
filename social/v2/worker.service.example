@@ -1,0 +1,22 @@
+[Unit]
+Description=Social v2 offline test worker
+RequiresMountsFor=/var/lib/social-v2 /mnt/social-backups
+
+[Service]
+Type=simple
+User=social-v2
+WorkingDirectory=/opt/gorod-dela
+ExecStart=/usr/bin/node scripts/social/v2/worker.mjs --loop --settings /etc/social-v2/worker.json
+Restart=no
+UMask=0077
+RuntimeDirectory=social-v2
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+TimeoutStopSec=180
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ReadWritePaths=/var/lib/social-v2 /mnt/social-backups
+LimitCORE=0

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 2,
+  "mode": "test",
+  "limits": { "perDay": 2, "perRun": 1, "intervalMinutes": 120 },
+  "retry": { "attempts": 3, "baseMs": 1000, "maxMs": 60000, "timeoutMs": 15000 },
+  "notifications": true,
+  "targets": {
+    "smoke-tg": {
+      "adapter": "telegram", "account": "test-tg", "enabled": true,
+      "timezone": "Europe/Moscow", "chat": -101, "threads": { "news": 12 }
+    },
+    "smoke-vk": {
+      "adapter": "vk", "account": "test-vk", "enabled": true,
+      "timezone": "Europe/Moscow", "group": 202
+    }
+  }
+}

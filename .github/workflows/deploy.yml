@@ -1,8 +1,8 @@
 name: Деплой в Yandex Object Storage и зеркало в Selectel
 
-# Каждый пуш в main: сборка → выкладка в два облака. Тесты гоняются локально перед пушем (npm test),
-# в CI их не повторяем: так запуск укладывается в одну оплачиваемую минуту.
-# Одна задача на всё (раньше три: каждая заново поднимала машину) — так тратится втрое меньше минут Actions.
+# Игровые изменения main проходят проверку путей, сборку и выкладку в два облака.
+# Тесты выполняются отдельно до слияния.
+# Отдельная проверка полного diff до сборки и доступа к ключам выкладки.
 # Пуш, где поменялись только исходники графики, скрипты или тексты, игру не пересобирает.
 # Основной адрес: https://www.gorod-dela.ru (Selectel), запасной — https://gorod-dela-play.website.yandexcloud.net
 on:
@@ -16,17 +16,43 @@ on:
       - '.github/workflows/dns-check.yml'
       - '.github/workflows/preview.yml'
       - '.github/workflows/social.yml'
+      - '.github/workflows/social-v2.yml'
+      - 'tests/social/**'
       - 'social/**'
       - 'server/**'
       - '.github/workflows/api.yml'
   workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Владелец подтверждает выкладку main словом DEPLOY-MAIN'
+        required: true
+        type: string
 
-concurrency:
-  group: deploy
-  cancel-in-progress: true
+permissions:
+  contents: read
 
 jobs:
+  guard:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.diff.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: scripts/deploy-guard.mjs
+          sparse-checkout-cone-mode: false
+      - id: diff
+        run: node scripts/deploy-guard.mjs
+
   deploy:
+    needs: guard
+    if: github.ref == 'refs/heads/main' && needs.guard.outputs.deploy == 'true'
+    concurrency:
+      group: deploy
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     env:
       AWS_DEFAULT_REGION: ru-central1

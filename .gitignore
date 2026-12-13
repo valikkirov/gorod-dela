@@ -15,3 +15,13 @@ gorod-dela-*.zip
 !.env.yandex
 !.env.vk
 !.env.crazygames
+# Локальные ключи и состояние тестового воркера v2
+*-test.token
+*.gdv
+*.gdv.part
+backup.key
+*.worker-lock*
+social-v2-*.json
+social/v2/*.sqlite*
+social/v2/permit.json
+social/v2/worker.json

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "mode": "test",
+  "limits": { "perDay": 2, "perRun": 1, "intervalMinutes": 120 },
+  "retry": { "attempts": 3, "baseMs": 1000, "maxMs": 60000, "timeoutMs": 15000 },
+  "notifications": false,
+  "targets": {
+    "telegram-ru-news": {
+      "adapter": "telegram", "account": "demo-tg", "enabled": true,
+      "timezone": "Europe/Moscow", "chat": -101, "threads": { "news": 12, "default": 0 }
+    },
+    "vk-ru-wall": {
+      "adapter": "vk", "account": "demo-vk", "enabled": true,
+      "timezone": "Europe/Moscow", "group": 202
+    },
+    "manual-ru": {
+      "adapter": "manual", "account": "demo-editor", "enabled": true,
+      "timezone": "Europe/Moscow", "source": "demo"
+    }
+  }
+}
