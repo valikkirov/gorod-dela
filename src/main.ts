@@ -13,7 +13,7 @@ import { checkFriends, invitesOn } from './game/invite';
 import { Hud } from './game/hud';
 import { StreetScene, type SceneHooks } from './game/StreetScene';
 import { SkyScene } from './game/sky';
-import { autosave, loadGame } from './game/save';
+import { autosave, isTemporaryGame, loadGame, loadTemporaryGame } from './game/save';
 import { coachDone, coachSignal, resetCoach, startCoach } from './game/coach';
 import { initMenu, onMenuClosed } from './game/mainMenu';
 import { switchLang } from './game/lang';
@@ -28,7 +28,7 @@ import { sound } from './game/sound';
 import { initSoundPanel } from './game/soundPanel';
 import logoRu from './game/art/logo-ru.webp';
 import logoEn from './game/art/logo-en.webp';
-import { getLang } from './sim/i18n';
+import { getLang, L } from './sim/i18n';
 import { DEBUG_CITY, gameReady, initPlatform, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying } from './game/platform';
 
 // Метрика — на сайте и на российских площадках (Яндекс Игры сами советуют её ставить в код игры).
@@ -275,6 +275,14 @@ initMenu(
   },
   IS_PORTAL && !DEBUG_CITY,
 );
+const temporary = isTemporaryGame(saveKey);
+if (temporary || loadTemporaryGame(saveKey)) {
+  document.getElementById('save-notice')!.hidden = false;
+  document.getElementById('save-notice-text')!.textContent = temporary
+    ? L('Временная игра. Прогресс хранится только в этом браузере.')
+    : L('Доступна временная копия');
+  document.getElementById('save-notice-menu')!.textContent = L('Сохранения');
+}
 // Первый запуск — обучение прямо в игре: подсказка ведёт по шагам (с ?seed — для отладки — не показываем)
 if (!DEBUG_CITY && !coachDone()) onMenuClosed(() => startCoach(coachCtx));
 

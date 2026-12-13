@@ -4,8 +4,9 @@
 import { L, tr } from '../sim/i18n';
 import { getLang } from '../sim/i18n';
 import { switchLang } from './lang';
-import { canInviteFriends, inviteFriends, PLATFORM } from './platform';
+import { canInviteFriends, cloudSaveStatus, inviteFriends, PLATFORM } from './platform';
 import { sendInvite } from './invite';
+import { isTemporaryGame } from './save';
 import { applyUiScale, settings, UI_SCALES, type UiScale } from './settings';
 import { BUS_LABEL, sound, type Bus } from './sound';
 
@@ -73,7 +74,7 @@ function render(): void {
     <div class="chips">${scales}</div>
     <small>Дождь, снег и\u00a0облака над картой</small>
     <div class="chips">${onOff('fx', settings.weatherFx)}</div>
-    ${PLATFORM === 'vk' ? tr`<small>Игра сохраняется и\u00a0в\u00a0облако ВКонтакте: продолжишь с\u00a0телефона или компьютера.</small>` : ''}
+    ${PLATFORM === 'vk' && cloudSaveStatus() === 'ready' && !isTemporaryGame() ? tr`<small>Игра сохраняется и\u00a0в\u00a0облако ВКонтакте: продолжишь с\u00a0телефона или компьютера.</small>` : ''}
   </div>`;
   const dialog = root.querySelector<HTMLElement>('.main-menu')!;
   dialog.setAttribute('aria-modal', 'true');
@@ -165,7 +166,7 @@ export function initMenu(h: MenuHooks, openNow: boolean): void {
   hooks = h;
   applyUiScale();
   // Кнопка меню: на компьютере — в шапке, на телефоне — над кнопкой звука
-  for (const id of ['menu-btn', 'menu-top']) {
+  for (const id of ['menu-btn', 'menu-top', 'save-notice-menu']) {
     document.getElementById(id)?.addEventListener('click', (ev) => {
       ev.stopPropagation();
       openMenu();

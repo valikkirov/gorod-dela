@@ -248,6 +248,7 @@ export function startCoach(c: Ctx): void {
   const place = (s: Step) => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
+    const noticeBottom = q('#save-notice:not([hidden])')?.getBoundingClientRect().bottom ?? 0;
     const el = s.target?.() ?? null;
     let r = el?.getBoundingClientRect() ?? null;
     if (el && r && r.width) {
@@ -271,7 +272,7 @@ export function startCoach(c: Ctx): void {
     if (!r) {
       // Без цели — над картой, под верхней панелью
       ring.hidden = true;
-      const top = (q('#topbar')?.getBoundingClientRect().bottom ?? 0) + 12;
+      const top = Math.max(noticeBottom, q('#topbar')?.getBoundingClientRect().bottom ?? 0) + 12;
       bubble.style.left = `${(vw - bw) / 2}px`;
       bubble.style.top = `${top}px`;
       if (arrow) arrow.hidden = true;
@@ -291,7 +292,7 @@ export function startCoach(c: Ctx): void {
       // Цель — вся панель: подсказка прямо над ней
       above = true;
       top = Math.max(12, r.top - bh - 12);
-    } else if (r.top - bh - 16 > 8) {
+    } else if (r.top - bh - 16 > noticeBottom + 8) {
       above = true;
       top = r.top - bh - 14;
     } else {
@@ -299,7 +300,7 @@ export function startCoach(c: Ctx): void {
       top = Math.min(r.bottom + 14, vh - bh - 8);
     }
     bubble.style.left = `${left}px`;
-    bubble.style.top = `${top}px`;
+    bubble.style.top = `${noticeBottom ? Math.max(top, noticeBottom + 8) : top}px`;
     if (arrow) {
       arrow.hidden = big;
       arrow.dataset.side = above ? 'below' : 'above';

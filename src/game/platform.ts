@@ -23,7 +23,7 @@ interface YaPlayer {
 }
 
 interface YaSdk {
-  features: {
+  features?: {
     LoadingAPI?: { ready(): void };
     GameplayAPI?: { start(): void; stop(): void };
   };
@@ -68,6 +68,7 @@ let cg: CgSdk | null = null;
 /** null — облако не настроено. Запись разрешена после успешного чтения или подтверждения пустого облака. */
 let cloud: CloudConnection | 'unavailable' | null = null;
 let lastCloud = 0;
+let playing: boolean | null = null;
 let onPause: (() => void) | null = null;
 let onResume: (() => void) | null = null;
 
@@ -86,12 +87,16 @@ function loadScript(src: string): Promise<void> {
 
 async function initYandex(): Promise<Cloud | null> {
   await loadScript('/sdk.js');
-  ya = (await window.YaGames?.init()) ?? null;
-  if (!ya) return null;
-  ya.on('game_api_pause', () => onPause?.());
-  ya.on('game_api_resume', () => onResume?.());
+  const sdk = await window.YaGames?.init?.();
+  if (typeof sdk?.on !== 'function') throw new Error('SDK Яндекс Игр не инициализирован');
+  sdk.on('game_api_pause', () => onPause?.());
+  sdk.on('game_api_resume', () => onResume?.());
+  ya = sdk;
   if (!CLOUD_SAVES) return null;
-  const player = await ya.getPlayer();
+  const player = await sdk.getPlayer?.();
+  if (typeof player?.getData !== 'function' || typeof player.setData !== 'function') {
+    throw new Error('Хранилище Яндекс Игр недоступно');
+  }
   return {
     read: () => player.getData(['save', 'savedAt']),
     write: (save, savedAt, urgent) => void player.setData({ save, savedAt }, urgent).catch(() => {}),
@@ -101,18 +106,32 @@ async function initYandex(): Promise<Cloud | null> {
 async function initCrazyGames(): Promise<Cloud | null> {
   await loadScript('https://sdk.crazygames.com/crazygames-sdk-v3.js');
   const sdk = window.CrazyGames?.SDK;
-  if (!sdk) return null;
+  if (typeof sdk?.init !== 'function') throw new Error('SDK CrazyGames не инициализирован');
   await sdk.init();
+  if (sdk.environment === 'disabled') return null;
+  const game = sdk.game;
+  if (typeof game?.loadingStart !== 'function' || typeof game.loadingStop !== 'function' ||
+      typeof game.gameplayStart !== 'function' || typeof game.gameplayStop !== 'function') {
+    throw new Error('SDK CrazyGames не инициализирован');
+  }
+  game.loadingStart();
   cg = sdk;
-  cg.game.loadingStart();
   // Модуль данных CrazyGames: у вошедших игроков — на их сервере, у остальных — в браузере
   if (!CLOUD_SAVES) return null;
+  const data = sdk.data;
+  if (typeof data?.getItem !== 'function' || typeof data.setItem !== 'function' || typeof data.removeItem !== 'function') {
+    throw new Error('Хранилище CrazyGames недоступно');
+  }
   return {
-    read: async () => ({ save: sdk.data.getItem(CG_SAVE), savedAt: sdk.data.getItem(CG_AT) }),
+    read: async () => {
+      const save = data.getItem(CG_SAVE);
+      if (save === undefined) throw new Error('Хранилище CrazyGames не вернуло результат чтения');
+      return { save, savedAt: data.getItem(CG_AT) };
+    },
     write: (save, savedAt) => {
-      if (save === null) sdk.data.removeItem(CG_SAVE);
-      else sdk.data.setItem(CG_SAVE, save);
-      sdk.data.setItem(CG_AT, String(savedAt));
+      if (save === null) data.removeItem(CG_SAVE);
+      else data.setItem(CG_SAVE, save);
+      data.setItem(CG_AT, String(savedAt));
     },
   };
 }
@@ -183,6 +202,7 @@ async function readPlatformSave(): Promise<CloudConnection | null> {
   }
   if (!storage) return null;
   const data = await storage.read();
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Хранилище не вернуло результат чтения');
   if (data.save == null) return { storage, save: null };
   const json = typeof data.save === 'string' ? decompressFromBase64(data.save) : null;
   if (!json) throw new Error('Облачную копию не удалось распаковать');
@@ -197,6 +217,9 @@ async function readPlatformSave(): Promise<CloudConnection | null> {
 export async function initPlatform(): Promise<void> {
   cloud = null;
   lastCloud = 0;
+  ya = null;
+  cg = null;
+  playing = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const timeout = new Promise<never>((_, reject) => {
@@ -204,7 +227,7 @@ export async function initPlatform(): Promise<void> {
     });
     cloud = await Promise.race([readPlatformSave(), timeout]);
   } catch {
-    suspendCloudSync();
+    if (CLOUD_SAVES) suspendCloudSync();
   } finally {
     clearTimeout(timer);
   }
@@ -251,21 +274,19 @@ export function clearCloud(savedAt: number): void {
 
 /** Игра загрузилась, можно играть */
 export function gameReady(): void {
-  ya?.features.LoadingAPI?.ready();
+  ya?.features?.LoadingAPI?.ready?.();
   cg?.game.loadingStop();
 }
-
-let playing: boolean | null = null;
 
 /** Геймплей идёт или стоит: пауза, свёрнутая вкладка, пауза от площадки */
 export function setPlaying(on: boolean): void {
   if ((!ya && !cg) || playing === on) return;
   playing = on;
   if (on) {
-    ya?.features.GameplayAPI?.start();
+    ya?.features?.GameplayAPI?.start?.();
     cg?.game.gameplayStart();
   } else {
-    ya?.features.GameplayAPI?.stop();
+    ya?.features?.GameplayAPI?.stop?.();
     cg?.game.gameplayStop();
   }
 }

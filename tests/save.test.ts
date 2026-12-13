@@ -1,7 +1,7 @@
 import { compressToBase64, decompressFromBase64 } from 'lz-string';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initPlatform } from '../src/game/platform';
-import { clearSave, importSave, loadGame, saveGame } from '../src/game/save';
+import { clearSave, importSave, isTemporaryGame, loadGame, saveGame } from '../src/game/save';
 import { City } from '../src/sim/city';
 import { hm, MINUTES_PER_DAY } from '../src/sim/clock';
 import { Simulation } from '../src/sim/simulation';
@@ -191,6 +191,88 @@ describe('Сохранение игры', () => {
     restarted.saveGame(restored, SAVE_KEY, true);
     expect(fetch.mock.calls.map(([, init]) => init.method)).toEqual(['GET', 'GET', 'PUT']);
     expect(fields.has(SAVE_KEY)).toBe(true);
+  });
+
+  it('HTTP 404 не позволяет временной игре заменить основную копию браузера', async () => {
+    const previous = city(3, 8);
+    saveInBrowser(previous, Date.now() - 60_000);
+    const fetch = mockAccount(() => Response.json({ error: 'server' }, { status: 503 }));
+    await initPlatform();
+    expect(loadGame()?.main.seed).toBe(3);
+    expect(isTemporaryGame()).toBe(true);
+    saveGame(city(7, 12), SAVE_KEY, true);
+    const backup = fields.get(OFFLINE_KEY);
+
+    fetch.mockResolvedValueOnce(Response.json({ error: 'none' }, { status: 404 }));
+    const online = await reloadWithSameStorage();
+    const resumed = online.loadGame()!;
+    expect(resumed.main.seed).toBe(3);
+    expect(online.isTemporaryGame()).toBe(false);
+    expect(online.loadTemporaryGame()?.main.seed).toBe(7);
+    online.saveGame(resumed, SAVE_KEY, true);
+    const body = JSON.parse(String(fetch.mock.calls.at(-1)?.[1].body));
+    expect(JSON.parse(decompressFromBase64(body.save)).main.seed).toBe(3);
+    expect(fields.get(OFFLINE_KEY)).toBe(backup);
+  });
+
+  it('после восстановления связи даже более старую временную копию можно открыть и сохранить отдельно', async () => {
+    const now = Date.now();
+    const primary = city(3, 8);
+    saveInBrowser(primary, now);
+    const copy = city(7, 12);
+    fields.set(OFFLINE_KEY, JSON.stringify({ savedAt: now - 60_000, json: JSON.stringify(copy.serialize()) }));
+    const fetch = mockAccount(() => cloudResponse(primary.serialize(), now, 8));
+    const online = await reloadWithSameStorage();
+    expect(online.loadGame()?.main.seed).toBe(3);
+    expect(online.isTemporaryGame()).toBe(false);
+    expect(online.loadTemporaryGame()?.main.seed).toBe(7);
+
+    vi.stubGlobal('location', new URL('http://localhost:5173/?temporary-save=1'));
+    const temporary = await reloadWithSameStorage();
+    const restored = temporary.loadGame()!;
+    expect(restored.main.seed).toBe(7);
+    expect(temporary.isTemporaryGame()).toBe(true);
+    restored.main.cash += 100;
+    temporary.saveGame(restored, SAVE_KEY, true);
+    expect(temporary.loadTemporaryGame()?.main.cash).toBe(restored.main.cash);
+    temporary.clearSave();
+    expect(temporary.loadGame()).toBeNull();
+    expect(temporary.isTemporaryGame()).toBe(true);
+    expect(fetch.mock.calls.map(([, init]) => init.method)).toEqual(['GET', 'GET']);
+    expect(fields.get(SAVE_KEY)).toBe(JSON.stringify(primary.serialize()));
+    expect(fields.get(STAMP_KEY)).toBe(String(now));
+
+    vi.stubGlobal('location', new URL('http://localhost:5173/'));
+    const returned = await reloadWithSameStorage();
+    expect(returned.loadGame()?.main.seed).toBe(3);
+    expect(returned.isTemporaryGame()).toBe(false);
+  });
+
+  it('импорт выгруженной временной копии в основную игру требует подтверждения', async () => {
+    const previous = city(3, 8);
+    const time = Date.now() - 60_000;
+    saveInBrowser(previous, time);
+    const fetch = mockAccount(() => cloudResponse(previous.serialize(), time, 8));
+    await initPlatform();
+    expect(loadGame()?.main.seed).toBe(3);
+    const reset = vi.fn();
+    window.addEventListener('gorod-dela:reset', reset);
+    const backup = file({ tag: 'gorod-dela-save', temporary: true, data: city(7).serialize() });
+    const confirm = vi.fn(() => false);
+
+    expect(await importSave(backup)).toBe('Импорт отменён. Текущая игра сохранена.');
+    expect(await importSave(backup, SAVE_KEY, confirm)).toBe('Импорт отменён. Текущая игра сохранена.');
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(fields.get(SAVE_KEY)).toBe(JSON.stringify(previous.serialize()));
+    expect(fields.get(STAMP_KEY)).toBe(String(time));
+    expect(reset).not.toHaveBeenCalled();
+    expect(fetch.mock.calls.map(([, init]) => init.method)).toEqual(['GET']);
+
+    confirm.mockReturnValue(true);
+    expect(await importSave(backup, SAVE_KEY, confirm)).toBeNull();
+    expect(reset).toHaveBeenCalledOnce();
+    const imported = await reloadWithSameStorage();
+    expect(imported.loadGame()?.main.seed).toBe(7);
   });
 
   it('при сбое входа в Mini App держит игру отдельно до успешной проверки облака', async () => {

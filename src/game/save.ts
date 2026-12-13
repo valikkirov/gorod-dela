@@ -11,6 +11,7 @@ const OFFLINE_KEY = 'gorod-dela:offline:save';
 const STAMP = 'gorod-dela:savedAt';
 const STAMP_DAY = 'gorod-dela:savedDay';
 const REPLACED_AT = 'gorod-dela:saveReplacedAt';
+const TEMPORARY_PARAM = 'temporary-save';
 let temporaryGame = false;
 
 function readStorage(key: string): string | null {
@@ -40,7 +41,7 @@ function usesCloud(key: string): boolean {
   return CLOUD_SAVES && key === KEY;
 }
 
-function saveTemporarily(key: string): boolean {
+export function isTemporaryGame(key = KEY): boolean {
   return usesCloud(key) && (temporaryGame || cloudSaveStatus() === 'unavailable');
 }
 
@@ -58,18 +59,33 @@ function restoreSave(raw: string): City | null {
   }
 }
 
-/** undefined — временной игры нет, null — игрок сбросил временную игру. */
-function loadTemporarySave(regularStamp: number): City | null | undefined {
+/** В записи со сбросом есть метка, но нет города. */
+function readTemporarySave(): { savedAt: number; city: City | null } | null {
   const raw = readStorage(OFFLINE_KEY);
-  if (raw === null) return;
+  if (raw === null) return null;
   try {
     const copy = JSON.parse(raw) as { savedAt: number; json: string | null } | null;
-    if (!copy || !Number.isFinite(copy.savedAt) || copy.savedAt < regularStamp) return;
-    if (copy.json === null) return null;
-    if (typeof copy.json === 'string') return restoreSave(copy.json) ?? undefined;
+    if (!copy || !Number.isFinite(copy.savedAt)) return null;
+    if (copy.json === null) return { savedAt: copy.savedAt, city: null };
+    const city = typeof copy.json === 'string' ? restoreSave(copy.json) : null;
+    return city ? { savedAt: copy.savedAt, city } : null;
   } catch {
-    /* повреждённую временную копию пропускаем */
+    return null;
   }
+}
+
+/** Для открытия или скачивания копии её возраст относительно обычной игры не имеет значения. */
+export function loadTemporaryGame(key = KEY): City | null {
+  return usesCloud(key) ? readTemporarySave()?.city ?? null : null;
+}
+
+export function switchSave(temporary: boolean, key = KEY): void {
+  if (!usesCloud(key)) return;
+  const url = new URL(location.href);
+  if (temporary) url.searchParams.set(TEMPORARY_PARAM, '1');
+  else url.searchParams.delete(TEMPORARY_PARAM);
+  if (url.href !== location.href) history.replaceState(history.state, '', url);
+  location.reload();
 }
 
 export function loadGame(key = KEY): City | null {
@@ -81,32 +97,42 @@ export function loadGame(key = KEY): City | null {
   temporaryGame = false;
   const stamp = timestamp(STAMP);
   const cloud = takeCloudSave();
-  if (cloud) {
-    const remote = restoreSave(cloud.json);
-    if (remote) {
-      // При первом входе обе копии могли развиваться отдельно, поэтому сравниваем дни.
-      if (isFreshLogin() && stamp > 0) return !local || remote.main.today >= local.main.today ? remote : local;
-      // Импорт и сброс — явная замена игры, в том числе на более ранний день.
-      const localReset = raw === null && readStorage(STAMP_DAY) === '0';
-      if ((local || localReset) && timestamp(REPLACED_AT) > cloud.savedAt) return local;
-      if (!local || remote.main.today > local.main.today || cloud.savedAt > stamp) return remote;
-      return local;
+  const remote = cloud ? restoreSave(cloud.json) : null;
+  if (cloud && !remote) suspendCloudSync();
+
+  if (new URLSearchParams(location.search).get(TEMPORARY_PARAM) === '1') {
+    const temporary = readTemporarySave();
+    if (temporary) {
+      temporaryGame = true;
+      return temporary.city;
     }
-    suspendCloudSync();
   }
 
-  const temporary = loadTemporarySave(stamp);
-  if (temporary === undefined) return local;
-  // Если сессия истекла, продолжаем хранить временную игру отдельно до проверки облака.
-  temporaryGame = cloudSaveStatus() === 'disabled';
-  return temporary;
+  if (cloud && remote) {
+    // При первом входе обе копии могли развиваться отдельно, поэтому сравниваем дни.
+    if (isFreshLogin() && stamp > 0) return !local || remote.main.today >= local.main.today ? remote : local;
+    // Импорт и сброс — явная замена игры, в том числе на более ранний день.
+    const localReset = raw === null && readStorage(STAMP_DAY) === '0';
+    if ((local || localReset) && timestamp(REPLACED_AT) > cloud.savedAt) return local;
+    if (!local || remote.main.today > local.main.today || cloud.savedAt > stamp) return remote;
+    return local;
+  }
+
+  const temporary = readTemporarySave();
+  if (!temporary || temporary.savedAt < stamp) return local;
+  const status = cloudSaveStatus();
+  // При подтверждённо пустом облаке продолжаем временную игру только если основная ещё не создавалась.
+  if (status === 'ready') return raw === null && stamp === 0 ? temporary.city : local;
+  // После истечения сессии временная игра остаётся отдельной до проверки облака.
+  temporaryGame = true;
+  return temporary.city;
 }
 
 export function saveGame(city: City, key = KEY, urgent = false): void {
   if (DEBUG_CITY) return;
   const json = JSON.stringify(city.serialize());
   const savedAt = Date.now();
-  const temporary = saveTemporarily(key);
+  const temporary = isTemporaryGame(key);
   let storedLocally = false;
   try {
     writeToBrowser(key, json, savedAt, temporary);
@@ -123,7 +149,7 @@ export function saveGame(city: City, key = KEY, urgent = false): void {
 export function clearSave(key = KEY): void {
   if (DEBUG_CITY) return;
   const savedAt = Date.now();
-  const temporary = saveTemporarily(key);
+  const temporary = isTemporaryGame(key);
   try {
     writeToBrowser(key, null, savedAt, temporary);
     if (usesCloud(key) && !temporary) stampLocalSave(savedAt, 0, true);
@@ -167,13 +193,15 @@ export function autosave(city: City, key = KEY): void {
 const FILE_TAG = 'gorod-dela-save';
 
 /** Скачать текущую игру файлом */
-export function exportSave(city: City): void {
+export function exportSave(city: City, temporary = false): void {
   const day = city.main.today;
-  const body = JSON.stringify({ tag: FILE_TAG, saved: new Date().toISOString(), data: city.serialize() });
+  const body = JSON.stringify({
+    tag: FILE_TAG, saved: new Date().toISOString(), data: city.serialize(), temporary: temporary || undefined,
+  });
   const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `gorod-dela-den-${day}.json`;
+  a.download = temporary ? `gorod-dela-temporary-day-${day}.json` : `gorod-dela-den-${day}.json`;
   document.body.append(a);
   a.click();
   a.remove();
@@ -181,8 +209,8 @@ export function exportSave(city: City): void {
 }
 
 /** Прочитать файл игры. Ошибка — текст для игрока, успех — null (игра уже записана, нужно перезагрузить) */
-export async function importSave(file: File, key = KEY): Promise<string | null> {
-  let parsed: { tag?: string; data?: SaveData | CitySave } | null;
+export async function importSave(file: File, key = KEY, confirmReplacement?: () => boolean): Promise<string | null> {
+  let parsed: { tag?: string; data?: SaveData | CitySave; temporary?: boolean } | null;
   let city: City | null;
   try {
     parsed = JSON.parse(await file.text());
@@ -192,8 +220,11 @@ export async function importSave(file: File, key = KEY): Promise<string | null> 
     return L('Это не файл игры');
   }
   if (!city) return L('Файл от слишком старой версии игры');
+  const temporary = isTemporaryGame(key);
+  if (parsed.temporary === true && !temporary && !confirmReplacement?.()) {
+    return L('Импорт отменён. Текущая игра сохранена.');
+  }
   const savedAt = Date.now();
-  const temporary = saveTemporarily(key);
   try {
     writeToBrowser(key, JSON.stringify(parsed.data), savedAt, temporary);
   } catch {
