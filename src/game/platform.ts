@@ -12,6 +12,10 @@ export const PLATFORM = (import.meta.env.VITE_PLATFORM ?? 'web') as Platform;
 export const IS_YANDEX = PLATFORM === 'yandex';
 /** Игра на площадке: без внешних ссылок и всего, что уводит с неё */
 export const IS_PORTAL = PLATFORM !== 'web';
+export const IS_PREVIEW = typeof location !== 'undefined' && location.pathname.includes('/preview/');
+const params = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
+export const DEBUG_CITY = params.has('seed') || params.has('delovoy');
+export const CLOUD_SAVES = !IS_PREVIEW && !DEBUG_CITY;
 
 interface YaPlayer {
   getData(keys?: string[]): Promise<Record<string, unknown>>;
@@ -74,36 +78,38 @@ function loadScript(src: string): Promise<void> {
   });
 }
 
-function stamp(): number {
+function localNumber(key: string): number {
   try {
-    return Number(localStorage.getItem(STAMP) ?? 0);
+    return Number(localStorage.getItem(key) ?? 0) || 0;
   } catch {
     return 0;
   }
 }
 
-async function initYandex(): Promise<void> {
+async function initYandex(): Promise<Cloud | null> {
   await loadScript('/sdk.js');
   ya = (await window.YaGames?.init()) ?? null;
-  if (!ya) return;
+  if (!ya) return null;
   ya.on('game_api_pause', () => onPause?.());
   ya.on('game_api_resume', () => onResume?.());
+  if (!CLOUD_SAVES) return null;
   const player = await ya.getPlayer();
-  cloud = {
+  return {
     read: () => player.getData(['save', 'savedAt']),
     write: (save, savedAt, urgent) => void player.setData({ save, savedAt }, urgent).catch(() => {}),
   };
 }
 
-async function initCrazyGames(): Promise<void> {
+async function initCrazyGames(): Promise<Cloud | null> {
   await loadScript('https://sdk.crazygames.com/crazygames-sdk-v3.js');
   const sdk = window.CrazyGames?.SDK;
-  if (!sdk) return;
+  if (!sdk) return null;
   await sdk.init();
   cg = sdk;
   cg.game.loadingStart();
   // Модуль данных CrazyGames: у вошедших игроков — на их сервере, у остальных — в браузере
-  cloud = {
+  if (!CLOUD_SAVES) return null;
+  return {
     read: async () => ({ save: sdk.data.getItem(CG_SAVE), savedAt: sdk.data.getItem(CG_AT) }),
     write: (save, savedAt) => {
       if (save === null) sdk.data.removeItem(CG_SAVE);
@@ -119,10 +125,16 @@ const VK_KEYS = { n: 'gd_n', at: 'gd_at', day: 'gd_day', part: (i: number) => `g
 /** ВКонтакте ограничивает частоту запросов: в облако — не чаще раза в 5 минут (и при сворачивании) */
 const VK_EVERY = 5 * 60_000;
 
-async function initVk(): Promise<void> {
+async function initVk(): Promise<Cloud | null> {
   const { default: bridge } = await import('@vkontakte/vk-bridge');
   await bridge.send('VKWebAppInit');
   vkBridge = bridge;
+  // Приложение ВКонтакте свернули или открыли поверх другой экран — игра на паузе
+  bridge.subscribe((e) => {
+    if (e.detail.type === 'VKWebAppViewHide') onPause?.();
+    if (e.detail.type === 'VKWebAppViewRestore') onResume?.();
+  });
+  if (!CLOUD_SAVES) return null;
   const get = async (keys: string[]): Promise<Record<string, string>> => {
     const out: Record<string, string> = {};
     for (let i = 0; i < keys.length; i += 20) {
@@ -133,7 +145,7 @@ async function initVk(): Promise<void> {
   };
   let written = 0;
   // Облако ВКонтакте: одно и то же у игрока на телефоне, в приложении и на vk.com
-  cloud = {
+  return {
     read: async () => {
       const head = await get([VK_KEYS.n, VK_KEYS.at, VK_KEYS.day]);
       const n = Number(head[VK_KEYS.n] || 0);
@@ -161,11 +173,25 @@ async function initVk(): Promise<void> {
         .catch(() => {});
     },
   };
-  // Приложение ВКонтакте свернули или открыли поверх другой экран — игра на паузе
-  bridge.subscribe((e) => {
-    if (e.detail.type === 'VKWebAppViewHide') onPause?.();
-    if (e.detail.type === 'VKWebAppViewRestore') onResume?.();
-  });
+}
+
+async function readPlatformSave(): Promise<{ storage: Cloud; save: string | null } | null> {
+  let storage: Cloud | null;
+  if (PLATFORM === 'web') {
+    if (!CLOUD_SAVES || !(await initAccount())) return null;
+    storage = accountCloud;
+  } else {
+    storage = await (PLATFORM === 'yandex' ? initYandex() : PLATFORM === 'crazygames' ? initCrazyGames() : initVk());
+  }
+  if (!storage) return null;
+  const data = await storage.read();
+  const stamp = localNumber(STAMP);
+  // При первом входе сравниваем прогресс, при следующих запусках — время сохранения.
+  const takeCloud = PLATFORM === 'web' && isFreshLogin() && stamp > 0
+    ? Number(data.day ?? 0) >= localNumber(STAMP_DAY)
+    : Number(data.savedAt ?? 0) > stamp;
+  const save = takeCloud && typeof data.save === 'string' ? decompressFromBase64(data.save) || null : null;
+  return { storage, save };
 }
 
 /**
@@ -173,36 +199,20 @@ async function initVk(): Promise<void> {
  * (если оно новее, чем в этом браузере). Ошибки SDK игру не ломают: она идёт с местным сохранением.
  */
 export async function initPlatform(): Promise<void> {
-  if (PLATFORM === 'web') {
-    // Сайт: облако — если игрок вошёл через Telegram (в Mini App — сам)
-    try {
-      if (!(await Promise.race([initAccount(), new Promise<boolean>((r) => setTimeout(() => r(false), 6000))]))) return;
-      cloud = accountCloud;
-      const data = await cloud.read();
-      if (typeof data.save !== 'string') {
-        lastCloud = 0;
-        return;
-      }
-      const localDay = Number(localStorage.getItem(STAMP_DAY) ?? 0);
-      const hasLocal = !!localStorage.getItem(STAMP);
-      // Только вошёл: в браузере может быть другая игра. Берём ту, где больше дней; облачная копия прошлого остаётся на сервере
-      const takeCloud = isFreshLogin() && hasLocal ? Number(data.day ?? 0) >= localDay : Number(data.savedAt ?? 0) > stamp();
-      if (takeCloud) cloudSave = decompressFromBase64(data.save) || null;
-    } catch {
-      /* сервер недоступен — играем с местным сохранением */
-    }
-    return;
-  }
+  cloud = null;
+  cloudSave = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    // SDK может не ответить (игра открыта вне площадки) — ждём не дольше 6 секунд и играем без него
-    const init = PLATFORM === 'yandex' ? initYandex() : PLATFORM === 'crazygames' ? initCrazyGames() : initVk();
-    await Promise.race([init, new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000))]);
-    if (!cloud) return;
-    const data = await cloud.read();
-    const at = Number(data.savedAt ?? 0);
-    if (typeof data.save === 'string' && at > stamp()) cloudSave = decompressFromBase64(data.save) || null;
+    const timeout = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), 6000);
+    });
+    const loaded = await Promise.race([readPlatformSave(), timeout]);
+    cloud = loaded?.storage ?? null;
+    cloudSave = loaded?.save ?? null;
   } catch {
-    // Без SDK (локальная проверка сборки) игра идёт с местным сохранением
+    // Если облако недоступно, стартуем с местным сохранением.
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -215,24 +225,39 @@ export function takeCloudSave(): string | null {
 
 let lastCloud = 0;
 
-/** Записали игру в браузер: отметить время и раз в минуту (и при сворачивании) — в облако */
-export function savedLocally(json: string, urgent = false, day = 0): void {
-  const now = Date.now();
+/** Метка относится только к сохранению, которое браузер принял. */
+export function stampLocalSave(now: number, day: number): void {
   try {
     localStorage.setItem(STAMP, String(now));
     localStorage.setItem(STAMP_DAY, String(day));
   } catch {
-    /* без хранилища — только облако */
+    /* без хранилища метки нет */
   }
+}
+
+/** Раз в минуту и при сворачивании отправляем сохранение в облако. */
+export function syncSave(json: string, day: number, urgent: boolean, storedLocally: boolean): void {
+  const now = Date.now();
+  if (storedLocally) stampLocalSave(now, day);
   if (!cloud || (!urgent && now - lastCloud < (PLATFORM === 'vk' ? VK_EVERY : 60_000))) return;
-  lastCloud = now;
-  // Лимит Яндекса — 200 КБ на игрока: сжатое сохранение в 5–10 раз меньше
-  cloud.write(compressToBase64(json), now, urgent, day);
+  try {
+    // Лимит Яндекса — 200 КБ на игрока: сжатое сохранение в 5–10 раз меньше
+    cloud.write(compressToBase64(json), now, urgent, day);
+    lastCloud = now;
+  } catch {
+    /* локальная игра уже сохранена */
+  }
 }
 
 /** «Начать заново»: стереть и облачное сохранение, иначе на другом устройстве вернётся старая игра */
 export function clearCloud(): void {
-  cloud?.write(null, Date.now(), true);
+  const now = Date.now();
+  stampLocalSave(now, 0);
+  try {
+    cloud?.write(null, now, true);
+  } catch {
+    /* местное сохранение можно удалить и без облака */
+  }
 }
 
 /** Игра загрузилась, можно играть */

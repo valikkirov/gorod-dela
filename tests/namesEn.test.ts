@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { City } from '../src/sim/city';
 import { setLang } from '../src/sim/i18n';
 import { isFemale, NAMES_EN, NAMES_RU } from '../src/sim/residents';
 import { Simulation } from '../src/sim/simulation';
@@ -34,5 +35,19 @@ describe('Имена жителей в английской версии', () =>
     expect(english).toBeGreaterThanOrEqual(en.residents.length - 4);
     // Тёзок столько же, сколько в русской версии: имена соответствуют один к одному
     expect(new Set(en.residents.map((r) => r.name)).size).toBe(new Set(ru.residents.map((r) => r.name)).size);
+  });
+
+  it('имя приезжего в сохранении соответствует выбранному языку', () => {
+    const city = new City(new Simulation(5));
+    const saved = city.serialize();
+    const resident = saved.main.residents[10];
+    resident.born = 14;
+    resident.name = 'Дарья Кузнецова';
+    setLang('en');
+    const english = City.restore(JSON.parse(JSON.stringify(saved)))!;
+    expect(english.main.residents[10].name).toBe('Daisy Walker');
+    setLang('ru');
+    const back = City.restore(JSON.parse(JSON.stringify(english.serialize())))!;
+    expect(back.main.residents[10].name).toBe(resident.name);
   });
 });

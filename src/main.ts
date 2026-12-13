@@ -29,7 +29,7 @@ import { initSoundPanel } from './game/soundPanel';
 import logoRu from './game/art/logo-ru.webp';
 import logoEn from './game/art/logo-en.webp';
 import { getLang } from './sim/i18n';
-import { gameReady, initPlatform, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying } from './game/platform';
+import { DEBUG_CITY, gameReady, initPlatform, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying } from './game/platform';
 
 // Метрика — на сайте и на российских площадках (Яндекс Игры сами советуют её ставить в код игры).
 // На CrazyGames без неё: там игроки из ЕС, а окна согласия на сбор данных у нас нет
@@ -59,11 +59,11 @@ await initPlatform();
 
 const params = new URLSearchParams(location.search);
 // ?seed=N — новый город с этим seed (без загрузки сохранения); ?challenge — испытание недели
-const challenge = isChallenge();
+const challenge = !DEBUG_CITY && isChallenge();
 const saveKey = saveKeyFor(challenge);
+const seed = Number(params.get('seed') ?? 1);
 const city =
-  (params.has('seed') ? null : loadGame(saveKey)) ??
-  new City(new Simulation(challenge ? CHALLENGE.seed : Number(params.get('seed') ?? 1)));
+  loadGame(saveKey) ?? new City(new Simulation(challenge ? CHALLENGE.seed : Number.isSafeInteger(seed) ? seed : 1));
 // Новогодний сезон — по календарю игрока; ?season=ny|eve|newyear|off — посмотреть без ожидания
 {
   const now = new Date();
@@ -166,7 +166,7 @@ const hooksFor = (sim: Simulation, host?: StreetScene): SceneHooks => ({
     hud.onDayEnd();
     // Завтра другой сезон и другой вид карты — перезапуститься, когда игрок закроет отчёт
     const next = seasonOf(city.main.today) === 'winter' || city.main.holiday;
-    if (next !== isWinter()) hud.seasonReload = true;
+    if (!DEBUG_CITY && next !== isWinter()) hud.seasonReload = true;
     drawer.open();
   },
   onStep: (id) => hud.onStep(id),
@@ -263,7 +263,7 @@ initMenu(
     pause: () => {
       const was = hud.speed;
       hud.setSpeed(0);
-      return () => hud.setSpeed(was || 1);
+      return () => hud.setSpeed(was);
     },
     replayTutorial: () => {
       resetCoach();
@@ -273,10 +273,10 @@ initMenu(
     action: (ev) => hud.menuAction(ev),
     change: (ev) => hud.menuChange(ev),
   },
-  IS_PORTAL && !params.has('seed'),
+  IS_PORTAL && !DEBUG_CITY,
 );
 // Первый запуск — обучение прямо в игре: подсказка ведёт по шагам (с ?seed — для отладки — не показываем)
-if (!params.has('seed') && !coachDone()) onMenuClosed(() => startCoach(coachCtx));
+if (!DEBUG_CITY && !coachDone()) onMenuClosed(() => startCoach(coachCtx));
 
 // Канвас подстраивается под место между верхней панелью и карточкой
 new ResizeObserver(() => game.scale.resize(Math.max(1, gameEl.clientWidth * DPR), Math.max(1, gameEl.clientHeight * DPR))).observe(gameEl);

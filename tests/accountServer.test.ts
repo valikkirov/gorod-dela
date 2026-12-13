@@ -78,7 +78,8 @@ describe('Сервер аккаунтов', () => {
 
   it('без сессии или с поддельной — отказ', async () => {
     expect((await call('GET', 'save')).statusCode).toBe(401);
-    const forged = api.sign({ a: 'x', exp: Date.now() + 1000 }).replace(/.$/, 'A');
+    const signed = api.sign({ a: 'x', exp: Date.now() + 60_000 });
+    const forged = signed.slice(0, -1) + (signed.endsWith('A') ? 'Q' : 'A');
     expect((await call('GET', 'save', undefined, forged)).statusCode).toBe(401);
   });
 

@@ -1,41 +1,55 @@
 import { City, type CitySave } from '../sim/city';
 import type { SaveData } from '../sim/simulation';
-import { clearCloud, IS_PORTAL, savedLocally, takeCloudSave } from './platform';
+import { clearCloud, CLOUD_SAVES, DEBUG_CITY, IS_PORTAL, IS_PREVIEW, stampLocalSave, syncSave, takeCloudSave } from './platform';
 
 import { L } from '../sim/i18n';
 // Сохранение в браузере игрока. Каждый браузер и устройство — своя игра.
-const KEY = `${location.pathname.includes('/preview/') ? 'gorod-dela:preview' : 'gorod-dela'}:save`;
+const KEY = IS_PREVIEW ? 'gorod-dela:preview:save' : 'gorod-dela:save';
 // Испытание недели хранится под своим ключом — обычная игра не затирается
 
-export function loadGame(key = KEY): City | null {
+function restoreSave(raw: string): City | null {
   try {
-    // Облачное сохранение (площадка или аккаунт на сайте), если его надо взять вместо местного
-    const raw = (key === KEY ? takeCloudSave() : null) ?? localStorage.getItem(key);
-    if (!raw) return null;
     return City.restore(JSON.parse(raw) as CitySave | SaveData);
   } catch {
-    // Повреждённое сохранение или недоступное хранилище — начинаем заново
+    return null;
+  }
+}
+
+export function loadGame(key = KEY): City | null {
+  if (DEBUG_CITY) return null;
+  // Если более свежая облачная копия не открывается, пробуем браузерную.
+  const cloud = CLOUD_SAVES && key === KEY ? takeCloudSave() : null;
+  const remoteCity = cloud ? restoreSave(cloud) : null;
+  if (remoteCity) return remoteCity;
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? restoreSave(raw) : null;
+  } catch {
     return null;
   }
 }
 
 export function saveGame(city: City, key = KEY, urgent = false): void {
+  if (DEBUG_CITY) return;
   const json = JSON.stringify(city.serialize());
-  if (key === KEY) savedLocally(json, urgent, city.main.today);
+  let storedLocally = false;
   try {
     localStorage.setItem(key, json);
+    storedLocally = true;
   } catch {
-    // Приватный режим или переполнено — игра идёт дальше без сохранения
+    // Если браузер не принял сохранение, облако всё ещё может его принять.
   }
+  if (CLOUD_SAVES && key === KEY) syncSave(json, city.main.today, urgent, storedLocally);
 }
 
 export function clearSave(key = KEY): void {
-  if (key === KEY) clearCloud();
+  if (DEBUG_CITY) return;
   try {
     localStorage.removeItem(key);
   } catch {
     /* нечего чистить */
   }
+  if (CLOUD_SAVES && key === KEY) clearCloud();
 }
 
 /** Просим браузер не стирать данные сайта сам (Safari через неделю без визитов, Chrome при нехватке места).
@@ -49,6 +63,7 @@ function keepData(city: City): void {
 
 /** Автосохранение: каждые 5 секунд и когда вкладку сворачивают или закрывают */
 export function autosave(city: City, key = KEY): void {
+  if (DEBUG_CITY) return;
   let stopped = false;
   const save = (urgent = false) => {
     if (stopped) return;
@@ -86,20 +101,23 @@ export function exportSave(city: City): void {
 
 /** Прочитать файл игры. Ошибка — текст для игрока, успех — null (игра уже записана, нужно перезагрузить) */
 export async function importSave(file: File, key = KEY): Promise<string | null> {
-  let parsed: { tag?: string; data?: SaveData | CitySave };
+  let parsed: { tag?: string; data?: SaveData | CitySave } | null;
+  let city: City | null;
   try {
     parsed = JSON.parse(await file.text());
+    if (parsed?.tag !== FILE_TAG || !parsed.data) return L('Это не файл игры');
+    city = City.restore(parsed.data);
   } catch {
     return L('Это не файл игры');
   }
-  if (parsed.tag !== FILE_TAG || !parsed.data) return L('Это не файл игры');
-  if (!City.restore(parsed.data)) return L('Файл от слишком старой версии игры');
-  // Останавливаем автосохранение, чтобы текущая игра не записалась поверх загруженной
-  window.dispatchEvent(new Event('gorod-dela:reset'));
+  if (!city) return L('Файл от слишком старой версии игры');
   try {
     localStorage.setItem(key, JSON.stringify(parsed.data));
   } catch {
     return L('Браузер не дал записать игру — проверь, не включён ли приватный режим');
   }
+  if (CLOUD_SAVES && key === KEY) stampLocalSave(Date.now(), city.main.today);
+  // Останавливаем автосохранение только после успешной записи импорта.
+  window.dispatchEvent(new Event('gorod-dela:reset'));
   return null;
 }

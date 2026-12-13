@@ -23,7 +23,7 @@ export interface MenuHooks {
   /** Нажатие на них (data-action) — их обрабатывает панель */
   action: (ev: Event) => void;
   /** Поле ввода в них (файл сохранения) */
-  change: (ev: Event) => void;
+  change: (ev: Event) => Promise<void>;
 }
 
 let root: HTMLDivElement | null = null;
@@ -37,6 +37,9 @@ const scaleLabel = (v: UiScale) => (v === 'auto' ? L('Авто') : `${Math.round
 
 function render(): void {
   if (!root) return;
+  const previous = root.querySelector<HTMLElement>('.main-menu');
+  const hadFocus = previous?.contains(document.activeElement);
+  const scrollTop = previous?.scrollTop ?? 0;
   const started = hooks.started();
   const soundRows = (Object.keys(BUS_LABEL) as Bus[])
     .map((bus) => {
@@ -72,6 +75,11 @@ function render(): void {
     <div class="chips">${onOff('fx', settings.weatherFx)}</div>
     ${PLATFORM === 'vk' ? tr`<small>Игра сохраняется и\u00a0в\u00a0облако ВКонтакте: продолжишь с\u00a0телефона или компьютера.</small>` : ''}
   </div>`;
+  const dialog = root.querySelector<HTMLElement>('.main-menu')!;
+  dialog.setAttribute('aria-modal', 'true');
+  dialog.tabIndex = -1;
+  dialog.scrollTop = scrollTop;
+  if (hadFocus) dialog.focus({ preventScroll: true });
 }
 
 function close(): void {
@@ -84,22 +92,29 @@ function close(): void {
 
 export function openMenu(): void {
   if (root) return;
-  resume = hooks.pause();
+  const app = document.getElementById('app')!;
+  const focused = document.activeElement;
+  const wasInert = app.inert;
+  const unpause = hooks.pause();
+  app.inert = true;
+  resume = () => {
+    app.inert = wasInert;
+    if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+    unpause();
+  };
   root = document.createElement('div');
   root.className = 'overlay menu-overlay';
   document.body.append(root);
   render();
+  root.querySelector<HTMLElement>('.main-menu')!.focus({ preventScroll: true });
   root.addEventListener('click', (ev) => {
     // Плашки и ссылки панели: их действие делает панель; окна (обучение, идея, испытание) — после закрытия меню
-    const act = (ev.target as HTMLElement).closest<HTMLElement>('[data-action]');
+    const act = (ev.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]');
     if (act) {
-      const leave = ['tutorial', 'feedback', 'challenge', 'normal-game', 'challenge-result', 'account-login'].includes(act.dataset.action ?? '');
+      const leave = ['tutorial', 'feedback', 'invite-open', 'challenge', 'normal-game', 'challenge-result', 'account-login'].includes(act.dataset.action ?? '');
       if (leave) close();
       hooks.action(ev);
-      if (!leave) {
-        render();
-        setTimeout(render, 600);
-      }
+      if (!leave) render();
       return;
     }
     const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-menu]');
@@ -131,9 +146,9 @@ export function openMenu(): void {
     }
   });
   // Файл сохранения (перенос на другое устройство) выбирают в поле ввода — его обработчик у панели
-  root.addEventListener('change', (ev) => {
-    hooks.change(ev);
-    setTimeout(render, 600);
+  root.addEventListener('change', async (ev) => {
+    await hooks.change(ev);
+    render();
   });
   root.addEventListener('input', (ev) => {
     const el = ev.target as HTMLInputElement;

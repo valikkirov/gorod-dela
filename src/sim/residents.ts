@@ -53,6 +53,8 @@ export interface ScheduleEntry {
 export interface Resident {
   id: number;
   name: string;
+  /** Имя было заменено, чтобы в районе не было тёзок */
+  renamed?: boolean;
   /** Почётный житель (поддерживает игру): id из CITIZENS — у него своё имя и портрет */
   honorary?: string;
   kind: ResidentKind;
@@ -194,6 +196,20 @@ export function isFemale(name: string): boolean {
 const fullName = (first: string, last: string): string =>
   FEMALE.has(first) && getLang() !== 'en' ? `${first} ${last}а` : `${first} ${last}`;
 
+/** Перевести сгенерированное имя из сохранения. Списки соответствуют по индексу. */
+export function localizeResidentName(name: string): string | null {
+  const [first, last, extra] = name.split(' ');
+  if (!last || extra !== undefined) return null;
+  const russian = /[А-Яа-яЁё]/.test(first);
+  const from = russian ? NAMES_RU : NAMES_EN;
+  const to = names();
+  const i = [...from.first, ...from.spareFirst].indexOf(first);
+  const surname = russian && FEMALE.has(first) && last.endsWith('а') ? last.slice(0, -1) : last;
+  const j = [...from.last, ...from.spareLast].indexOf(surname);
+  if (i < 0 || j < 0) return null;
+  return fullName([...to.first, ...to.spareFirst][i], [...to.last, ...to.spareLast][j]);
+}
+
 /**
  * Переименовать тёзок: у каждого жителя из списка — имя, которого ещё нет в used (used пополняется).
  * Детерминированно: новое имя зависит только от номера жителя и того, какие имена уже заняты
@@ -210,6 +226,7 @@ export function uniqueNames(residents: Resident[], used: Set<string>): void {
         const name = fullName(firsts[i % firsts.length], lasts[Math.floor(i / firsts.length)]);
         if (!used.has(name)) {
           r.name = name;
+          r.renamed = true;
           break;
         }
       }
@@ -587,7 +604,7 @@ const BORN_CACHE = new Map<string, Resident[]>();
  */
 export function bornResident(seed: number, district: DistrictId, id: number, day: number): Resident | null {
   const s = (seed * 7919 + day * 104729 + 17) >>> 0;
-  const key = `${district}:${s}`;
+  const key = `${getLang()}:${district}:${s}`;
   let pop = BORN_CACHE.get(key);
   if (!pop) {
     pop = generateResidents(new Rng(s), s, district);
@@ -595,7 +612,10 @@ export function bornResident(seed: number, district: DistrictId, id: number, day
     BORN_CACHE.set(key, pop);
   }
   const r = pop[id];
-  return r ? { ...r, budget: { ...r.budget }, favorites: { ...r.favorites }, memory: [] } : null;
+  if (!r) return null;
+  const weekday = r.weekday.map((entry) => ({ ...entry }));
+  const weekend = r.weekend.map((entry) => ({ ...entry }));
+  return { ...r, weekday, weekend, schedule: weekday, entry: weekday[0], budget: { ...r.budget }, favorites: { ...r.favorites }, memory: [] };
 }
 
 /** Расписание на новой работе: будни и выходные (выходные у офисных обычно без работы) */

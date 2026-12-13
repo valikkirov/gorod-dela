@@ -60,7 +60,7 @@ import { clearSave, exportSave, importSave, saveGame } from './save';
 import { accountName, accountsOn, loginWithTelegram, logout, siteLoginOn } from './account';
 import { isTelegram } from './telegram';
 import { openFeedback } from './feedback';
-import { IS_PORTAL } from './platform';
+import { CLOUD_SAVES, DEBUG_CITY, IS_PORTAL } from './platform';
 import { friendOpened, invitesOn, sendInvite } from './invite';
 import { FRIENDS } from '../sim/interior';
 
@@ -452,10 +452,11 @@ export class Hud {
     });
     speeds.append(skip);
     window.addEventListener('keydown', (ev) => {
+      if (document.querySelector('.overlay')) return;
       if (ev.target instanceof HTMLSelectElement || ev.target instanceof HTMLInputElement) return;
       if (ev.code === 'Space') {
         ev.preventDefault();
-        this.setSpeed(this.speed === 0 ? 1 : 0);
+        if (!ev.repeat) this.setSpeed(this.speed === 0 ? this.lastSpeed : 0);
       }
       const n = Number(ev.key);
       if (n >= 1 && n <= 3) this.setSpeed(SPEEDS[n]);
@@ -1285,22 +1286,21 @@ export class Hud {
     this.render(true);
   }
 
-  private onChange(ev: Event): void {
+  private async onChange(ev: Event): Promise<void> {
     this.firstDecision((ev.target as HTMLElement).dataset?.action);
     const el = ev.target as HTMLSelectElement;
     const cafe = this.sim.cafe;
     if (el.dataset.action === 'save-import') {
       const file = (el as unknown as HTMLInputElement).files?.[0];
       if (!file) return;
-      void importSave(file, saveKeyFor(this.challenge)).then((error) => {
-        if (error) {
-          this.transferError = error;
-          this.render(true);
-          return;
-        }
-        goal('save-import');
-        location.reload();
-      });
+      const error = await importSave(file, saveKeyFor(this.challenge));
+      if (error) {
+        this.transferError = error;
+        this.render(true);
+        return;
+      }
+      goal('save-import');
+      location.reload();
       return;
     }
     if (el.dataset.action === 'dish-name') {
@@ -1390,7 +1390,7 @@ export class Hud {
     window.dispatchEvent(new Event('gorod-dela:reset'));
     clearSave(saveKeyFor(this.challenge));
     // В Яндекс Играх адрес не трогаем: в нём параметры площадки
-    if (IS_PORTAL) location.reload();
+    if (DEBUG_CITY || IS_PORTAL) location.reload();
     else location.href = this.challenge ? challengeUrl() : location.pathname;
   }
 
@@ -2889,11 +2889,17 @@ export class Hud {
     this.onClick(ev);
   }
 
-  menuChange(ev: Event): void {
-    this.onChange(ev);
+  menuChange(ev: Event): Promise<void> {
+    return this.onChange(ev);
   }
 
   private restartLinks(): string {
+    if (DEBUG_CITY && !this.confirmRestart) {
+      return `<div class="links">
+        <button class="link" data-action="tutorial">${L('Как играть')}</button>
+        <button class="link" data-action="restart-ask">${L('Начать заново')}</button>
+      </div>`;
+    }
     return this.confirmRestart
       ? tr`<div class="restart"><small>Кафе, деньги и весь прогресс сотрутся.</small>
           <div class="hire"><button class="small" data-action="restart-ask">Отмена</button>
@@ -2911,7 +2917,7 @@ export class Hud {
            <button class="link" data-action="restart-ask">Начать заново</button>
          </div>
          <div class="links">${savedResult() ? tr`<button class="link" data-action="challenge-result">Мой итог испытания</button>` : ''}<button class="link" data-action="normal-game">К обычной игре</button></div>
-         <small class="saved">${accountName() ? tr`Игра сохраняется в этом браузере и в облаке` : tr`Игра сохраняется автоматически в этом браузере`}</small>`
+         <small class="saved">${L('Игра сохраняется автоматически в этом браузере')}</small>`
           : tr`<div class="foot">
          ${this.accountBlock()}
          ${this.inviteTile()}
@@ -2924,7 +2930,7 @@ export class Hud {
            ${this.transfer ? '' : tr`<button class="link" data-action="transfer">Перенести на другое устройство</button>`}
            <button class="link" data-action="restart-ask">Начать заново</button>
          </div>
-         <small class="saved">${accountName() ? tr`Игра сохраняется в этом браузере и в облаке` : tr`Игра сохраняется автоматически в этом браузере`}</small>
+         <small class="saved">${CLOUD_SAVES && accountName() ? L('Игра сохраняется в этом браузере и в облаке') : L('Игра сохраняется автоматически в этом браузере')}</small>
          </div>`;
   }
 
@@ -2964,7 +2970,7 @@ export class Hud {
 
   /** Облачное сохранение: вошёл — где хранится и выйти; нет — войти через Telegram (в Mini App вход сам) */
   private accountBlock(): string {
-    if (IS_PORTAL || !accountsOn()) return '';
+    if (IS_PORTAL || !CLOUD_SAVES || !accountsOn()) return '';
     const name = accountName();
     if (name) {
       return tr`<div class="foot-tile cloud on"><span class="foot-ico">☁️</span><span class="grow"><b>Игра в облаке</b><small>Telegram: ${escapeHtml(name)}. Прогресс не потеряется</small></span>${

@@ -2,7 +2,7 @@
 // 24 офисных с Кленовой утром уезжают на метро — это они выходят из метро в Деловом квартале.
 // У пары одно имя и один вкус. Кто стал своим в одной вашей точке, узнаёт и другую и приходит туда
 // с частью этой привязанности: репутация сети ходит вместе с людьми.
-// Пары строятся заново при связывании районов (детерминированно), поэтому в сохранение не идут.
+// Пары собираются при открытии квартала. Сохранение запоминает их, чтобы смена работы других жителей не меняла пары.
 import { L, tr } from './i18n';
 import type { Resident, ScheduleEntry } from './residents';
 import type { Simulation } from './simulation';
@@ -21,8 +21,9 @@ export const COMMUTE = {
   ride: 20,
 } as const;
 
-/** Второй «я» сквозного жителя в другом районе. Не в самом жителе: связь не идёт в сохранение и JSON */
+/** Второй «я» сквозного жителя в другом районе. Сами объекты жителей не ссылаются друг на друга в JSON. */
 const twins = new WeakMap<Resident, Resident>();
+export type CommuterIds = [homeId: number, workId: number];
 
 /** Сколько ещё ждать в метро, если второй «я» почему-то так и не спустился (минут после начала занятия) */
 const HOLD_MAX = 180;
@@ -53,8 +54,9 @@ export function commuterPairs(main: Simulation, branch: Simulation): [Resident, 
 }
 
 /** Сделать пары одними людьми: имя, любимое и характер — как у жителя Кленовой; отметить, где второй район */
-export function linkCommuters(main: Simulation, branch: Simulation): [Resident, Resident][] {
-  const pairs = commuterPairs(main, branch);
+export function linkCommuters(main: Simulation, branch: Simulation, ids?: CommuterIds[]): [Resident, Resident][] {
+  const saved = ids?.map(([a, b]): [Resident, Resident] => [main.residents[a], branch.residents[b]]);
+  const pairs = saved?.every(([a, b]) => a && b) ? saved : commuterPairs(main, branch);
   for (const [a, b] of pairs) {
     b.name = a.name;
     b.favorites = { ...a.favorites };

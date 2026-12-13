@@ -81,11 +81,32 @@ describe('Сквозные жители', () => {
   it('после загрузки пары те же', () => {
     const c = city();
     const names = commuterPairs(c.main, c.branch!).map(([a]) => a.name);
-    const back = City.restore(JSON.parse(JSON.stringify(c.serialize())))!;
+    const legacy = c.serialize();
+    delete legacy.commuters;
+    const back = City.restore(JSON.parse(JSON.stringify(legacy)))!;
     const pairs = commuterPairs(back.main, back.branch!);
     expect(pairs.map(([a]) => a.name)).toEqual(names);
     for (const [a, b] of pairs) expect(b.name).toBe(a.name);
   }, 60_000);
+
+  it('сменивший работу после открытия квартала не вытесняет сквозного жителя при загрузке', () => {
+    const c = city();
+    const branch = c.branch!;
+    const pairs = commuterPairs(c.main, branch);
+    const lastHomeId = pairs.at(-1)![0].id;
+    const local = c.main.residents.find((r) => r.id < lastHomeId && r.kind === 'office' && r.homeId !== 'metro' && r.workId !== 'metro')!;
+    c.main.applyJob(local, 'metro', c.main.today);
+    c.main.regroup();
+    // Список кандидатов изменился, но существующие связи должны сохраниться.
+    expect(commuterPairs(c.main, branch).some(([home]) => home === local)).toBe(true);
+
+    const back = City.restore(JSON.parse(JSON.stringify(c.serialize())))!;
+    expect(back.main.residents[local.id].commute).toBeUndefined();
+    for (const [home, work] of pairs) {
+      expect(back.main.residents[home.id].commute).toBe('delovoy');
+      expect(back.branch!.residents[work.id].name).toBe(back.main.residents[home.id].name);
+    }
+  });
 
   it('город на одной карте: сквозной житель не ходит по обоим районам сразу', () => {
     const c = city();
