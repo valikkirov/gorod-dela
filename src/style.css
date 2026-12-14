@@ -4487,3 +4487,21 @@ a.foot-tile:hover {
   width: auto;
   white-space: nowrap;
 }
+
+/* Визуальный водяной знак только для отдельной VK QA-сборки.
+   Не принимает клики и не меняет верстку рабочего интерфейса. */
+html.vk-qa body::after {
+  content: 'VK QA · тестовая версия';
+  position: fixed;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: 8px;
+  z-index: 9999;
+  background: #663322;
+  color: #fff3da;
+  font: 700 11px/1.3 Inter, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  padding: 5px 8px;
+  border-radius: 6px;
+  pointer-events: none;
+  opacity: 0.85;
+}
