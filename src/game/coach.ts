@@ -163,7 +163,7 @@ const STEPS: Step[] = [
   {
     id: 'report',
     text: () => tr`<b>День завершён.</b> В отчёте видно, сколько заработано и почему люди не купили. Дальше ты решаешь сам.`, 
-    target: () => q('#panel .result-block') ?? q('#panel'),
+    target: () => q('#panel .result') ?? q('#panel'),
     enter: (c) => {
       c.showReport();
       c.openDrawer();
