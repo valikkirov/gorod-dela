@@ -640,7 +640,8 @@ export class Hud {
 
   select(r: Resident | null): void {
     this.selected = r;
-    if (r && this.sim.cafe.opened) this.sim.markStep('resident');
+    // Увидел жителя ещё до открытия бизнеса — это уже первый шаг игрока.
+    if (r && this.sim === this.city.main) this.sim.markStep('resident');
     if (r) this.selectedPlace = null;
     this.view = r ? 'resident' : 'cafe';
     this.render(true);
