@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { City } from '../src/sim/city';
 import { CALENDAR, isStudyBreak, monthOf, seasonOf, VERANDA } from '../src/sim/calendar';
-import { MINUTES_PER_DAY } from '../src/sim/clock';
+import { hm, MINUTES_PER_DAY } from '../src/sim/clock';
 import { card } from '../src/sim/events';
+import { currentEntry } from '../src/sim/residents';
 import { Simulation } from '../src/sim/simulation';
 
 const DAY = MINUTES_PER_DAY;
@@ -100,6 +101,26 @@ describe('Календарь сезонов: игровой год', () => {
     expect(b.orgs.institute!.deal!.left).toBe(left);
     expect(b.residents.filter((r) => r.activity === 'study').length).toBe(0);
   }, 300_000);
+
+  it('замена учёбы прогулкой срабатывает один раз и восстанавливается из сохранения', () => {
+    const s = new Simulation(4, 21 * DAY + hm(6), 'delovoy');
+    const student = s.residents.find((r) => r.kind === 'student')!;
+    const study = student.weekday.find((entry) => entry.activity === 'study')!;
+    s.advance(study.start - s.minute + 1);
+
+    const entry = currentEntry(student.schedule, s.minute);
+    expect(entry).toMatchObject({ placeId: 'park', activity: 'walk' });
+    expect(student.entry).toBe(entry);
+    s.advance(1);
+    expect(student.entry).toBe(entry);
+    s.applyDaySchedules();
+    expect(currentEntry(student.schedule, s.minute)).toBe(entry);
+
+    const restored = Simulation.restore(JSON.parse(JSON.stringify(s.serialize())))!;
+    const sameStudent = restored.residents[student.id];
+    expect(sameStudent.entry).toBe(currentEntry(sameStudent.schedule, restored.minute));
+    expect(sameStudent.path).toEqual(student.path);
+  });
 
   it('в новогодние праздники — зима, что бы ни показывал игровой год: веранда сложена, летнего меню нет', () => {
     const s = new Simulation(4);

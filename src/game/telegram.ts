@@ -3,6 +3,7 @@
 // Скрипт Telegram подгружается только там: на сайте ничего не меняется.
 
 interface TgWebApp {
+  initData?: string;
   ready(): void;
   expand(): void;
   disableVerticalSwipes?: () => void;
@@ -28,15 +29,16 @@ export const isTelegram = (): boolean => launchedInTelegram;
 
 /** Данные запуска Mini App (подписаны Telegram) — для входа в аккаунт без кнопок */
 const initData = typeof location !== 'undefined' ? new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') : null;
-export const telegramInitData = (): string | null => initData;
+export const telegramInitData = (): string | null => initData || (typeof window !== 'undefined' ? window.Telegram?.WebApp?.initData : '') || null;
 
 const webApp = (): TgWebApp | undefined => window.Telegram?.WebApp;
+let initializing: Promise<void> | undefined;
 
 /** Подключить Telegram: развернуть на весь экран, убрать «смахнуть вниз — закрыть» (мешает тянуть карту), цвета шапки */
 export function initTelegram(): Promise<void> {
   if (!launchedInTelegram) return Promise.resolve();
-  document.documentElement.classList.add('in-telegram');
-  return new Promise((resolve) => {
+  initializing ??= new Promise((resolve) => {
+    document.documentElement.classList.add('in-telegram');
     const s = document.createElement('script');
     s.src = 'https://telegram.org/js/telegram-web-app.js';
     s.onload = () => {
@@ -59,6 +61,7 @@ export function initTelegram(): Promise<void> {
     s.onerror = () => resolve();
     document.head.append(s);
   });
+  return initializing;
 }
 
 /** Открыть ссылку: внутри Telegram — его средствами (t.me — без выхода из приложения) */

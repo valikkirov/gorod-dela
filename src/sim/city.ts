@@ -2,7 +2,7 @@
 // время идёт в ногу. Деловой квартал открывается, когда первая точка встала на ноги.
 import { SAVE_VERSION, Simulation, STEP, type SaveData } from './simulation';
 import { hm, MINUTES_PER_DAY } from './clock';
-import { linkCommuters, syncCommuters } from './commute';
+import { linkCommuters, syncCommuters, type CommuterIds } from './commute';
 import { uniqueNames } from './residents';
 import { placeCitizens } from './citizens';
 import { PREMISES } from './economy';
@@ -28,6 +28,8 @@ export interface CitySave {
   extras?: SaveData[];
   /** Фонариков на гирлянде дружбы: друзья, открывшие заведение по ссылке игрока (нет — 0) */
   friends?: number;
+  /** Пары жителей двух районов, созданные при открытии квартала */
+  commuters?: CommuterIds[];
 }
 
 export interface UnlockProgress {
@@ -54,11 +56,12 @@ export class City {
   constructor(
     readonly main: Simulation,
     public branch: Simulation | null = null,
+    commuters?: CommuterIds[],
   ) {
     // Один город — без тёзок: на одной карте две «Веры Ивановой» выглядят как ошибка
     uniqueNames(main.residents, new Set());
     placeCitizens(main.residents, main.district);
-    if (branch) this.linkBranch(branch);
+    if (branch) this.linkBranch(branch, commuters);
   }
 
   /** Пекарня на Садовой: открывается вместе с деловым кварталом, нужна своя точка на Кленовой */
@@ -102,9 +105,9 @@ export class City {
     return p;
   }
 
-  private linkBranch(branch: Simulation): void {
+  private linkBranch(branch: Simulation, commuters?: CommuterIds[]): void {
     branch.link(this.main);
-    this.commuters = linkCommuters(this.main, branch);
+    this.commuters = linkCommuters(this.main, branch, commuters);
     // Сквозные — те же люди, что на Кленовой: имя одно на двоих. Остальным в квартале — свои имена
     const used = new Set(this.main.residents.map((r) => r.name));
     uniqueNames(
@@ -196,6 +199,7 @@ export class City {
       carry: this.carry,
       extras: this.extras.map((p) => p.serialize()),
       friends: this.friends,
+      commuters: this.branch ? this.commuters.map(([home, work]) => [home.id, work.id]) : undefined,
     };
   }
 
@@ -208,7 +212,7 @@ export class City {
     const main = Simulation.restore(d.main);
     if (!main) return null;
     const branch = d.branch && d.branch.version === SAVE_VERSION ? Simulation.restore(d.branch) : null;
-    const city = new City(main, branch);
+    const city = new City(main, branch, d.commuters);
     city.unlocked = d.unlocked || branch !== null;
     city.carry = d.carry ?? 0;
     for (const e of d.extras ?? []) {
@@ -217,6 +221,8 @@ export class City {
       p.attachTo(main);
       city.extras.push(p);
     }
+    // Расписания бариста гостевых точек появляются только после привязки этих точек к району.
+    if (city.extras.some((p) => p.cafe.staff.some((b) => b.residentId !== undefined))) main.restoreResidentEntries(d.main.residents);
     city.setFriends(d.friends ?? 0);
     return city;
   }

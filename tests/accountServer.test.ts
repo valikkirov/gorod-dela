@@ -11,12 +11,20 @@ const require = createRequire(import.meta.url);
 const api = require('../server/account/index.js');
 
 const store = new Map<string, string>();
+const etag = (value: string) => `"${crypto.createHash('sha256').update(value).digest('hex')}"`;
 beforeAll(() => {
-  vi.stubGlobal('fetch', async (url: string, init: { method: string; body?: string }) => {
+  vi.stubGlobal('fetch', async (url: string, init: { method: string; body?: string; headers?: HeadersInit }) => {
     const key = url.split('/').slice(4).join('/');
-    if (init.method === 'GET') return store.has(key) ? new Response(store.get(key)) : new Response('', { status: 404 });
-    if (init.method === 'PUT') store.set(key, init.body ?? '');
-    if (init.method === 'DELETE') store.delete(key);
+    const old = store.get(key);
+    const headers = new Headers(init.headers);
+    if (init.method === 'GET') return old === undefined ? new Response('', { status: 404 }) : new Response(old, { headers: { etag: etag(old) } });
+    if (init.method === 'PUT') {
+      const match = headers.get('if-match');
+      if ((match && (old === undefined || etag(old) !== match)) || (headers.get('if-none-match') === '*' && old !== undefined)) {
+        return new Response('', { status: 412 });
+      }
+      store.set(key, init.body ?? '');
+    }
     return new Response('');
   });
 });
@@ -72,14 +80,55 @@ describe('Сервер аккаунтов', () => {
     // Более старое сохранение не затирает новое
     expect((await call('PUT', 'save', { save: 'old', savedAt: 50, day: 4 }, b.token)).statusCode).toBe(409);
     // Новый день — прошлое сохранение остаётся копией
-    await call('PUT', 'save', { save: 'new', savedAt: 200, day: 6 }, b.token);
+    expect((await call('PUT', 'save', { save: 'new', savedAt: 200, day: 6 }, b.token)).statusCode).toBe(200);
+    expect(JSON.parse((await call('GET', 'save-v2', undefined, b.token)).body)).toMatchObject({ save: 'new' });
+    expect((await call('PUT', 'save', { save: 'stale-pr-client', savedAt: 300, baseSavedAt: 100 }, b.token)).statusCode).toBe(409);
+    expect((await call('DELETE', 'save', undefined, b.token)).statusCode).toBe(200);
+    expect((await call('GET', 'save', undefined, b.token)).statusCode).toBe(404);
     expect([...store.keys()].some((k) => k.endsWith('.prev.json'))).toBe(true);
   });
 
   it('без сессии или с поддельной — отказ', async () => {
     expect((await call('GET', 'save')).statusCode).toBe(401);
-    const forged = api.sign({ a: 'x', exp: Date.now() + 1000 }).replace(/.$/, 'A');
+    const signed = api.sign({ a: 'x', exp: Date.now() + 60_000 });
+    const forged = signed.slice(0, -1) + (signed.endsWith('A') ? 'Q' : 'A');
     expect((await call('GET', 'save', undefined, forged)).statusCode).toBe(401);
+  });
+
+  it('проверяет прочитанную версию перед записью и сбросом облачной игры', async () => {
+    const { token } = JSON.parse((await call('POST', 'auth', { initData: initData({ id: 88, first_name: 'Тест' }) })).body);
+    expect((await call('PUT', 'save-v2', { save: 'first', savedAt: 100, baseSavedAt: null }, token)).statusCode).toBe(200);
+    expect((await call('PUT', 'save-v2', { save: 'newer', savedAt: 200, baseSavedAt: 100 }, token)).statusCode).toBe(200);
+    expect((await call('PUT', 'save-v2', { save: 'stale', savedAt: 300, baseSavedAt: 100 }, token)).statusCode).toBe(409);
+    expect((await call('PUT', 'save-v2', { save: 'empty', savedAt: 400, baseSavedAt: null }, token)).statusCode).toBe(409);
+    expect((await call('DELETE', 'save-v2', { baseSavedAt: 100 }, token)).statusCode).toBe(409);
+    expect(JSON.parse((await call('GET', 'save-v2', undefined, token)).body)).toMatchObject({ save: 'newer', savedAt: 200 });
+    expect((await call('DELETE', 'save-v2', { baseSavedAt: 200 }, token)).statusCode).toBe(200);
+    const empty = await call('GET', 'save-v2', undefined, token);
+    expect([empty.statusCode, JSON.parse(empty.body)]).toEqual([404, { error: 'none' }]);
+    expect((await call('PUT', 'save-v2', { save: 'restart', savedAt: 500, baseSavedAt: null }, token)).statusCode).toBe(200);
+  });
+
+  it('v2 не позволяет записать или удалить игру без версии', async () => {
+    const token = api.sign({ a: 'required-base', exp: Date.now() + 60_000 });
+    expect((await call('PUT', 'save', { save: 'existing', savedAt: 100 }, token)).statusCode).toBe(200);
+    expect((await call('PUT', 'save-v2', { save: 'unguarded', savedAt: 200 }, token)).statusCode).toBe(400);
+    expect((await call('DELETE', 'save-v2', undefined, token)).statusCode).toBe(400);
+    expect((await call('DELETE', 'save-v2', { baseSavedAt: '100' }, token)).statusCode).toBe(400);
+    expect(JSON.parse((await call('GET', 'save', undefined, token)).body)).toMatchObject({ save: 'existing' });
+  });
+
+  it('только одна из двух параллельных записей одной версии меняет облачную игру', async () => {
+    const token = api.sign({ a: 'parallel-test', exp: Date.now() + 60_000 });
+    expect((await call('PUT', 'save-v2', { save: 'initial', savedAt: 100, baseSavedAt: null }, token)).statusCode).toBe(200);
+    const edits = [
+      { save: 'from-first', savedAt: 200, baseSavedAt: 100 },
+      { save: 'from-second', savedAt: 300, baseSavedAt: 100 },
+    ];
+    const results = await Promise.all(edits.map((edit) => call('PUT', 'save-v2', edit, token)));
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    const winner = edits[results.findIndex((r) => r.statusCode === 200)];
+    expect(JSON.parse((await call('GET', 'save', undefined, token)).body)).toMatchObject({ save: winner.save, savedAt: winner.savedAt });
   });
 
   it('приглашения: друг засчитывается один раз, не больше пяти, без входа', async () => {

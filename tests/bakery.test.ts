@@ -89,6 +89,26 @@ describe('Пекарня на Садовой', () => {
     expect(back.bakery!.reports.length).toBe(c.bakery!.reports.length);
     expect(back.bakery!.reports.at(-1)!.guests).toBeGreaterThan(0);
   }, 120_000);
+
+  it('сохранение посреди смены восстанавливает текущее занятие бариста пекарни', () => {
+    const c = new City(new Simulation(5));
+    c.main.openCafe('cafe');
+    c.openDistrict();
+    const b = c.openBakery()!;
+    const { residentId } = b.staffCandidates()[0];
+    expect(b.hireCandidate('shift', residentId)).toBe(true);
+    const r = c.main.residents[residentId];
+    const shift = r.schedule.find((entry) => entry.placeId === b.shopId)!;
+    c.advance(shift.start - c.main.minute + 4);
+    expect(r.entry).toBe(shift);
+
+    const back = City.restore(JSON.parse(JSON.stringify(c.serialize())))!;
+    const restored = back.main.residents[residentId];
+    expect(restored.entry).toEqual(shift);
+    expect(restored.schedule).toContain(restored.entry);
+    back.advance(1);
+    expect(restored.entry.placeId).toBe(b.shopId);
+  });
 });
 
 describe('Производство пекарни', () => {

@@ -7,13 +7,13 @@ import { FRIENDS } from '../sim/interior';
 import { L } from '../sim/i18n';
 import { ACCOUNT_API } from './account';
 import { goal, goalOnce, visitor } from './metrika';
-import { PLATFORM } from './platform';
+import { CLOUD_SAVES, PLATFORM } from './platform';
 import { isTelegram } from './telegram';
 
 const INVITED = 'gorod-dela:invited';
 const SITE = 'https://www.gorod-dela.ru';
 
-export const invitesOn = (): boolean => !!ACCOUNT_API && (PLATFORM === 'web' || PLATFORM === 'vk');
+export const invitesOn = (): boolean => CLOUD_SAVES && !!ACCOUNT_API && (PLATFORM === 'web' || PLATFORM === 'vk');
 
 const read = (k: string): string | null => {
   try {
@@ -70,8 +70,9 @@ export async function sendInvite(): Promise<InviteResult> {
 
 /** Друг открыл первое заведение: засчитать его тому, кто позвал, и выдать фонарик-подарок */
 export function friendOpened(city: City): void {
+  if (!invitesOn()) return;
   const ref = visitor().source.ref;
-  if (!invitesOn() || !ref || wasInvited()) return;
+  if (!ref || wasInvited()) return;
   try {
     localStorage.setItem(INVITED, '1');
   } catch {

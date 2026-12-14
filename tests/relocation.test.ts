@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MINUTES_PER_DAY } from '../src/sim/clock';
+import { hm, MINUTES_PER_DAY } from '../src/sim/clock';
 import { PREMISES } from '../src/sim/economy';
+import type { Visit } from '../src/sim/residents';
 import { Simulation } from '../src/sim/simulation';
 import { SLOT } from '../src/sim/slot';
 
@@ -40,6 +41,37 @@ describe('Переезд в свободное помещение', () => {
     const t = opened();
     t.newcomer = { placeId: t.slotPlace!, kind: 'trendy', openedDay: t.today } as never;
     expect(t.moveCost).toBeNull();
+  });
+
+  it('при переезде гости уходят по своим делам, а бариста в тот же день работает по новому адресу', () => {
+    const s = new Simulation(7, hm(10));
+    expect(s.openCafe('cafe')).toBe(true);
+    s.cash = 100_000;
+    const oldAddress = s.shopId;
+    const staff = s.staffCandidates()[0];
+    expect(s.hireCandidate('shift', staff.residentId)).toBe(true);
+    const barista = s.residents[staff.residentId];
+    expect(barista.schedule.some((entry) => entry.placeId === oldAddress)).toBe(true);
+
+    const stages: Visit['stage'][] = ['going', 'queued', 'dining'];
+    const guests = s.residents.filter((r) => r.id !== barista.id).slice(0, stages.length);
+    for (const [i, stage] of stages.entries()) {
+      const r = guests[i];
+      r.placeId = oldAddress;
+      r.walking = stage === 'going';
+      r.visit = { want: { kind: 'coffee', mode: 'replace', dwell: 30 }, itemId: 'latte', stage, since: s.time, until: s.time + 30 };
+      if (stage === 'queued') s.cafe.join(r.id, r.visit.itemId);
+    }
+
+    expect(s.moveShop()).toBe(true);
+    expect(s.cafe.busy).toBe(0);
+    for (const r of guests) {
+      expect(r.visit).toBeNull();
+      expect(r.placeId).toBe(r.entry.placeId);
+      expect(r.placeId).not.toBe(oldAddress);
+    }
+    expect(barista.schedule.some((entry) => entry.placeId === s.shopId)).toBe(true);
+    expect(barista.schedule.some((entry) => entry.placeId === oldAddress)).toBe(false);
   });
 
   it('новый адрес переживает сохранение, слухов о помещении больше нет', () => {

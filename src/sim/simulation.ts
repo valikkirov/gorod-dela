@@ -8,7 +8,7 @@ import { dayNumber, formatClock, hm, isWeekend, MINUTES_PER_DAY, minuteOfDay, we
 import { evaluate, rejectReason, rollWant, type Offer, type Want } from './demand';
 import { ECONOMY, EQUIPMENT, formatMoney, PREMISES, type EquipmentId, type PremisesId } from './economy';
 import { rateVisit, remember, type Memory } from './character';
-import { bornResident, currentEntry, generateResidents, isFemale, jobSchedules, SADOVAYA_HOMES, type Resident, type ResidentKind, type ScheduleEntry } from './residents';
+import { bornResident, currentEntry, generateResidents, isFemale, jobSchedules, localizeResidentName, SADOVAYA_HOMES, uniqueNames, type Resident, type ResidentKind, type ScheduleEntry } from './residents';
 import { daySeed, TURNOVER, WORD } from './word';
 import { ballotFor, civicBoost, MAYOR, newCivic, PROJECTS, tally, winner, type CivicState, type ProjectId, type Tally } from './mayor';
 import { MARKETING, Marketing, type AwareSource, type HappyHours } from './marketing';
@@ -141,7 +141,7 @@ export interface SaveData {
     /** Сарафан и смена жителей (word.ts) */
     wary?: number;
     born?: number;
-    /** Имя приезжего (без тёзок на улице подбирается при въезде) */
+    /** Имя приезжего или жителя, которому уже подобрали имя без тёзок */
     name?: string;
     settled?: string;
     job?: Resident['job'];
@@ -285,6 +285,7 @@ export class Simulation {
   groups: Group[];
   private readonly groupOf = new Map<number, Group>();
   private groupDay: Record<number, GroupDay> = {};
+  private readonly studyBreakEntries = new WeakMap<ScheduleEntry, ScheduleEntry>();
   /**
    * Несколько точек в одном районе: главная (хозяин) ведёт жителей — их день, маршруты, желания —
    * и решает, к какой из точек игрока идти. Гостевая точка (пекарня на Садовой) — своя касса дня, склад, меню
@@ -555,7 +556,7 @@ export class Simulation {
           memory: r.memory,
           wary: r.wary || undefined,
           born: r.born,
-          name: r.born !== undefined ? r.name : undefined,
+          name: !r.honorary && (r.born !== undefined || r.renamed) ? r.name : undefined,
           settled: r.settled,
           job: r.job,
         };
@@ -601,8 +602,6 @@ export class Simulation {
     sim.production = d.production ? Production.load(d.production) : null;
     // Сохранение до производства: план из того, сколько пекли на полку
     if (!sim.production && sim.cafe.opened && sim.cafe.premisesId === 'bakery') sim.startProduction(sim.cafe.stock.keep.oven);
-    sim.groupDay = { ...(d.groupDay ?? {}) };
-    sim.groupWas = { ...(d.groupWas ?? {}) };
     sim.officeOrders = d.officeOrders ?? 0;
     sim.contractBan = d.contractBan ?? 0;
     sim.orgs = structuredClone(d.orgs ?? {});
@@ -624,21 +623,26 @@ export class Simulation {
       if (s.born !== undefined) {
         const fresh = bornResident(sim.seed, sim.district, i, s.born);
         if (fresh && fresh.kind === r.kind) sim.takeIdentity(r, fresh);
-        if (s.name) r.name = s.name;
         r.born = s.born;
+      }
+      const name = s.name && localizeResidentName(s.name);
+      if (name) {
+        r.name = name;
+        r.renamed = s.born === undefined;
       }
       if (s.settled) sim.settle(r, s.settled);
       if (s.job) sim.applyJob(r, s.job.workId, s.job.day);
     });
     if (d.residents.some((s) => s.born !== undefined || s.job)) sim.regroup();
+    sim.groupDay = { ...(d.groupDay ?? {}) };
+    sim.groupWas = { ...(d.groupWas ?? {}) };
     sim.applyDaySchedules();
+    sim.restoreResidentEntries(d.residents);
     d.residents.forEach((s, i) => {
       const r = sim.residents[i];
-      const list = s.entry[0] === 2 ? r.schedule : s.entry[0] ? r.weekend : r.weekday;
       Object.assign(r, {
         pos: s.pos,
         placeId: s.placeId,
-        entry: list[s.entry[1]] ?? r.schedule[0],
         visit: s.visit,
         rivalVisit: s.rivalVisit ?? null,
         tie: s.tie,
@@ -669,6 +673,21 @@ export class Simulation {
       }
     }
     return sim;
+  }
+
+  /** Привязать сохранённые занятия к восстановленному расписанию района. */
+  restoreResidentEntries(saved: SaveData['residents']): void {
+    saved.forEach((s, i) => {
+      const r = this.residents[i];
+      const [schedule, index] = s.entry;
+      const list = schedule === 2 ? r.schedule : schedule ? r.weekend : r.weekday;
+      if (list[index]) {
+        r.entry = list[index];
+      } else {
+        const now = currentEntry(r.schedule, this.minute);
+        r.entry = now.activity === s.activity ? now : r.schedule[0];
+      }
+    });
   }
 
   // ——— Команды игрока ———
@@ -1047,18 +1066,23 @@ export class Simulation {
     const cost = this.moveCost;
     const place = this.slotPlace;
     if (cost === null || !place || this.cash < cost) return false;
-    const from = this.at(this.shopId).name;
+    const oldAddress = this.shopId;
+    const from = this.at(oldAddress).name;
     this.cash -= cost;
     this.cafe.today.invested = (this.cafe.today.invested ?? 0) + cost;
     if (this.lease?.owned) this.cash += Math.round(this.lease.owned.price * BUYOUT.resale);
+    for (const r of this.residents) {
+      if (r.visit && this.pointOf(r) === this) this.dropVisit(r, 'closed');
+      else if (!r.visit && r.placeId === oldAddress && r.entry.placeId !== oldAddress) this.goTo(r, r.entry.placeId);
+    }
     this.site = place;
     this.lease = newLease(SLOT.rent[this.district], this.day);
     this.cafe.leaseRent = this.lease.rent;
     this.cafe.holdRent = 0;
     this.slot = { state: 'moved', kind: this.slot?.kind ?? 'patisserie' };
+    if (this.pendingEvent?.id === 'rumor' || this.pendingEvent?.id === 'lease-renew') this.pendingEvent = null;
     for (const r of this.residents) if (r.aware && r.loyalty > 0) r.loyalty *= 1 - SLOT.moveLoyaltyLoss;
-    // Кто сейчас внутри или идёт — дойдёт уже до нового адреса в следующий раз
-    for (const r of this.residents) if (r.visit && r.visit.stage === 'going') r.visit = null;
+    this.applyDaySchedules();
     this.note('move', L('Адрес'), from, this.at(place).name);
     return true;
   }
@@ -1146,8 +1170,6 @@ export class Simulation {
   // ——— Жители и кафе ———
 
   private onTransition(r: Resident, entry: ScheduleEntry): void {
-    // Каникулы: вместо учёбы — гулять (студенты летом в институт не ходят)
-    if (entry.activity === 'study' && isStudyBreak(this.day)) entry = { ...entry, activity: 'walk', placeId: 'park' };
     const prev = r.entry;
     r.entry = entry;
     r.activity = entry.activity;
@@ -3062,7 +3084,7 @@ export class Simulation {
     if (this.day < TURNOVER.fromDay) return;
     const rng = new Rng(daySeed(this.seed, this.day, this.district === 'delovoy' ? 2 : 1));
     const keep = this.keepIds();
-    const free = (r: Resident) => !keep.has(r.id) && !r.commute && !r.visit && !r.rivalVisit && !r.walking && r.placeId === r.homeId;
+    const free = (r: Resident) => !keep.has(r.id) && !r.honorary && !r.commute && !r.visit && !r.rivalVisit && !r.walking && r.placeId === r.homeId;
     const t = this.cafe.today;
     const before = (t.movedIn ?? 0) + (t.jobChanged ?? 0);
     try {
@@ -3088,6 +3110,7 @@ export class Simulation {
         const alt = bornResident(this.seed, this.district, r.id, this.day + 1000 * k);
         if (alt) r.name = alt.name;
       }
+      if (taken.has(r.name)) uniqueNames([r], taken);
       // Офисный новичок занимает новый офис района (БЦ «Восток») и селится здесь же
       const office = r.kind === 'office' ? this.newOffice() : null;
       const homes = DISTRICTS[this.district].places.filter((p) => p.kind === 'home');
@@ -3108,8 +3131,6 @@ export class Simulation {
         lastVisit: 0,
         tie: undefined,
         wary: 0,
-        job: r.job?.day === this.day ? r.job : undefined,
-        settled: r.settled && r.job?.day === this.day ? r.settled : undefined,
         born: this.day,
         placeId: r.homeId,
         pos: this.spotIn(this.at(r.homeId)),
@@ -3214,8 +3235,11 @@ export class Simulation {
   /** Новый житель на месте уехавшего: имя, дом, работа, вкус, характер */
   takeIdentity(r: Resident, fresh: Resident): void {
     r.name = fresh.name;
+    r.renamed = undefined;
     r.homeId = fresh.homeId;
+    r.settled = undefined;
     r.workId = fresh.workId;
+    r.job = undefined;
     r.weekday = fresh.weekday;
     r.weekend = fresh.weekend;
     r.schedule = fresh.weekday;
@@ -3244,6 +3268,22 @@ export class Simulation {
     for (const r of this.residents) r.schedule = weekend ? r.weekend : r.weekday;
     if (this.cafe.weekday === FRIENDS.weekday) this.fridayPlans();
     this.staffRoutines();
+    // Каникулы меняют само расписание: прогулка остаётся тем же занятием до следующего перехода.
+    if (isStudyBreak(this.day)) {
+      for (const r of this.residents) {
+        if (r.schedule.some((entry) => entry.activity === 'study')) {
+          r.schedule = r.schedule.map((entry) => {
+            if (entry.activity !== 'study') return entry;
+            let walk = this.studyBreakEntries.get(entry);
+            if (!walk) {
+              walk = { ...entry, activity: 'walk', placeId: 'park' };
+              this.studyBreakEntries.set(entry, walk);
+            }
+            return walk;
+          });
+        }
+      }
+    }
   }
 
   /**

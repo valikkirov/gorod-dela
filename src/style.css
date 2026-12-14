@@ -49,6 +49,31 @@ body {
   font-size: 15px;
 }
 
+#save-notice:not([hidden]) {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 12px;
+  border-bottom: 1px solid #ddbd77;
+  background: #fff3d4;
+  color: #58370e;
+  font-size: calc(13px * var(--ui));
+}
+
+#save-notice-menu {
+  min-height: 36px;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 #clock {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -203,6 +228,15 @@ body {
     display: grid;
     grid-template-columns: 1fr minmax(calc(380px * var(--ui)), calc(440px * var(--ui)));
     grid-template-rows: auto 1fr;
+  }
+
+  #app:has(#save-notice:not([hidden])) {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  #save-notice {
+    grid-column: 1 / -1;
+    border-radius: 10px;
   }
 
   #topbar {
@@ -4167,6 +4201,10 @@ a.foot-tile:hover {
   display: none;
 }
 
+body:has(.menu-overlay) :is(.coach-bubble, .coach-ring) {
+  visibility: hidden;
+}
+
 .coach-bubble small {
   display: block;
   margin-bottom: 2px;
@@ -4349,6 +4387,29 @@ a.foot-tile:hover {
 
 .main-menu .menu-game .foot {
   margin: 4px 0 0;
+}
+
+.temporary-save {
+  margin-bottom: 8px;
+  padding: 10px;
+  border: 1px solid #ddbd77;
+  border-radius: 10px;
+  background: #fff3d4;
+  color: #58370e;
+}
+
+.temporary-save small {
+  display: block;
+  margin-top: 3px;
+}
+
+.temporary-save .hire {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+.temporary-save .hire button {
+  height: auto;
+  min-height: 40px;
 }
 
 .main-menu .big {

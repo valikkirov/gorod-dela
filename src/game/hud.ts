@@ -56,11 +56,11 @@ import { BAKERY, type Simulation } from '../sim/simulation';
 import { BAKES, PRODUCTION, RUNS, type BakeId, type RunId } from '../sim/production';
 import { DISTRICTS, type DistrictId, type Place } from '../sim/world';
 import { UNLOCK, type City } from '../sim/city';
-import { clearSave, exportSave, importSave, saveGame } from './save';
+import { clearSave, exportSave, importSave, isTemporaryGame, loadTemporaryGame, saveGame, switchSave } from './save';
 import { accountName, accountsOn, loginWithTelegram, logout, siteLoginOn } from './account';
 import { isTelegram } from './telegram';
 import { openFeedback } from './feedback';
-import { IS_PORTAL } from './platform';
+import { CLOUD_SAVES, cloudSaveStatus, DEBUG_CITY, IS_PORTAL } from './platform';
 import { friendOpened, invitesOn, sendInvite } from './invite';
 import { FRIENDS } from '../sim/interior';
 
@@ -377,6 +377,7 @@ export class Hud {
   /** Развернуть нижний лист на телефоне — подставляет main */
   onExpand: () => void = () => {};
   private confirmRestart = false;
+  private resetState: 'idle' | 'pending' | 'failed' = 'idle';
   /** Открыт блок «Перенести игру»; transferError — что не так с загруженным файлом */
   private transfer = false;
   private transferError = '';
@@ -452,10 +453,11 @@ export class Hud {
     });
     speeds.append(skip);
     window.addEventListener('keydown', (ev) => {
+      if (document.querySelector('.overlay')) return;
       if (ev.target instanceof HTMLSelectElement || ev.target instanceof HTMLInputElement) return;
       if (ev.code === 'Space') {
         ev.preventDefault();
-        this.setSpeed(this.speed === 0 ? 1 : 0);
+        if (!ev.repeat) this.setSpeed(this.speed === 0 ? this.lastSpeed : 0);
       }
       const n = Number(ev.key);
       if (n >= 1 && n <= 3) this.setSpeed(SPEEDS[n]);
@@ -798,7 +800,8 @@ export class Hud {
     if (name) goalOnce(name, { premises: this.sim.cafe.premisesId });
   }
 
-  private onClick(ev: Event): void {
+  private onClick(ev: Event): void | Promise<void> {
+    if (this.resetState === 'pending') return;
     const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-action]');
     // Нажатие в поле ввода или списке — не действие: пересборка панели сбросила бы набранный текст и курсор
     if (!btn || btn.tagName === 'SELECT' || btn.tagName === 'INPUT' || btn.tagName === 'TEXTAREA') return;
@@ -1261,10 +1264,10 @@ export class Hud {
         this.onDeselect();
         break;
       case 'restart':
-        this.restart();
-        return;
+        return this.restart();
       case 'restart-ask':
         this.confirmRestart = !this.confirmRestart;
+        this.resetState = 'idle';
         break;
       case 'transfer':
         this.transfer = !this.transfer;
@@ -1272,35 +1275,54 @@ export class Hud {
         break;
       case 'save-export':
         goal('save-export', { day: sim.today });
-        exportSave(this.city);
+        exportSave(this.city, isTemporaryGame(saveKeyFor(this.challenge)));
         return;
+      case 'save-open-temporary':
+        switchSave(true, saveKeyFor(this.challenge));
+        return;
+      case 'save-return-main':
+        switchSave(false, saveKeyFor(this.challenge));
+        return;
+      case 'save-export-temporary': {
+        const key = saveKeyFor(this.challenge);
+        const copy = isTemporaryGame(key) ? this.city : loadTemporaryGame(key);
+        if (copy && !IS_PORTAL) exportSave(copy, true);
+        return;
+      }
       case 'account-login':
         goal('account-login', { day: sim.today });
         loginWithTelegram();
         return;
       case 'account-logout':
+        saveGame(this.city, saveKeyFor(this.challenge), true);
         logout();
-        break;
+        location.reload();
+        return;
     }
     this.render(true);
   }
 
-  private onChange(ev: Event): void {
+  private async onChange(ev: Event): Promise<void> {
+    if (this.resetState === 'pending') return;
     this.firstDecision((ev.target as HTMLElement).dataset?.action);
     const el = ev.target as HTMLSelectElement;
     const cafe = this.sim.cafe;
     if (el.dataset.action === 'save-import') {
       const file = (el as unknown as HTMLInputElement).files?.[0];
       if (!file) return;
-      void importSave(file, saveKeyFor(this.challenge)).then((error) => {
-        if (error) {
-          this.transferError = error;
-          this.render(true);
-          return;
-        }
-        goal('save-import');
-        location.reload();
-      });
+      el.value = '';
+      const error = await importSave(file, saveKeyFor(this.challenge), () => window.confirm(
+        cloudSaveStatus() === 'ready'
+          ? L('Заменить основную игру временной копией? Следующее сохранение может обновить облачную копию.')
+          : L('Заменить основную игру временной копией?'),
+      ));
+      if (error) {
+        this.transferError = error;
+        this.render(true);
+        return;
+      }
+      goal('save-import');
+      location.reload();
       return;
     }
     if (el.dataset.action === 'dish-name') {
@@ -1385,12 +1407,19 @@ export class Hud {
   }
 
   /** Новая игра: стереть сохранение и перезапустить */
-  restart(): void {
+  private async restart(): Promise<void> {
+    const key = saveKeyFor(this.challenge);
+    this.resetState = 'pending';
+    this.render(true);
+    if (!(await clearSave(key))) {
+      this.resetState = 'failed';
+      this.confirmRestart = false;
+      this.render(true);
+      return;
+    }
     goal('restart', { day: this.sim.today });
-    window.dispatchEvent(new Event('gorod-dela:reset'));
-    clearSave(saveKeyFor(this.challenge));
     // В Яндекс Играх адрес не трогаем: в нём параметры площадки
-    if (IS_PORTAL) location.reload();
+    if (DEBUG_CITY || IS_PORTAL || isTemporaryGame(key)) location.reload();
     else location.href = this.challenge ? challengeUrl() : location.pathname;
   }
 
@@ -2881,23 +2910,60 @@ export class Hud {
 
   /** Всё про игру (аккаунт, друзья, испытание, Boosty, перенос, «как играть», начать заново) — в главном меню */
   menuBlock(): string {
-    return this.restartLinks();
+    return this.restartStatus() + this.temporarySaveBlock() + this.restartLinks();
   }
 
   /** Нажатие в главном меню на действие панели (data-action) */
-  menuAction(ev: Event): void {
-    this.onClick(ev);
+  menuAction(ev: Event): void | Promise<void> {
+    return this.onClick(ev);
   }
 
-  menuChange(ev: Event): void {
-    this.onChange(ev);
+  menuChange(ev: Event): Promise<void> {
+    return this.onChange(ev);
+  }
+
+  private temporarySaveBlock(): string {
+    const key = saveKeyFor(this.challenge);
+    const active = isTemporaryGame(key);
+    const copy = active ? this.city : loadTemporaryGame(key);
+    if (!copy) return '';
+    const status = cloudSaveStatus();
+    const title = active ? L('Временная игра') : L('Временная копия');
+    const info = active ? L('Эта игра сохраняется отдельно в браузере.') : L('Временную копию можно открыть отдельно от основной игры.');
+    const action = active ? 'save-return-main' : 'save-open-temporary';
+    const check = active && status !== 'ready';
+    const label = check ? L('Проверить подключение') : active ? L('К основной игре') : L('Открыть отдельно');
+    return `<section class="temporary-save">
+      <b>${title} · ${tr`День ${copy.main.today}`}</b>
+      <small>${active && status === 'unavailable' ? L('Облако сейчас недоступно.') + ' ' : ''}${info}</small>
+      <div class="hire">
+        <button class="small" data-action="${action}">${label}</button>
+        ${IS_PORTAL ? '' : `<button class="small ghost" data-action="save-export-temporary">${L('Скачать временную копию')}</button>`}
+      </div>
+    </section>`;
+  }
+
+  private restartStatus(): string {
+    if (this.resetState === 'pending') return `<p role="status">${L('Сброс игры ещё выполняется.')}</p>`;
+    if (this.resetState === 'failed') return `<p role="alert">${L('Сервер не подтвердил сброс. Проверь подключение и перезагрузи игру.')}</p>`;
+    return '';
   }
 
   private restartLinks(): string {
+    if (this.resetState === 'pending') return '';
+    if (DEBUG_CITY && !this.confirmRestart) {
+      return `<div class="links">
+        <button class="link" data-action="tutorial">${L('Как играть')}</button>
+        <button class="link" data-action="restart-ask">${L('Начать заново')}</button>
+      </div>`;
+    }
+    const temporary = isTemporaryGame(saveKeyFor(this.challenge));
     return this.confirmRestart
-      ? tr`<div class="restart"><small>Кафе, деньги и весь прогресс сотрутся.</small>
-          <div class="hire"><button class="small" data-action="restart-ask">Отмена</button>
-          <button class="small danger" data-action="restart">Да, начать заново</button></div></div>`
+      ? `<div class="restart"><small>${temporary
+          ? L('Временная игра начнётся заново. Основная копия сохранится.')
+          : L('Кафе, деньги и весь прогресс сотрутся.')}</small>
+          <div class="hire"><button class="small" data-action="restart-ask">${L('Отмена')}</button>
+          <button class="small danger" data-action="restart">${L('Да, начать заново')}</button></div></div>`
       : IS_PORTAL
         ? this.inviteTile() + tr`<div class="links">
            <button class="link" data-action="tutorial">Как играть</button>
@@ -2911,7 +2977,7 @@ export class Hud {
            <button class="link" data-action="restart-ask">Начать заново</button>
          </div>
          <div class="links">${savedResult() ? tr`<button class="link" data-action="challenge-result">Мой итог испытания</button>` : ''}<button class="link" data-action="normal-game">К обычной игре</button></div>
-         <small class="saved">${accountName() ? tr`Игра сохраняется в этом браузере и в облаке` : tr`Игра сохраняется автоматически в этом браузере`}</small>`
+         <small class="saved">${L('Игра сохраняется автоматически в этом браузере')}</small>`
           : tr`<div class="foot">
          ${this.accountBlock()}
          ${this.inviteTile()}
@@ -2924,7 +2990,7 @@ export class Hud {
            ${this.transfer ? '' : tr`<button class="link" data-action="transfer">Перенести на другое устройство</button>`}
            <button class="link" data-action="restart-ask">Начать заново</button>
          </div>
-         <small class="saved">${accountName() ? tr`Игра сохраняется в этом браузере и в облаке` : tr`Игра сохраняется автоматически в этом браузере`}</small>
+         <small class="saved">${CLOUD_SAVES && !temporary && accountName() ? L('Игра сохраняется в этом браузере и в облаке') : L('Игра сохраняется автоматически в этом браузере')}</small>
          </div>`;
   }
 
@@ -2964,9 +3030,14 @@ export class Hud {
 
   /** Облачное сохранение: вошёл — где хранится и выйти; нет — войти через Telegram (в Mini App вход сам) */
   private accountBlock(): string {
-    if (IS_PORTAL || !accountsOn()) return '';
+    if (IS_PORTAL || !CLOUD_SAVES || !accountsOn()) return '';
     const name = accountName();
     if (name) {
+      if (isTemporaryGame(saveKeyFor(this.challenge))) {
+        return `<div class="foot-tile cloud"><span class="grow"><b>${L('Аккаунт Telegram')}</b><small>${escapeHtml(name)}</small></span>${
+          isTelegram() ? '' : `<button class="link" data-action="account-logout">${L('Выйти')}</button>`
+        }</div>`;
+      }
       return tr`<div class="foot-tile cloud on"><span class="foot-ico">☁️</span><span class="grow"><b>Игра в облаке</b><small>Telegram: ${escapeHtml(name)}. Прогресс не потеряется</small></span>${
         isTelegram() ? '' : tr`<button class="link" data-action="account-logout">Выйти</button>`
       }</div>`;
@@ -3658,8 +3729,9 @@ export class Hud {
     return tr`
       <div class="row head"><b>Банкротство</b><span class="badge neg">День ${last?.day ?? ''}</span></div>
       <p>Касса была в минусе ${ECONOMY.bankruptDays} дня подряд. Кафе закрыто, имущество ушло в счёт долгов.</p>
-      <p>Это не конец: посмотри итоги дней — кто не заходил и почему — и попробуй снова.</p>
-      <button class="primary" data-action="restart">Начать заново</button>`;
+      <p>Это не конец: посмотри итоги дней — кто не заходил и почему — и попробуй снова.</p>`
+      + this.restartStatus()
+      + (this.resetState === 'pending' ? '' : `<button class="primary" data-action="restart">${L('Начать заново')}</button>`);
   }
 
   private residentView(r: Resident): string {

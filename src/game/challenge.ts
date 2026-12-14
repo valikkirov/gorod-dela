@@ -7,6 +7,7 @@ import { MILESTONES } from '../sim/milestones';
 import type { Simulation } from '../sim/simulation';
 import { FEEDBACK_URL } from './feedback';
 import { goal } from './metrika';
+import { IS_PREVIEW } from './platform';
 
 import { L, tr } from '../sim/i18n';
 export interface Challenge {
@@ -20,7 +21,7 @@ export interface Challenge {
 export const CHALLENGE: Challenge = { id: 2, seed: 20261015, days: 14, title: L('Испытание недели №2') };
 
 /** Превью веток лежат в папке preview/ того же сайта: их игры хранятся отдельно и не трогают настоящую */
-export const SAVE_NS = typeof location !== 'undefined' && location.pathname.includes('/preview/') ? 'gorod-dela:preview' : 'gorod-dela';
+const SAVE_NS = IS_PREVIEW ? 'gorod-dela:preview' : 'gorod-dela';
 const RESULT_KEY = `${SAVE_NS}:challenge-${CHALLENGE.id}-result`;
 
 export const isChallenge = (): boolean => new URLSearchParams(location.search).has('challenge');

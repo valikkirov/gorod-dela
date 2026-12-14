@@ -1,4 +1,4 @@
-import { IS_PORTAL, PLATFORM } from './platform';
+import { CLOUD_SAVES, IS_PORTAL, PLATFORM } from './platform';
 import { isTelegram } from './telegram';
 
 // Яндекс Метрика: где тестеры бросают игру и что выбирают. Счётчик «Город дела».
@@ -19,8 +19,9 @@ declare global {
 const LIVE_HOSTS = ['yandexcloud.net', 'gorod-dela.ru', 'selstorage.ru'];
 // Превью веток (/preview/…) — наши проверки, в статистику не идут
 const enabled = (): boolean =>
-  (IS_PORTAL && PLATFORM !== 'crazygames' && !import.meta.env.DEV) ||
-  (!location.pathname.includes('/preview/') && LIVE_HOSTS.some((h) => location.hostname === h || location.hostname.endsWith(`.${h}`)));
+  CLOUD_SAVES && typeof location !== 'undefined' &&
+  ((IS_PORTAL && PLATFORM !== 'crazygames' && !import.meta.env.DEV) ||
+    LIVE_HOSTS.some((h) => location.hostname === h || location.hostname.endsWith(`.${h}`)));
 
 export function initMetrika(): void {
   if (!enabled() || window.ym) return;
@@ -99,6 +100,7 @@ export function visitor(): { days: number; source: Record<string, string>; id: s
 
 /** Цель, которая достигается один раз за игрока (на этом устройстве) */
 export function goalOnce(name: string, params?: Record<string, unknown>): void {
+  if (!enabled()) return;
   const key = `gorod-dela:goal:${name}`;
   try {
     if (localStorage.getItem(key)) return;

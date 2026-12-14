@@ -6,7 +6,7 @@ import type { AwareSource } from './marketing';
 import { UPGRADE_EFFECT, type MilestoneId, type UpgradeId } from './milestones';
 import { dishId, dishKind, dishPrep, isDish, MAX_OWN, validDish, type AddInId, type BaseId } from './dishes';
 import { recipeCost, Stock, type IngredientId, type StockSave } from './stock';
-import type { ResidentKind } from './residents';
+import { localizeResidentName, type ResidentKind } from './residents';
 import type { Weather } from './weather';
 
 import { L, tr } from './i18n';
@@ -563,7 +563,7 @@ export class Cafe {
     this.week = d.week ? d.week.map((h) => (h ? { ...h } : null)) : Array.from({ length: 7 }, () => ({ openAt: d.openAt, closeAt: d.closeAt }));
     // Сохранения до графиков: почасовой работал, пока его не отпустят
     this.staff = d.staff.map((raw) => {
-      const b = raw as Barista & { onDuty?: boolean };
+      const b = { ...raw } as Barista & { onDuty?: boolean };
       if (!b.schedule) {
         const on = b.onDuty !== false;
         b.schedule = { days: new Array<boolean>(7).fill(b.contract === 'shift' || on), from: d.openAt, to: d.closeAt };
@@ -571,6 +571,7 @@ export class Cafe {
         b.shiftActive = true;
       }
       delete b.onDuty;
+      if (b.residentId !== undefined && b.name) b.name = localizeResidentName(b.name) ?? b.name;
       return b;
     });
     this.nextStaffId = d.nextStaffId;
