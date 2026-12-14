@@ -103,7 +103,7 @@ const STEPS: Step[] = [
   },
   {
     id: 'menu',
-    text: () => tr`Теперь у тебя есть своё заведение! Загляни в меню: что продаёшь и почём.`, 
+    text: () => tr`Теперь у тебя есть своё заведение! Загляни в меню: что продаёшь и почём.`,
     target: () => q('#panel .tabs button:nth-child(2)'),
     enter: (c) => c.openDrawer(),
     signal: (n) => n === 'tab:menu',
