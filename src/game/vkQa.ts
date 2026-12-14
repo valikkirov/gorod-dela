@@ -2,7 +2,10 @@
 export const IS_VK_QA = import.meta.env.VITE_PLATFORM === 'vk' && import.meta.env.VITE_VK_QA === '1';
 
 /** LocalStorage на том же origin тоже должен быть изолирован от обычного сайта. */
-export const STORAGE_NS = IS_VK_QA ? 'gorod-dela:vkqa' : 'gorod-dela';
+export function localNamespaceForMode(qa: boolean): string {
+  return qa ? 'gorod-dela:vkqa' : 'gorod-dela';
+}
+export const STORAGE_NS = localNamespaceForMode(IS_VK_QA);
 
 /** VK Bridge хранит данные на уровне appId, а не адреса мини-приложения. */
 export function vkCloudKeys(qa: boolean): {
