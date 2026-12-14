@@ -10,8 +10,9 @@ import { goal, goalOnce } from './metrika';
 import { paceForCoachStep, type CoachPace } from './coachPace';
 import { placeCoachBubble } from './coachLayout';
 import { firstDayResultText, firstSaleText, type FirstSaleFact } from './coachFirstSale';
+import { STORAGE_NS } from './vkQa';
 
-const KEY = 'gorod-dela:coach-done';
+const KEY = `${STORAGE_NS}:coach-done`;
 
 export function coachDone(): boolean {
   try {
