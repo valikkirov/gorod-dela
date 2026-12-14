@@ -235,6 +235,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
 
   const render = () => {
     const s = STEPS[i];
+    bubble.dataset.step = s.id;
     if (s.silent) {
       bubble.hidden = true;
       ring.hidden = true;
@@ -242,7 +243,6 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     }
     const n = shown.indexOf(s);
     bubble.hidden = false;
-    bubble.dataset.step = s.id;
     bubble.innerHTML = `
       ${n >= 0 ? `<small>${tr`Шаг ${n + 1} из ${shown.length}`}</small>` : ''}
       ${paceForCoachStep(s.id) === 'inspect' ? `<small class="coach-time-note">⏸ ${L('Пауза')}</small>` : ''}
