@@ -93,7 +93,7 @@ const STEPS: Step[] = [
   {
     id: 'open',
     text: () => tr`Выбери помещение. Кафе с залом — гости сидят и заказывают больше. Киоск у метро дешевле, только навынос.`,
-    target: () => q('#panel [data-action="open-cafe"][data-item="cafe"]') ?? q('#panel [data-action="open-cafe"]'),
+    target: () => q('#panel .premises-list') ?? q('#panel [data-action="open-cafe"]'),
     enter: (c) => {
       // Из карточки жителя — обратно к помещениям
       q('#panel [data-action="back"]')?.click();
@@ -103,10 +103,10 @@ const STEPS: Step[] = [
   },
   {
     id: 'menu',
-    text: () => tr`Открыто! Загляни в меню: что продаёшь и почём.`,
+    text: () => tr`Теперь у тебя есть своё заведение! Загляни в меню: что продаёшь и почём.`, 
     target: () => q('#panel .tabs button:nth-child(2)'),
     enter: (c) => c.openDrawer(),
-    signal: (n) => n === 'tab:menu' || n === 'tab:stock',
+    signal: (n) => n === 'tab:menu',
   },
   {
     id: 'price',
@@ -115,7 +115,7 @@ const STEPS: Step[] = [
         ? tr`Поменяй цену: дороже — больше денег с гостя, но часть гостей уйдёт.`
         : tr`Нажми на любую позицию меню.`,
     target: () => q('#panel [data-action="price-up"]') ?? q('#panel [data-action="item-toggle"]'),
-    signal: (n) => n === 'price',
+    done: (c) => c.city.main.steps.price !== undefined,
   },
   {
     id: 'speed',
@@ -164,6 +164,8 @@ export function startCoach(c: Ctx): void {
   const shown = STEPS.filter((s) => !s.silent && !s.auto);
 
   const finish = (how: 'done' | 'skip') => {
+    // Убираем подсветку обоих вариантов помещения при завершении/пропуске.
+    document.querySelectorAll('.coach-option').forEach((el) => el.classList.remove('coach-option'));
     cancelAnimationFrame(raf);
     listeners.delete(onSignal);
     document.removeEventListener('click', onClick, true);
@@ -246,6 +248,11 @@ export function startCoach(c: Ctx): void {
   };
 
   const place = (s: Step) => {
+    // Выбор между киоском и кафе: подсвечиваем оба действительных варианта,
+    // а не только кнопку более дорогого кафе.
+    document.querySelectorAll<HTMLButtonElement>('#panel [data-action="open-cafe"]').forEach((button) => {
+      button.classList.toggle('coach-option', s.id === 'open');
+    });
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const el = s.target?.() ?? null;
