@@ -4129,6 +4129,14 @@ a.foot-tile:hover {
 }
 
 /* ——— Обучение в игре: рамка вокруг того, куда нажать, и подсказка рядом ——— */
+/* Во время выбора стартового бизнеса одинаково выделяем и киоск, и кафе. */
+#panel button.coach-option {
+  position: relative;
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(217, 100, 63, 0.13);
+}
+
 .coach-ring {
   position: fixed;
   z-index: 20;
