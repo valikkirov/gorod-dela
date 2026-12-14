@@ -62,6 +62,10 @@ npm run build:crazygames  # → dist-crazygames/ + gorod-dela-crazygames.zip
    Проверка правил через `tests/social/deploy.test.mjs` не вызывает Actions. Для PR автопостинга
    не вызывайте ни deploy, ни preview. Тестовый воркер [запускается отдельно](social-automation-p01.md).
 
+## Согласованное направление автопостинга B1a (14.12.2026)
+
+[ADR 0013](adr/0013-social-serverless-journal.md): GitHub Actions + SQLite + Object Storage, без выделенного сервера; YDB Serverless — условный резерв. [Дорожная карта](social-automation-roadmap.md), [задание](social-automation-b1a-task.md). Разрешён только офлайн-мок; существующие правила выкладки и cron v1 не меняются, рабочий v2 не включён. Не использовать ключи игровых бакетов для маркетингового теста и не считать временную SQLite на runner долговечной без подтверждённого удалённого коммита.
+
 ## Порядок выкладки игры
 
 1. Работа — в ветке `delovoy`; `npm test` и проверка в браузере локально.
