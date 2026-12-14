@@ -23,7 +23,7 @@ describe('обучение: первый реальный покупатель',
     const pos = firstDayResultText(8, 3200, 400);
     const neg = firstDayResultText(5, 800, -250);
     expect(pos).toContain('8');
-    expect(pos).toContain('3200');
+    expect(pos.replace(/\s/g, '')).toContain('3200');
     expect(pos).toContain('+');
     expect(neg).toContain('5');
     expect(neg).toContain('250');
