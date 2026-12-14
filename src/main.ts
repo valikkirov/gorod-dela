@@ -15,6 +15,7 @@ import { StreetScene, type SceneHooks } from './game/StreetScene';
 import { SkyScene } from './game/sky';
 import { autosave, loadGame } from './game/save';
 import { coachDone, coachSignal, resetCoach, startCoach } from './game/coach';
+import { effectiveGameSpeed, type CoachPace } from './game/coachPace';
 import { initMenu, onMenuClosed } from './game/mainMenu';
 import { switchLang } from './game/lang';
 import { Simulation } from './sim/simulation';
@@ -87,6 +88,8 @@ const drawer = new Drawer((css) => scene.setCovered(css));
 /** Сцена района, где точка из панели */
 const sceneOf = (sim: Simulation): StreetScene => (neighbor && sim.district === neighborSim()?.district ? neighbor : scene);
 const neighborSim = (): Simulation | null => city.branch;
+let coachPace: CoachPace = 'play';
+let platformPaused = false;
 const hud = new Hud(
   city,
   () => {
@@ -142,7 +145,7 @@ const hooksFor = (sim: Simulation, host?: StreetScene): SceneHooks => ({
     const point = city.point(district);
     if (point && hud.current.district !== district) hud.show(point);
   },
-  getSpeed: () => hud.speed,
+  getSpeed: () => effectiveGameSpeed(hud.speed, coachPace, platformPaused),
   onSelect: (r) => {
     // Снятие выбора (крестик, «К управлению кафе») приходит от обеих сцен — панель не переключаем
     if (r) focus(sim);
@@ -224,10 +227,9 @@ hud.onLookAt = (district, id) => {
 };
 
 // ——— Площадка: «игра загружена», геймплей идёт или стоит, пауза по просьбе площадки ———
-let platformPaused = false;
 // CrazyGames просит не останавливать геймплей, когда игрок просто ушёл с вкладки
 const syncPlaying = () =>
-  setPlaying(hud.speed > 0 && (PLATFORM === 'crazygames' || !document.hidden) && !platformPaused);
+  setPlaying(effectiveGameSpeed(hud.speed, coachPace, platformPaused) > 0 && (PLATFORM === 'crazygames' || !document.hidden));
 hud.onSpeedChange = syncPlaying;
 document.addEventListener('visibilitychange', syncPlaying);
 let resumeSpeed = 1;
@@ -256,7 +258,22 @@ if (IS_PORTAL) {
 }
 
 // Главное меню: кнопка ☰ над картой; на площадках (ВКонтакте требует стартовое меню) — сразу при запуске
-const coachCtx = { city, speed: () => hud.speed, openDrawer: () => drawer.open(), collapseDrawer: () => drawer.collapse() };
+const coachCtx = {
+  city,
+  speed: () => hud.speed,
+  openDrawer: () => drawer.open(),
+  collapseDrawer: () => drawer.collapse(),
+  setPace: (pace: CoachPace) => {
+    coachPace = pace;
+    document.documentElement.classList.toggle('coach-time-paused', pace === 'inspect');
+    // «Промотать до утра» обходит обычный тик симуляции: не даём его вызвать
+    // во время чтения карточки, выбора бизнеса или настройки цены.
+    document.querySelectorAll<HTMLButtonElement>('#speeds .skip').forEach((button) => {
+      button.disabled = pace === 'inspect';
+    });
+    syncPlaying();
+  },
+};
 initMenu(
   {
     started: () => city.main.cafe.opened || city.main.today > 1,
@@ -267,7 +284,7 @@ initMenu(
     },
     replayTutorial: () => {
       resetCoach();
-      startCoach(coachCtx);
+      startCoach(coachCtx, { replay: true });
     },
     extra: () => hud.menuBlock(),
     action: (ev) => hud.menuAction(ev),
