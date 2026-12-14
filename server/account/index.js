@@ -5,8 +5,8 @@
 // Запросы (?action=…):
 //   POST auth  {initData} из Telegram Mini App или {tg: {...}} из входа на сайте → {token, name}
 //   GET  save  → {save, savedAt, day} или 404
-//   PUT  save  {save, savedAt, day} → {ok}; прежнее сохранение остаётся копией saves/<id>.prev.json
-//   DELETE save → {ok}
+//   PUT  save  {save, savedAt, day, baseSavedAt?} → {ok}; прежнее сохранение остаётся копией saves/<id>.prev.json
+//   DELETE save {baseSavedAt?} → {ok}
 //   POST invite {ref, friend} — друг по ссылке игрока ref открыл первое заведение (без входа) → {ok, count}
 //   GET  invites&ref=<id> → {count}: сколько друзей игрока открыли заведение (не больше MAX_FRIENDS)
 // Токен сессии — подпись HMAC, ключ выводится из токена бота: отдельный секрет не нужен.
@@ -70,15 +70,41 @@ function telegramFromWidget(tg) {
 
 // ——— Хранилище ———
 let iam = '';
-async function s3(method, key, body) {
+class SaveConflict extends Error {}
+
+async function objectRequest(method, key, body, conditions) {
   const res = await fetch(`${S3}/${BUCKET}/${key}`, {
     method,
-    headers: { 'X-YaCloud-SubjectToken': iam, ...(body ? { 'content-type': 'application/json' } : {}) },
+    headers: { 'X-YaCloud-SubjectToken': iam, ...(body ? { 'content-type': 'application/json' } : {}), ...conditions },
     body,
   });
   if (method === 'GET' && res.status === 404) return null;
+  if (conditions && (res.status === 409 || res.status === 412)) throw new SaveConflict();
   if (!res.ok) throw new Error(`storage ${method} ${res.status}`);
-  return method === 'GET' ? res.json() : true;
+  return res;
+}
+
+async function s3(method, key, body, conditions) {
+  const res = await objectRequest(method, key, body, conditions);
+  return method === 'GET' ? res?.json() ?? null : true;
+}
+
+async function readSave(key) {
+  const res = await objectRequest('GET', key);
+  if (!res) return { save: null, etag: null };
+  const etag = res.headers.get('etag');
+  if (!etag) throw new Error('Storage did not return a save ETag');
+  const data = await res.json();
+  return { save: data.deleted === true ? null : data, etag };
+}
+
+async function updateSave(key, previous, next) {
+  const conditions = previous.etag ? { 'If-Match': previous.etag } : { 'If-None-Match': '*' };
+  await s3('PUT', key, JSON.stringify(next), conditions);
+  const old = previous.save;
+  if (old && (next.deleted || !old.day || old.day !== next.day)) {
+    try { await s3('PUT', key.replace(/\.json$/, '.prev.json'), JSON.stringify(old)); } catch (e) { console.error(e); }
+  }
 }
 
 async function accountFor(tg) {
@@ -137,6 +163,7 @@ async function handler(event, context) {
   if (method === 'OPTIONS') return reply(origin, 204, {});
   iam = context?.token?.access_token ?? '';
   const action = event.queryStringParameters?.action;
+  if ((action === 'auth' || action === 'save') && !BOT) return reply(origin, 503, { error: 'server' });
   const raw = event.isBase64Encoded ? Buffer.from(event.body ?? '', 'base64').toString() : (event.body ?? '');
   if (raw.length > MAX_SAVE) return reply(origin, 413, { error: 'too-big' });
   try {
@@ -161,27 +188,37 @@ async function handler(event, context) {
     if (!session) return reply(origin, 401, { error: 'no-session' });
     const key = `saves/${session.a}.json`;
     if (action === 'save' && method === 'GET') {
-      const save = await s3('GET', key);
+      const { save } = await readSave(key);
       return save ? reply(origin, 200, save) : reply(origin, 404, { error: 'none' });
     }
     if (action === 'save' && method === 'PUT') {
       const body = JSON.parse(raw);
       if (typeof body.save !== 'string' || !Number.isFinite(body.savedAt)) return reply(origin, 400, { error: 'bad-save' });
-      const old = await s3('GET', key);
-      if (old && old.savedAt > body.savedAt) return reply(origin, 409, { error: 'older', savedAt: old.savedAt });
-      // Копия прошлого сохранения — на случай, если новое окажется не тем (другое устройство, «начать заново»)
-      if (old && (!old.day || old.day !== body.day)) await s3('PUT', `saves/${session.a}.prev.json`, JSON.stringify(old));
-      await s3('PUT', key, JSON.stringify({ save: body.save, savedAt: body.savedAt, day: Number(body.day) || 0 }));
+      const previous = await readSave(key);
+      const old = previous.save;
+      const guarded = Object.hasOwn(body, 'baseSavedAt');
+      if (guarded && body.baseSavedAt !== (old?.savedAt ?? null)) {
+        return reply(origin, 409, { error: 'conflict' });
+      }
+      if (old && (old.savedAt > body.savedAt || (guarded && old.savedAt === body.savedAt))) {
+        return reply(origin, 409, { error: 'older', savedAt: old.savedAt });
+      }
+      await updateSave(key, previous, { save: body.save, savedAt: body.savedAt, day: Number(body.day) || 0 });
       return reply(origin, 200, { ok: true });
     }
     if (action === 'save' && method === 'DELETE') {
-      const old = await s3('GET', key);
-      if (old) await s3('PUT', `saves/${session.a}.prev.json`, JSON.stringify(old));
-      await s3('DELETE', key);
+      const body = JSON.parse(raw || '{}');
+      const previous = await readSave(key);
+      if (Object.hasOwn(body, 'baseSavedAt') && body.baseSavedAt !== (previous.save?.savedAt ?? null)) {
+        return reply(origin, 409, { error: 'conflict' });
+      }
+      // Отсутствие игры записывается условным PUT, чтобы сброс не стёр запись другого устройства.
+      if (previous.save) await updateSave(key, previous, { deleted: true });
       return reply(origin, 200, { ok: true });
     }
     return reply(origin, 404, { error: 'unknown' });
   } catch (e) {
+    if (e instanceof SaveConflict) return reply(origin, 409, { error: 'conflict' });
     console.error(e);
     return reply(origin, 500, { error: 'server' });
   }

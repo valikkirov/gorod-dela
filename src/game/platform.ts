@@ -47,8 +47,8 @@ declare global {
 
 /** Общий вид облака площадки: прочитать и записать сохранение */
 interface Cloud {
-  read(): Promise<{ save?: unknown; savedAt?: unknown; day?: unknown }>;
-  write(save: string | null, savedAt: number, urgent: boolean, day?: number): void;
+  read(signal: AbortSignal): Promise<{ save?: unknown; savedAt?: unknown; day?: unknown }>;
+  write(save: string | null, savedAt: number, urgent: boolean, day?: number): void | Promise<void>;
 }
 
 interface CloudCopy {
@@ -192,16 +192,16 @@ async function initVk(): Promise<Cloud | null> {
   };
 }
 
-async function readPlatformSave(): Promise<CloudConnection | null> {
+async function readPlatformSave(signal: AbortSignal): Promise<CloudConnection | null> {
   let storage: Cloud | null;
   if (PLATFORM === 'web') {
-    if (!CLOUD_SAVES || !(await initAccount())) return null;
+    if (!CLOUD_SAVES || !(await initAccount(signal))) return null;
     storage = accountCloud;
   } else {
     storage = await (PLATFORM === 'yandex' ? initYandex() : PLATFORM === 'crazygames' ? initCrazyGames() : initVk());
   }
   if (!storage) return null;
-  const data = await storage.read();
+  const data = await storage.read(signal);
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Хранилище не вернуло результат чтения');
   if (data.save == null) return { storage, save: null };
   const json = typeof data.save === 'string' ? decompressFromBase64(data.save) : null;
@@ -220,12 +220,16 @@ export async function initPlatform(): Promise<void> {
   ya = null;
   cg = null;
   playing = null;
+  const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error('Истёк срок чтения облачной копии')), 6000);
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new Error('Истёк срок чтения облачной копии'));
+      }, 6000);
     });
-    cloud = await Promise.race([readPlatformSave(), timeout]);
+    cloud = await Promise.race([readPlatformSave(controller.signal), timeout]);
   } catch {
     if (CLOUD_SAVES) suspendCloudSync();
   } finally {
@@ -239,7 +243,9 @@ export function cloudSaveStatus(): 'disabled' | 'unavailable' | 'ready' {
 
 /** Блокируем изменения в облаке до следующей проверки при запуске. */
 export function suspendCloudSync(): void {
+  if (cloud === 'unavailable') return;
   cloud = 'unavailable';
+  if (typeof window !== 'undefined') window.dispatchEvent?.(new Event('gorod-dela:cloud-unavailable'));
 }
 
 /** Полученную копию проверяет и сравнивает с местной загрузчик игры. */
@@ -253,9 +259,12 @@ export function takeCloudSave(): CloudCopy | null {
 /** Раз в минуту и при сворачивании отправляем сохранение в облако. */
 export function syncSave(json: string, savedAt: number, day: number, urgent: boolean): void {
   if (!cloud || cloud === 'unavailable' || (!urgent && savedAt - lastCloud < (PLATFORM === 'vk' ? VK_EVERY : 60_000))) return;
+  const connection = cloud;
   try {
     // Лимит Яндекса — 200 КБ на игрока: сжатое сохранение в 5–10 раз меньше
-    cloud.storage.write(compressToBase64(json), savedAt, urgent, day);
+    void connection.storage.write(compressToBase64(json), savedAt, urgent, day)?.catch(() => {
+      if (cloud === connection) suspendCloudSync();
+    });
     lastCloud = savedAt;
   } catch {
     /* локальная игра уже сохранена */
@@ -265,8 +274,11 @@ export function syncSave(json: string, savedAt: number, day: number, urgent: boo
 /** «Начать заново» удаляет облачную копию после успешной проверки облака. */
 export function clearCloud(savedAt: number): void {
   if (!cloud || cloud === 'unavailable') return;
+  const connection = cloud;
   try {
-    cloud.storage.write(null, savedAt, true);
+    void connection.storage.write(null, savedAt, true)?.catch(() => {
+      if (cloud === connection) suspendCloudSync();
+    });
   } catch {
     /* местное сохранение можно удалить и без облака */
   }

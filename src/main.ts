@@ -275,14 +275,17 @@ initMenu(
   },
   IS_PORTAL && !DEBUG_CITY,
 );
-const temporary = isTemporaryGame(saveKey);
-if (temporary || loadTemporaryGame(saveKey)) {
+function updateSaveNotice(): void {
+  const temporary = isTemporaryGame(saveKey);
+  if (!temporary && !loadTemporaryGame(saveKey)) return;
   document.getElementById('save-notice')!.hidden = false;
   document.getElementById('save-notice-text')!.textContent = temporary
     ? L('Временная игра. Прогресс хранится только в этом браузере.')
     : L('Доступна временная копия');
   document.getElementById('save-notice-menu')!.textContent = L('Сохранения');
 }
+updateSaveNotice();
+window.addEventListener('gorod-dela:cloud-unavailable', updateSaveNotice);
 // Первый запуск — обучение прямо в игре: подсказка ведёт по шагам (с ?seed — для отладки — не показываем)
 if (!DEBUG_CITY && !coachDone()) onMenuClosed(() => startCoach(coachCtx));
 

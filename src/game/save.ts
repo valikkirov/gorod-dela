@@ -1,7 +1,7 @@
 import { City, type CitySave } from '../sim/city';
 import type { SaveData } from '../sim/simulation';
 import { L } from '../sim/i18n';
-import { isFreshLogin } from './account';
+import { accountCloudVersion, accountStorageId, isFreshLogin } from './account';
 import { clearCloud, cloudSaveStatus, CLOUD_SAVES, DEBUG_CITY, IS_PORTAL, IS_PREVIEW, suspendCloudSync, syncSave, takeCloudSave } from './platform';
 
 // Сохранение в браузере игрока. Каждый браузер и устройство — своя игра.
@@ -27,11 +27,13 @@ function timestamp(key: string): number {
   return Number.isFinite(value) ? value : 0;
 }
 
-function stampLocalSave(savedAt: number, day: number, replaced = false): void {
+function stampLocalSave(slot: SaveSlot, savedAt: number, day: number, replaced = false): void {
   try {
-    localStorage.setItem(STAMP, String(savedAt));
-    localStorage.setItem(STAMP_DAY, String(day));
-    if (replaced) localStorage.setItem(REPLACED_AT, String(savedAt));
+    localStorage.setItem(slot.stamp, String(savedAt));
+    localStorage.setItem(slot.day, String(day));
+    if (replaced) localStorage.setItem(slot.replacedAt, String(savedAt));
+    const version = accountCloudVersion();
+    if (slot.account && version !== undefined) localStorage.setItem(slot.cloudBase, String(version));
   } catch {
     /* без хранилища метки нет */
   }
@@ -41,14 +43,30 @@ function usesCloud(key: string): boolean {
   return CLOUD_SAVES && key === KEY;
 }
 
+function saveSlot(key: string) {
+  const account = usesCloud(key) ? accountStorageId() : null;
+  const suffix = account ? `:account:${account}` : '';
+  return {
+    account,
+    main: key + suffix,
+    offline: OFFLINE_KEY + suffix,
+    stamp: STAMP + suffix,
+    day: STAMP_DAY + suffix,
+    replacedAt: REPLACED_AT + suffix,
+    cloudBase: 'gorod-dela:cloudBase' + suffix,
+  };
+}
+
+type SaveSlot = ReturnType<typeof saveSlot>;
+
 export function isTemporaryGame(key = KEY): boolean {
   return usesCloud(key) && (temporaryGame || cloudSaveStatus() === 'unavailable');
 }
 
-function writeToBrowser(key: string, json: string | null, savedAt: number, temporary: boolean): void {
-  if (temporary) localStorage.setItem(OFFLINE_KEY, JSON.stringify({ savedAt, json }));
-  else if (json === null) localStorage.removeItem(key);
-  else localStorage.setItem(key, json);
+function writeToBrowser(slot: SaveSlot, json: string | null, savedAt: number, temporary: boolean): void {
+  if (temporary) localStorage.setItem(slot.offline, JSON.stringify({ savedAt, json }));
+  else if (json === null) localStorage.removeItem(slot.main);
+  else localStorage.setItem(slot.main, json);
 }
 
 function restoreSave(raw: string): City | null {
@@ -60,8 +78,8 @@ function restoreSave(raw: string): City | null {
 }
 
 /** В записи со сбросом есть метка, но нет города. */
-function readTemporarySave(): { savedAt: number; city: City | null } | null {
-  const raw = readStorage(OFFLINE_KEY);
+function readTemporarySave(slot: SaveSlot): { savedAt: number; city: City | null } | null {
+  const raw = readStorage(slot.offline);
   if (raw === null) return null;
   try {
     const copy = JSON.parse(raw) as { savedAt: number; json: string | null } | null;
@@ -76,7 +94,7 @@ function readTemporarySave(): { savedAt: number; city: City | null } | null {
 
 /** Для открытия или скачивания копии её возраст относительно обычной игры не имеет значения. */
 export function loadTemporaryGame(key = KEY): City | null {
-  return usesCloud(key) ? readTemporarySave()?.city ?? null : null;
+  return usesCloud(key) ? readTemporarySave(saveSlot(key))?.city ?? null : null;
 }
 
 export function switchSave(temporary: boolean, key = KEY): void {
@@ -90,37 +108,52 @@ export function switchSave(temporary: boolean, key = KEY): void {
 
 export function loadGame(key = KEY): City | null {
   if (DEBUG_CITY) return null;
-  const raw = readStorage(key);
+  const slot = saveSlot(key);
+  const raw = readStorage(slot.main);
   const local = raw ? restoreSave(raw) : null;
   if (!usesCloud(key)) return local;
 
   temporaryGame = false;
-  const stamp = timestamp(STAMP);
+  const stamp = timestamp(slot.stamp);
   const cloud = takeCloudSave();
   const remote = cloud ? restoreSave(cloud.json) : null;
   if (cloud && !remote) suspendCloudSync();
 
   if (new URLSearchParams(location.search).get(TEMPORARY_PARAM) === '1') {
-    const temporary = readTemporarySave();
+    const temporary = readTemporarySave(slot);
     if (temporary) {
       temporaryGame = true;
       return temporary.city;
     }
   }
 
+  const base = slot.account ? readStorage(slot.cloudBase) : null;
+  const status = cloudSaveStatus();
+  const remoteChanged = slot.account && status === 'ready' && base !== String(accountCloudVersion());
+  if (remoteChanged && (remote || base !== null)) {
+    // Другая вкладка или устройство уже изменили облако. Локальную игру можно открыть отдельно.
+    if (local && raw && readStorage(slot.offline) === null) {
+      try { writeToBrowser(slot, raw, stamp, true); } catch { /* браузер не принял ещё одну копию */ }
+    }
+    return remote;
+  }
+
   if (cloud && remote) {
-    // При первом входе обе копии могли развиваться отдельно, поэтому сравниваем дни.
-    if (isFreshLogin() && stamp > 0) return !local || remote.main.today >= local.main.today ? remote : local;
+    if (!slot.account && isFreshLogin() && stamp > 0) return !local || remote.main.today >= local.main.today ? remote : local;
     // Импорт и сброс — явная замена игры, в том числе на более ранний день.
-    const localReset = raw === null && readStorage(STAMP_DAY) === '0';
-    if ((local || localReset) && timestamp(REPLACED_AT) > cloud.savedAt) return local;
+    const localReset = raw === null && readStorage(slot.day) === '0';
+    if ((local || localReset) && timestamp(slot.replacedAt) > cloud.savedAt) return local;
     if (!local || remote.main.today > local.main.today || cloud.savedAt > stamp) return remote;
     return local;
   }
 
-  const temporary = readTemporarySave();
+  const temporary = readTemporarySave(slot);
+  if (slot.account && status === 'ready' && raw === null && stamp === 0 && !temporary) {
+    // Первую облачную игру можно начать с гостевой копии. Гостевой файл сохраняется на месте.
+    const guest = readStorage(key);
+    if (guest) return restoreSave(guest);
+  }
   if (!temporary || temporary.savedAt < stamp) return local;
-  const status = cloudSaveStatus();
   // При подтверждённо пустом облаке продолжаем временную игру только если основная ещё не создавалась.
   if (status === 'ready') return raw === null && stamp === 0 ? temporary.city : local;
   // После истечения сессии временная игра остаётся отдельной до проверки облака.
@@ -130,29 +163,31 @@ export function loadGame(key = KEY): City | null {
 
 export function saveGame(city: City, key = KEY, urgent = false): void {
   if (DEBUG_CITY) return;
+  const slot = saveSlot(key);
   const json = JSON.stringify(city.serialize());
   const savedAt = Date.now();
   const temporary = isTemporaryGame(key);
   let storedLocally = false;
   try {
-    writeToBrowser(key, json, savedAt, temporary);
+    writeToBrowser(slot, json, savedAt, temporary);
     storedLocally = true;
   } catch {
     // Если браузер не принял сохранение, облако всё ещё может его принять.
   }
   if (usesCloud(key) && !temporary) {
-    if (storedLocally) stampLocalSave(savedAt, city.main.today);
+    if (storedLocally) stampLocalSave(slot, savedAt, city.main.today);
     syncSave(json, savedAt, city.main.today, urgent);
   }
 }
 
 export function clearSave(key = KEY): void {
   if (DEBUG_CITY) return;
+  const slot = saveSlot(key);
   const savedAt = Date.now();
   const temporary = isTemporaryGame(key);
   try {
-    writeToBrowser(key, null, savedAt, temporary);
-    if (usesCloud(key) && !temporary) stampLocalSave(savedAt, 0, true);
+    writeToBrowser(slot, null, savedAt, temporary);
+    if (usesCloud(key) && !temporary) stampLocalSave(slot, savedAt, 0, true);
   } catch {
     /* нечего чистить */
   }
@@ -220,17 +255,18 @@ export async function importSave(file: File, key = KEY, confirmReplacement?: () 
     return L('Это не файл игры');
   }
   if (!city) return L('Файл от слишком старой версии игры');
+  const slot = saveSlot(key);
   const temporary = isTemporaryGame(key);
   if (parsed.temporary === true && !temporary && !confirmReplacement?.()) {
     return L('Импорт отменён. Текущая игра сохранена.');
   }
   const savedAt = Date.now();
   try {
-    writeToBrowser(key, JSON.stringify(parsed.data), savedAt, temporary);
+    writeToBrowser(slot, JSON.stringify(parsed.data), savedAt, temporary);
   } catch {
     return L('Браузер не дал записать игру — проверь, не включён ли приватный режим');
   }
-  if (usesCloud(key) && !temporary) stampLocalSave(savedAt, city.main.today, true);
+  if (usesCloud(key) && !temporary) stampLocalSave(slot, savedAt, city.main.today, true);
   // Останавливаем автосохранение только после успешной записи импорта.
   window.dispatchEvent(new Event('gorod-dela:reset'));
   return null;

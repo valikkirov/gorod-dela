@@ -2,78 +2,137 @@
 // В Telegram Mini App вход сам — по данным запуска. На сайте — кнопкой: переход на oauth.telegram.org и обратно
 // с #tgAuthResult. Без входа игра работает как раньше — только в этом браузере.
 // Позже сюда же — вход по почте и личный кабинет: аккаунт на сервере уже отдельный от способа входа.
-import { telegramInitData } from './telegram';
+import { initTelegram, isTelegram, telegramInitData } from './telegram';
 
+const STAGING_HOST = import.meta.env.VITE_TG_LOGIN_HOST as string | undefined;
 /** Адрес функции Yandex Cloud (.github/workflows/api.yml). Пусто — облако выключено */
-const API = (import.meta.env.VITE_ACCOUNT_API as string | undefined) ?? 'https://functions.yandexcloud.net/d4ehvm179bg32jc616r3';
+const API = (import.meta.env.VITE_ACCOUNT_API as string | undefined) ?? (STAGING_HOST ? '' : 'https://functions.yandexcloud.net/d4ehvm179bg32jc616r3');
 /** Числовой id @gorod_dela_bot — для входа через Telegram на сайте (не секрет: первая часть токена) */
 export const ACCOUNT_API = API;
 /** Числовой id @gorod_dela_bot — для входа через Telegram на сайте (не секрет: первая часть токена) */
-const BOT_ID = (import.meta.env.VITE_TG_BOT_ID as string | undefined) ?? '9226918875';
+const BOT_ID = (import.meta.env.VITE_TG_BOT_ID as string | undefined) ?? (STAGING_HOST ? '' : '9226918875');
 const KEY = 'gorod-dela:account';
 
 interface Session {
   token: string;
   name: string;
+  telegramId?: string;
 }
 
 export const accountsOn = (): boolean => !!API;
 /** Вход на сайте работает только на домене, привязанном к боту в @BotFather (/setdomain) */
 const LOGIN_HOSTS = ['www.gorod-dela.ru', 'gorod-dela.ru'];
-export const siteLoginOn = (): boolean => !!API && !!BOT_ID && LOGIN_HOSTS.includes(location.hostname);
+export const siteLoginOn = (): boolean => !!API && !!BOT_ID && (
+  LOGIN_HOSTS.includes(location.hostname) ||
+  (!!import.meta.env.VITE_ACCOUNT_API && !!import.meta.env.VITE_TG_BOT_ID && location.hostname === STAGING_HOST)
+);
 
 function session(): Session | null {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? 'null') as Session | null;
+    const stored = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Session | null;
+    return typeof stored?.token === 'string' && stored.token ? stored : null;
   } catch {
     return null;
   }
 }
 
-export const accountName = (): string | null => session()?.name ?? null;
-
-/** Вход только что: облако и браузер могут хранить разные игры — тогда берём ту, где больше дней */
+// Игра в открытой вкладке принадлежит сессии, выбранной при запуске платформы.
+let active: Session | null = null;
 let freshLogin = false;
+let miniLaunch: string | null = null;
+let cloudVersion: number | null | undefined;
+let writing = false;
 export const isFreshLogin = (): boolean => freshLogin;
+export const accountCloudVersion = (): number | null | undefined => cloudVersion;
+export const accountName = (): string | null => active && session()?.token === active.token ? active.name || 'Telegram' : null;
 
-async function auth(body: unknown): Promise<void> {
-  const res = await fetch(`${API}?action=auth`, { method: 'POST', body: JSON.stringify(body) });
+/** Из подписанного токена берём только имя раздела в браузере. Сам токен проверяет сервер. */
+export function accountStorageId(): string | null {
+  try {
+    const id = (JSON.parse(decodeBase64(active?.token.split('.')[0] ?? '')) as { a?: unknown }).a;
+    return typeof id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+function decodeBase64(value: string): string {
+  const bytes = Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), (char) => char.charCodeAt(0));
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+
+function miniUserId(data: string): string | undefined {
+  try {
+    const user = JSON.parse(new URLSearchParams(data).get('user') ?? 'null') as { id?: number } | null;
+    return user?.id ? String(user.id) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function auth(body: unknown, telegramId: string | undefined, signal: AbortSignal): Promise<boolean> {
+  const previous = session()?.token;
+  const res = await fetch(`${API}?action=auth`, { method: 'POST', body: JSON.stringify(body), signal });
   if (res.status >= 500 || res.status === 429) throw new Error(`Сервер аккаунтов недоступен (${res.status})`);
-  if (!res.ok) return;
+  if (!res.ok) return false;
   const s = (await res.json()) as Session | null;
   if (typeof s?.token !== 'string' || !s.token) throw new Error('В ответе сервера нет сессии');
-  localStorage.setItem(KEY, JSON.stringify({ token: s.token, name: s.name }));
+  signal.throwIfAborted();
+  if (session()?.token !== previous) throw new Error('Сессия поменялась в другой вкладке');
+  const verified = { token: s.token, name: s.name, telegramId };
+  localStorage.setItem(KEY, JSON.stringify(verified));
+  active = verified;
   freshLogin = true;
+  return true;
 }
 
 /** До старта игры: вернулись со страницы входа Telegram или открыты в Mini App — входим */
-export async function initAccount(): Promise<boolean> {
+export async function initAccount(signal: AbortSignal): Promise<boolean> {
+  active = API ? session() : null;
+  freshLogin = false;
+  cloudVersion = undefined;
+  miniLaunch = null;
   if (!API) return false;
   const m = location.hash.match(/tgAuthResult=([^&]+)/);
   if (m) {
-    history.replaceState(null, '', location.pathname + location.search);
-    let tg: Record<string, unknown> | undefined;
+    logout();
+    active = null;
+    let tg: { id?: number | string } | undefined;
     try {
-      tg = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))) as Record<string, unknown>;
+      tg = JSON.parse(decodeBase64(decodeURIComponent(m[1]))) as { id?: number | string };
     } catch {
       /* испорченный ответ — играем без входа */
     }
-    if (tg) await auth({ tg });
-  } else if (!session()) {
-    const initData = telegramInitData();
-    if (initData) await auth({ initData });
+    if (tg) await auth({ tg }, tg.id ? String(tg.id) : undefined, signal);
+    signal.throwIfAborted();
+    const remaining = location.hash.slice(1).split('&').filter((part) => !part.startsWith('tgAuthResult=')).join('&');
+    history.replaceState(history.state, '', location.pathname + location.search + (remaining ? `#${remaining}` : ''));
+  } else if (isTelegram()) {
+    if (!telegramInitData()) await initTelegram();
+    signal.throwIfAborted();
+    miniLaunch = telegramInitData();
+    if (miniLaunch) {
+      const user = miniUserId(miniLaunch);
+      if (!user || active?.telegramId !== user) {
+        logout();
+        active = null;
+        await auth({ initData: miniLaunch }, user, signal);
+      }
+    }
   }
-  return !!session();
+  return !!active;
 }
 
 /** Войти через Telegram на сайте: страница Telegram, потом обратно сюда */
 export function loginWithTelegram(): void {
+  if (!siteLoginOn()) return;
   const back = location.origin + location.pathname + location.search;
   const q = new URLSearchParams({ bot_id: BOT_ID, origin: location.origin, request_access: 'write', return_to: back });
   location.href = `https://oauth.telegram.org/auth?${q}`;
 }
 
 export function logout(): void {
+  if (!active || session()?.token !== active.token) return;
   try {
     localStorage.removeItem(KEY);
   } catch {
@@ -81,33 +140,53 @@ export function logout(): void {
   }
 }
 
-async function call(method: string, body?: unknown, keepalive = false): Promise<Response | null> {
-  const s = session();
-  if (!s) return null;
+async function call(method: string, body?: unknown, keepalive = false, signal?: AbortSignal): Promise<Response | null> {
+  const s = active;
+  if (!s || session()?.token !== s.token) return null;
   const res = await fetch(`${API}?action=save`, {
     method,
     headers: { authorization: `Bearer ${s.token}` },
     body: body === undefined ? undefined : JSON.stringify(body),
     keepalive,
+    signal,
   });
   // Сессия истекла или сервер её не знает — выходим, игра остаётся в браузере
-  if (res.status === 401) logout();
+  if (res.status === 401 && active === s) logout();
   return res;
 }
 
 /** Облако для platform.ts: как у площадок — прочитать и записать сжатое сохранение */
 export const accountCloud = {
-  async read(): Promise<{ save?: unknown; savedAt?: unknown; day?: unknown }> {
-    const res = await call('GET');
-    if (res?.status === 404) return {};
+  async read(signal: AbortSignal): Promise<{ save?: unknown; savedAt?: unknown; day?: unknown }> {
+    let res = await call('GET', undefined, false, signal);
+    if (res?.status === 401 && miniLaunch && !session() && await auth({ initData: miniLaunch }, miniUserId(miniLaunch), signal)) {
+      res = await call('GET', undefined, false, signal);
+    }
+    signal.throwIfAborted();
+    if (res?.status === 404) {
+      cloudVersion = null;
+      return {};
+    }
     if (!res?.ok) throw new Error(`Ошибка чтения облачной копии (${res?.status ?? 'нет сессии'})`);
     const data = (await res.json()) as { save?: unknown; savedAt?: unknown; day?: unknown } | null;
     if (typeof data?.save !== 'string' || !data.save) throw new Error('В ответе сервера нет облачной копии');
+    if (typeof data.savedAt !== 'number' || !Number.isFinite(data.savedAt)) throw new Error('Нет версии облачной копии');
+    signal.throwIfAborted();
+    cloudVersion = data.savedAt;
     return data;
   },
-  write(save: string | null, savedAt: number, urgent: boolean, day = 0): void {
+  async write(save: string | null, savedAt: number, urgent: boolean, day = 0): Promise<void> {
+    if (writing || cloudVersion === undefined) return;
     // keepalive переживает закрытие вкладки, но берёт не больше 64 КБ
-    const body = save === null ? undefined : { save, savedAt, day };
-    void call(save === null ? 'DELETE' : 'PUT', body, urgent && (save?.length ?? 0) < 60_000).catch(() => {});
+    writing = true;
+    try {
+      const version = cloudVersion === null ? savedAt : Math.max(savedAt, cloudVersion + 1);
+      const body = save === null ? { baseSavedAt: cloudVersion } : { save, savedAt: version, day, baseSavedAt: cloudVersion };
+      const res = await call(save === null ? 'DELETE' : 'PUT', body, urgent && (save?.length ?? 0) < 60_000, AbortSignal.timeout?.(6000));
+      if (!res?.ok) throw new Error('Облако не приняло сохранение');
+      cloudVersion = save === null ? null : version;
+    } finally {
+      writing = false;
+    }
   },
 };

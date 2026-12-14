@@ -11,12 +11,20 @@ const require = createRequire(import.meta.url);
 const api = require('../server/account/index.js');
 
 const store = new Map<string, string>();
+const etag = (value: string) => `"${crypto.createHash('sha256').update(value).digest('hex')}"`;
 beforeAll(() => {
-  vi.stubGlobal('fetch', async (url: string, init: { method: string; body?: string }) => {
+  vi.stubGlobal('fetch', async (url: string, init: { method: string; body?: string; headers?: HeadersInit }) => {
     const key = url.split('/').slice(4).join('/');
-    if (init.method === 'GET') return store.has(key) ? new Response(store.get(key)) : new Response('', { status: 404 });
-    if (init.method === 'PUT') store.set(key, init.body ?? '');
-    if (init.method === 'DELETE') store.delete(key);
+    const old = store.get(key);
+    const headers = new Headers(init.headers);
+    if (init.method === 'GET') return old === undefined ? new Response('', { status: 404 }) : new Response(old, { headers: { etag: etag(old) } });
+    if (init.method === 'PUT') {
+      const match = headers.get('if-match');
+      if ((match && (old === undefined || etag(old) !== match)) || (headers.get('if-none-match') === '*' && old !== undefined)) {
+        return new Response('', { status: 412 });
+      }
+      store.set(key, init.body ?? '');
+    }
     return new Response('');
   });
 });
@@ -81,6 +89,32 @@ describe('Сервер аккаунтов', () => {
     const signed = api.sign({ a: 'x', exp: Date.now() + 60_000 });
     const forged = signed.slice(0, -1) + (signed.endsWith('A') ? 'Q' : 'A');
     expect((await call('GET', 'save', undefined, forged)).statusCode).toBe(401);
+  });
+
+  it('проверяет прочитанную версию перед записью и сбросом облачной игры', async () => {
+    const { token } = JSON.parse((await call('POST', 'auth', { initData: initData({ id: 88, first_name: 'Тест' }) })).body);
+    expect((await call('PUT', 'save', { save: 'first', savedAt: 100, baseSavedAt: null }, token)).statusCode).toBe(200);
+    expect((await call('PUT', 'save', { save: 'newer', savedAt: 200, baseSavedAt: 100 }, token)).statusCode).toBe(200);
+    expect((await call('PUT', 'save', { save: 'stale', savedAt: 300, baseSavedAt: 100 }, token)).statusCode).toBe(409);
+    expect((await call('PUT', 'save', { save: 'empty', savedAt: 400, baseSavedAt: null }, token)).statusCode).toBe(409);
+    expect((await call('DELETE', 'save', { baseSavedAt: 100 }, token)).statusCode).toBe(409);
+    expect(JSON.parse((await call('GET', 'save', undefined, token)).body)).toMatchObject({ save: 'newer', savedAt: 200 });
+    expect((await call('DELETE', 'save', { baseSavedAt: 200 }, token)).statusCode).toBe(200);
+    expect((await call('GET', 'save', undefined, token)).statusCode).toBe(404);
+    expect((await call('PUT', 'save', { save: 'restart', savedAt: 500, baseSavedAt: null }, token)).statusCode).toBe(200);
+  });
+
+  it('только одна из двух параллельных записей одной версии меняет облачную игру', async () => {
+    const token = api.sign({ a: 'parallel-test', exp: Date.now() + 60_000 });
+    expect((await call('PUT', 'save', { save: 'initial', savedAt: 100, baseSavedAt: null }, token)).statusCode).toBe(200);
+    const edits = [
+      { save: 'from-first', savedAt: 200, baseSavedAt: 100 },
+      { save: 'from-second', savedAt: 300, baseSavedAt: 100 },
+    ];
+    const results = await Promise.all(edits.map((edit) => call('PUT', 'save', edit, token)));
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    const winner = edits[results.findIndex((r) => r.statusCode === 200)];
+    expect(JSON.parse((await call('GET', 'save', undefined, token)).body)).toMatchObject({ save: winner.save, savedAt: winner.savedAt });
   });
 
   it('приглашения: друг засчитывается один раз, не больше пяти, без входа', async () => {

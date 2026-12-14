@@ -1292,8 +1292,10 @@ export class Hud {
         loginWithTelegram();
         return;
       case 'account-logout':
+        saveGame(this.city, saveKeyFor(this.challenge), true);
         logout();
-        break;
+        location.reload();
+        return;
     }
     this.render(true);
   }
