@@ -698,6 +698,16 @@ export class Hud {
     return `<div class="first-steps"><h4>${tr`Первые шаги · ${done} из ${FIRST_STEPS.length}`}</h4><ul>${items}</ul></div>`;
   }
 
+  /** Финал обучения: открыть фактический отчёт, даже если игрок изучал карточку жителя. */
+  showLastReport(): void {
+    if (!this.sim.reports.length) return;
+    this.view = 'report';
+    this.reportPeriod = 'day';
+    this.reportAt = null;
+    this.reportOwner = this.pointKey(this.sim);
+    this.render(true);
+  }
+
   onDayEnd(): void {
     this.stepsJustDone = false;
     this.checkChallenge();
