@@ -6,6 +6,7 @@
 //   CrazyGames (SDK v3): docs.crazygames.com/requirements/technical
 import { compressToBase64, decompressFromBase64 } from 'lz-string';
 import { accountCloud, initAccount, isFreshLogin } from './account';
+import { IS_VK_QA, STORAGE_NS, vkCloudKeys } from './vkQa';
 
 export type Platform = 'web' | 'yandex' | 'vk' | 'crazygames';
 export const PLATFORM = (import.meta.env.VITE_PLATFORM ?? 'web') as Platform;
@@ -58,9 +59,9 @@ let onPause: (() => void) | null = null;
 let onResume: (() => void) | null = null;
 
 /** Местная метка времени последнего сохранения — чтобы выбрать, что новее: облако или браузер */
-const STAMP = 'gorod-dela:savedAt';
+const STAMP = `${STORAGE_NS}:savedAt`;
 /** День игры в последнем местном сохранении: при первом входе в аккаунт сравниваем, где игра дальше */
-const STAMP_DAY = 'gorod-dela:savedDay';
+const STAMP_DAY = `${STORAGE_NS}:savedDay`;
 const CG_SAVE = 'gorod-dela:save';
 const CG_AT = 'gorod-dela:savedAt';
 
@@ -115,7 +116,7 @@ async function initCrazyGames(): Promise<void> {
 
 /** Хранилище ВКонтакте: значение — до 4096 байт, поэтому сжатое сохранение режем на куски */
 const VK_CHUNK = 4000;
-const VK_KEYS = { n: 'gd_n', at: 'gd_at', day: 'gd_day', part: (i: number) => `gd_${i}` };
+const VK_KEYS = vkCloudKeys(IS_VK_QA);
 /** ВКонтакте ограничивает частоту запросов: в облако — не чаще раза в 5 минут (и при сворачивании) */
 const VK_EVERY = 5 * 60_000;
 
