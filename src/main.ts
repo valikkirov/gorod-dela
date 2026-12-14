@@ -267,6 +267,11 @@ const coachCtx = {
   speed: () => hud.speed,
   openDrawer: () => drawer.open(),
   collapseDrawer: () => drawer.collapse(),
+  showReport: () => {
+    // Финальная подсказка гарантированно показывает отчёт первой точки.
+    if (hud.current !== city.main) hud.show(city.main);
+    hud.showLastReport();
+  },
   setPace: (pace: CoachPace) => {
     coachPace = pace;
     document.documentElement.classList.toggle('coach-time-paused', pace === 'inspect');
