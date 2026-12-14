@@ -11,7 +11,7 @@ export function tick(state, now) {
 export function approve(store, job, actor, now) {
   alias(actor);
   check(job && ['in_review', 'approved'].includes(job.status), 'submit a revision for review first');
-  store.transaction((state, emit) => {
+  return store.transaction((state, emit) => {
     tick(state, now);
     const previous = state.approvals[job.contentId];
     check(!previous || previous.revision < job.revision ||
@@ -23,7 +23,7 @@ export function approve(store, job, actor, now) {
 }
 
 export function pause(store, paused, target, now) {
-  store.transaction((state, emit) => {
+  return store.transaction((state, emit) => {
     check(paused || !state.recoveryHold, 'verify post-snapshot deliveries before resuming');
     if (target) state.pauses[alias(target)] = paused;
     else state.paused = paused;
@@ -33,7 +33,7 @@ export function pause(store, paused, target, now) {
 
 export function reviewRestore(store, { snapshot, by, note, through }, now) {
   alias(by);
-  store.transaction((state, emit) => {
+  return store.transaction((state, emit) => {
     const hold = state.recoveryHold;
     check(state.paused && hold && hold.snapshot === snapshot && note?.trim() &&
       through >= Date.parse(hold.from) && through >= Date.parse(hold.restoredAt) &&
@@ -47,7 +47,7 @@ export function reviewRestore(store, { snapshot, by, note, through }, now) {
 }
 
 export function cancel(store, job, now) {
-  store.transaction((state, emit) => {
+  return store.transaction((state, emit) => {
     const d = state.deliveries[job.key] ??= { account: job.account, receipts: [] };
     check(!['published', 'manual_ready', 'needs_review'].includes(d.status), 'cannot cancel this delivery');
     d.cancelled = true;
@@ -83,7 +83,7 @@ export function reconcile(store, job, { action, actor, note, remoteId, attemptId
   check(typeof note === 'string' && note.trim().length > 0 && note.length <= 500, 'operator explanation required');
   const validId = typeof remoteId === 'string' &&
     (/^[a-zA-Z0-9_-]+(?:,[0-9]+)*$/.test(remoteId) || /^https:\/\/(?:vk\.ru|vk\.com|t\.me)\/[\w/-]+$/.test(remoteId));
-  store.transaction((state, emit) => {
+  return store.transaction((state, emit) => {
     tick(state, now);
     const d = state.deliveries[job.key];
     check(d && !(d.lease?.until > now) && d.status !== 'published', 'missing, active or confirmed delivery');

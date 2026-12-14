@@ -91,7 +91,7 @@ export function snapshot(root, now, { commit = 'fixture', mapping = {} } = {}) {
     ([key, id]) => ids.includes(key) && !ids.includes(id) && [...facts.keys()].some(k => k.startsWith(alias(id) + '/'))),
   'invalid rename mapping');
   const originals = unique(ids.map(id => mapping[alias(id)] ?? id));
-  const materials = [], rows = [], hashes = [], fingerprints = new Set();
+  const materials = [], rows = [], hashes = [], revisions = [], fingerprints = new Set();
   const orphan = [...facts.keys()].filter(key => !originals.includes(key.split('/')[0]));
   const record = (legacyId, id, ch, status, receipt, fingerprint) => {
     rows.push({ legacyId, contentId: content(id), targetId: target(ch), status, receipt, fingerprint });
@@ -125,6 +125,7 @@ export function snapshot(root, now, { commit = 'fixture', mapping = {} } = {}) {
       }),
     };
     const jobs = materialize(config, m, f => files.get(f), a => assets.find(x => x.id === a.id));
+    revisions.push(...jobs.map(j => [j.key, j.digest]));
     for (const ch of Object.keys(channels)) {
       const receipt = facts.get(id + '/' + ch);
       const job = jobs.find(j => j.targetId === target(ch));
@@ -146,7 +147,7 @@ export function snapshot(root, now, { commit = 'fixture', mapping = {} } = {}) {
   }
   const inventory = rows.map(({ legacyId, contentId, targetId, status }) => ({ legacyId, contentId, targetId, status }));
   const hash = digest([commit, configText, journal, hashes, mapping, inventory]);
-  return { config, materials, rows, report: { commit, hash, files: ids.length, unmatched: orphan.length, inventory } };
+  return { config, materials, rows, revisions, report: { commit, hash, files: ids.length, unmatched: orphan.length, inventory } };
 }
 
 export function applySnapshot(store, data, output, hash, now) {

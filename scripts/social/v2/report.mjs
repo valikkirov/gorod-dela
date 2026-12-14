@@ -1,4 +1,4 @@
-import { iso } from './common.mjs';
+import { check, iso } from './common.mjs';
 import { plan } from './scheduler.mjs';
 
 export function summary(state, jobs, now) {
@@ -34,10 +34,11 @@ export function summary(state, jobs, now) {
 // A private sink is injected separately. Failure must not unwind a delivery transaction.
 export async function notify(store, report, sink) {
   if (!sink) return;
+  check(!store.assertCurrent, 'remote alerts require a journalled attempt');
   const issues = report.rows.filter(r => ['blocked', 'needs_review', 'partial', 'expired', 'retry_wait'].includes(r.status));
   if (report.queueEmpty || !report.rows.length) issues.push({ key: 'queue', reason: 'empty' });
   const alerts = issues.map(({ key, reason }) => ({ key, reason }));
-  const fresh = store.transaction(state => {
+  const fresh = await store.transaction(state => {
     const old = state.notices;
     state.notices = Object.fromEntries(alerts.map(a => [a.key, a.reason]));
     return alerts.filter(a => old[a.key] !== a.reason);
@@ -46,7 +47,7 @@ export async function notify(store, report, sink) {
     try {
       await sink(alert);
     } catch {
-      store.transaction(state => { delete state.notices[alert.key]; });
+      await store.transaction(state => { delete state.notices[alert.key]; });
     }
   }
 }
