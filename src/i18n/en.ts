@@ -1580,7 +1580,7 @@ export const EN: Record<string, string> = {
  "Поменяй цену: дороже — больше денег с гостя, но часть гостей уйдёт.": "Change a price: higher means more money per guest, but some guests will leave.",
  "Нажми на любую позицию меню.": "Tap any menu item.",
  "Время идёт само. Ускорь его, чтобы быстрее дождаться гостей.": "Time runs on its own. Speed it up to see your first guests sooner.",
- "Время пока на паузе. Нажми на скорость, чтобы запустить город и дождаться первых гостей.": "Time is paused for your first decisions. Tap the speed control to start the city and meet your first guests.",
+ "Время пока на паузе. Переключи скорость на ×2, чтобы город снова ожил и пришли первые гости.": "Time is paused. Switch speed to ×2 to get the city moving and meet your first guests.",
  "Жители зайдут, если знают о тебе, им по карману и идти недалеко. Ждём первых гостей…": "Residents come in if they know about you, can afford it and it's not far. Waiting for the first guests…",
  "<b>Первый гость!</b> Чтобы о тебе узнало больше людей, загляни потом во вкладку «Гости → Реклама».": "<b>First guest!</b> To get known by more people, check the “Guests → Ads” tab later.",
  "<b>Конец дня — отчёт.</b> Сколько заработал и кто почему не зашёл. Первая неделя почти всегда в минусе — ты вкладываешься в известность. Дальше — сам!": "<b>End of day — the report.</b> What you earned and who didn't come in and why. The first week is almost always in the red — you're investing in being known. Now it's up to you!",
