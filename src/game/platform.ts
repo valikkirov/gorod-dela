@@ -265,7 +265,7 @@ export function onPlatformPause(pause: () => void, resume: () => void): void {
 
 /** Позвать друзей в игру: во ВКонтакте — окно приглашения; false — на этой площадке нельзя */
 export async function inviteFriends(): Promise<boolean> {
-  if (!vkBridge) return false;
+  if (IS_VK_QA || !vkBridge) return false;
   try {
     await vkBridge.send('VKWebAppShowInviteBox', {});
     return true;
@@ -275,4 +275,4 @@ export async function inviteFriends(): Promise<boolean> {
 }
 
 /** Можно позвать друзей средствами площадки */
-export const canInviteFriends = (): boolean => !!vkBridge;
+export const canInviteFriends = (): boolean => !IS_VK_QA && !!vkBridge;
