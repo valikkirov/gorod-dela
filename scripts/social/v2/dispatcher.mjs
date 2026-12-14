@@ -3,7 +3,8 @@ import { check, iso } from './common.mjs';
 import { decision, ordered } from './scheduler.mjs';
 import { confirm, tick } from './operations.mjs';
 import { adapters } from './adapters/index.mjs';
-import { backoff } from './adapters/http.mjs';
+import { backoff, BarrierFailure } from './adapters/http.mjs';
+import { isMockIO } from './adapters/mock.mjs';
 import { notify, summary } from './report.mjs';
 
 function recover(state, emit, now) {
@@ -60,37 +61,51 @@ async function deliver(ctx, job, fence, ttl) {
     const planned = job.steps.find(s => !delivery.receipts.some(r => r.id === s.id));
     const step = adapter.nextStep ? adapter.nextStep(planned, delivery) : planned;
     check(step, 'step mismatch');
-    let attempt, guardError, stopped = false;
-    // Called synchronously by the transport immediately before every request, including
-    // GET-like methods and each retry. A write commits its own intent before leaving here.
-    function before(write) {
-      try {
-        const current = load().find(j => j.key === key);
-        const ok = store.transaction((state, emit) => {
-          const now = tick(state, clock());
-          const d = state.deliveries[key];
-          if (d?.lease?.fence !== fence) return false;
-          if (io.signal?.aborted || current?.digest !== job.digest || decision(state, job, now, { fence }).reason !== 'ready') {
-            delete d.lease;
-            if (d.status === 'claimed') d.status = d.receipts.length ? 'partial' : 'scheduled';
-            return false;
-          }
-          if (write) {
-            check(!attempt, 'one intent per step');
-            attempt = randomUUID();
-            d.attempt = (d.attempt ?? 0) + 1;
-            d.pending = { id: attempt, step: step.id, public: Boolean(step.public), at: iso(now), number: d.attempt, digest: job.digest, fence };
-            d.status = 'publishing';
-            d.lease.until = now + ttl;
-            emit({ type: 'attempt_started', key, ...d.pending });
-          }
-          return true;
-        });
-        stopped = !ok;
-      } catch (err) {
-        guardError = err;
-      }
-      if (guardError || stopped) throw guardError ?? new Error('stopped');
+    let attempt, stopped = false;
+    // The local callback is always synchronous. In a remote session its return
+    // value is only available after the checkpoint and head have been verified.
+    async function before(write) {
+      const current = load().find(j => j.key === key);
+      const ok = await store.transaction((state, emit) => {
+        const now = tick(state, clock());
+        const d = state.deliveries[key];
+        if (d?.lease?.fence !== fence) return false;
+        if (io.signal?.aborted || current?.digest !== job.digest || decision(state, job, now, { fence }).reason !== 'ready') {
+          delete d.lease;
+          if (d.status === 'claimed') d.status = d.receipts.length ? 'partial' : 'scheduled';
+          return false;
+        }
+        if (write) {
+          check(!attempt, 'one intent per step');
+          attempt = randomUUID();
+          d.attempt = (d.attempt ?? 0) + 1;
+          d.pending = { id: attempt, step: step.id, public: Boolean(step.public), at: iso(now), number: d.attempt, digest: job.digest, fence };
+          d.status = 'publishing';
+          d.lease.until = now + ttl;
+          emit({ type: 'attempt_started', key, ...d.pending });
+        }
+        return true;
+      });
+      stopped = !ok;
+      check(ok, 'delivery stopped');
+      if (!store.assertCurrent) return;
+      await store.assertCurrent();
+      return () => {
+        check(load().find(j => j.key === key)?.digest === job.digest, 'remote job changed');
+        const state = store.read();
+        const d = state.deliveries[key];
+        let view = state;
+        if (write) {
+          check(d?.pending?.id === attempt && d.pending.fence === fence && d.pending.step === step.id &&
+            d.pending.digest === job.digest && d.status === 'publishing', 'unconfirmed remote intent');
+          // Re-evaluate the ordinary scheduler on the detached copy, ignoring
+          // only this exact intent. Never clear pending in the journal.
+          view = { ...state, deliveries: { ...state.deliveries, [key]: { ...d, pending: undefined } } };
+        }
+        check(decision(view, job, clock(), { fence }).reason === 'ready', 'remote delivery no longer permitted');
+        check(isMockIO(io), 'remote session requires closed mock transport');
+        store.guard();
+      };
     }
 
     let result, error;
@@ -98,12 +113,14 @@ async function deliver(ctx, job, fence, ttl) {
       result = await adapter.executeStep({ job, step, delivery, io, before, clock });
       check(attempt && result?.remoteId, 'missing intent or receipt');
     } catch (err) {
-      if (guardError) throw guardError;
-      if (stopped) return;
+      if (err instanceof BarrierFailure) {
+        if (stopped) return;
+        throw err.cause;
+      }
       error = adapter.normalizeError(err, Boolean(attempt));
     }
     // Never catch a failed commit as an API refusal. Stop the entire run.
-    const more = store.transaction((state, emit) => {
+    const more = await store.transaction((state, emit) => {
       const now = tick(state, clock());
       const d = state.deliveries[key];
       const entry = { key, at: iso(now), step: step.id, id: attempt, fence };
@@ -140,18 +157,22 @@ async function deliver(ctx, job, fence, ttl) {
 }
 
 export async function dispatch({ store, load, io, clock = Date.now, rand = Math.random, leaseMs, sink }) {
+  if (store.assertCurrent) check(!sink && isMockIO(io), 'remote session requires closed mock transport');
   const jobs = ordered(load());
   const state = store.read();
   check(io.staging ? state.profile === 'staging' && state.id === io.storeId :
     (state.profile ?? 'mock') === 'mock', 'wrong store profile');
   for (const job of jobs) io.checkJob?.(job);
   const used = new Map();
-  store.transaction((state, emit) => recover(state, emit, tick(state, clock())));
+  await store.transaction((state, emit) => recover(state, emit, tick(state, clock())));
   for (const job of jobs) {
     if (io.signal?.aborted) break;
     const count = used.get(job.account) ?? 0;
+    // Avoid uploading a full checkpoint for every ineligible row. claim still
+    // checks eligibility inside the transaction before granting a lease.
+    if (store.assertCurrent && decision(store.read(), job, clock(), { count }).reason !== 'ready') continue;
     const ttl = leaseMs ?? Math.max(60000, job.retry.timeoutMs * 2);
-    const fence = claim(store, job, clock, count, ttl);
+    const fence = await claim(store, job, clock, count, ttl);
     if (fence === undefined) continue;
     used.set(job.account, count + 1);
     await deliver({ store, load, io, clock, rand }, job, fence, ttl);

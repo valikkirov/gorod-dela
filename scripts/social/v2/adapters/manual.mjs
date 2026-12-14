@@ -1,13 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { check } from '../common.mjs';
-import { normalizeError } from './http.mjs';
+import { guardedEffect, normalizeError } from './http.mjs';
 
-function executeStep({ job, io, before }) {
+function executeStep(ctx) {
+  const { io, job } = ctx;
   check(io.packageDir && fs.lstatSync(io.packageDir).isDirectory(), 'private package directory required');
+  return guardedEffect(ctx, true, () => createPackage(job, io.packageDir));
+}
+
+function createPackage(job, packageDir) {
   const name = job.contentId + '-' + job.targetId + '-' + job.digest.slice(0, 16);
-  const dir = path.join(io.packageDir, name);
-  before(true);
+  const dir = path.join(packageDir, name);
   fs.mkdirSync(dir, { mode: 0o700 });
   const write = (file, data) => fs.writeFileSync(path.join(dir, file), data, { flag: 'wx', mode: 0o600, flush: true });
   const media = job.assets.map(a => {

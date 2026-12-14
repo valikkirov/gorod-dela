@@ -40,7 +40,7 @@ function codeRevision() {
 
 // Only the validated config, manifests and their actual inputs. Never walk the
 // credentials directory, include permits, or archive unrelated files.
-function sources(config, queue) {
+export function sources(config, queue) {
   const files = new Map([['config.json', fs.readFileSync(config)]]);
   const cfg = loadConfig(config);
   const jobs = loadQueue(cfg, queue);
@@ -179,7 +179,7 @@ export async function backup(cfg, { now = Date.now(), intervalMs = 0 } = {}) {
   return { result: 'saved', file, ...result };
 }
 
-export function restoreVault(file, keyFile, output) {
+export function restoreVault(file, keyFile, output, { clock = Date.now } = {}) {
   const started = performance.now();
   const { metadata, files } = decode(file, keyFile);
   const parent = privatePath(path.dirname(output), true);
@@ -202,7 +202,7 @@ export function restoreVault(file, keyFile, output) {
         check(state.id === metadata.storeId, 'store identity mismatch');
         quarantine(state, { jobs });
         state.id = randomUUID();
-        state.recoveryHold = { snapshot: metadata.snapshot, from: metadata.createdAt, restoredAt: iso(Date.now()) };
+        state.recoveryHold = { snapshot: metadata.snapshot, from: metadata.createdAt, restoredAt: iso(clock()) };
         emit({ type: 'restored', ...state.recoveryHold });
         return { storeId: state.id, ...state.recoveryHold, paused: true };
       });

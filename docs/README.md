@@ -14,7 +14,10 @@
 | [i18n.md](i18n.md) | Перевод: ключи, каталог, английская адаптация, деньги в долларах |
 | [analytics.md](analytics.md) | Яндекс Метрика: параметры визита и цели |
 | [social-automation.md](social-automation.md) | Автопостинг v2, журнал, импорт. [Отчёт T01–T20](social-automation-p0.md) |
-| [Регламент P0.1a](social-automation-p01.md) | [Задание 0.2](social-automation-p01-task.md), изолированный воркер, резервные копии, переход и план P0.1b. [Отчёт A01–A12](social-automation-p01-report.md) |
+| [Регламент P0.1a](social-automation-p01.md) | Локальный изолированный воркер и исторический вариант размещения. [Задание 0.2](social-automation-p01-task.md), [отчёт A01–A12](social-automation-p01-report.md) |
+| [Дорожная карта автопостинга](social-automation-roadmap.md) | Согласованная бессерверная архитектура, этапы B1a–B4 и P0.2, [ADR 0013](adr/0013-social-serverless-journal.md) |
+| [Задание B1a и план B1b](social-automation-b1a-task.md) | Общий барьер удалённой долговечности, mock CAS, сценарии S01–S15, план облачных испытаний |
+| [Протокол B1a](social-automation-b1a.md) | Офлайн-запуск, владение журналом, восстановление и стоимость. [Отчёт S01–S15](social-automation-b1a-report.md) |
 | [testing.md](testing.md) | Тесты, прогоны баланса, проверка в браузере |
 | [adr/](adr/) | Архитектурные решения: что решили, почему, чем пожертвовали |
 | [citizens.md](citizens.md) | Почётные жители: порядок добавления и согласие |
