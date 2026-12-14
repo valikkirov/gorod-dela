@@ -1,13 +1,21 @@
 name: Превью ветки
 
-# Сборка ветки → папка preview/<ветка>/ в бакете Яндекса. Запускается по команде, а не на каждый пуш —
-# так экономятся минуты Actions: gh api -X POST repos/valikkirov/gorod-dela/actions/workflows/preview.yml/dispatches -f ref=<ветка>
-# Основная игра не меняется; сохранения превью хранятся отдельно (см. SAVE_NS в challenge.ts).
+# Запускается только вручную. Режим vk-qa компилирует VK Bridge и отдельное
+# пространство сохранений; боевой /vk/ и корень сайта никогда не изменяются.
 on:
   workflow_dispatch:
+    inputs:
+      build:
+        description: 'Вид превью'
+        required: true
+        default: web
+        type: choice
+        options:
+          - web
+          - vk-qa
 
 concurrency:
-  group: preview-${{ github.ref_name }}
+  group: preview-${{ github.ref_name }}-${{ inputs.build }}
   cancel-in-progress: true
 
 jobs:
@@ -31,13 +39,27 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      # Тесты гоняются локально перед пушем — в CI их не повторяем
-      - run: npm run build
-      - name: Выкладка превью
-        run: >
-          aws s3 sync dist "s3://$BUCKET/preview/$GITHUB_REF_NAME"
-          --endpoint-url "$ENDPOINT"
-          --cache-control "no-cache"
-          --delete
-      - name: Ссылка
-        run: echo "Превью → https://$BUCKET.website.yandexcloud.net/preview/$GITHUB_REF_NAME/" >> "$GITHUB_STEP_SUMMARY"
+      - name: Сборка обычного превью
+        if: ${{ inputs.build != 'vk-qa' }}
+        run: npm run build
+      - name: Сборка изолированного VK QA
+        if: ${{ inputs.build == 'vk-qa' }}
+        env:
+          VITE_VK_QA: '1'
+        run: |
+          npm run typecheck
+          npx vite build --mode vk --outDir dist-vk
+          printf 'mode=vk-qa\ncommit=%s\n' "$GITHUB_SHA" > dist-vk/qa-build.txt
+      - name: Выкладка обычного превью
+        if: ${{ inputs.build != 'vk-qa' }}
+        run: |
+          aws s3 sync dist "s3://$BUCKET/preview/$GITHUB_REF_NAME" \
+            --endpoint-url "$ENDPOINT" --cache-control "no-cache" --delete
+          echo "Превью → https://$BUCKET.website.yandexcloud.net/preview/$GITHUB_REF_NAME/" >> "$GITHUB_STEP_SUMMARY"
+      - name: Выкладка VK QA (только ветка, без prod)
+        if: ${{ inputs.build == 'vk-qa' }}
+        run: |
+          aws s3 sync dist-vk "s3://$BUCKET/preview/vk-qa/$GITHUB_REF_NAME" \
+            --endpoint-url "$ENDPOINT" --cache-control "no-cache" --delete
+          echo "VK QA → https://$BUCKET.website.yandexcloud.net/preview/vk-qa/$GITHUB_REF_NAME/" >> "$GITHUB_STEP_SUMMARY"
+          echo "Настройте URL только в тестовой группе VK; основной адрес приложения не менять." >> "$GITHUB_STEP_SUMMARY"
