@@ -14,7 +14,7 @@ import { Hud } from './game/hud';
 import { StreetScene, type SceneHooks } from './game/StreetScene';
 import { SkyScene } from './game/sky';
 import { autosave, loadGame } from './game/save';
-import { coachDone, coachSignal, resetCoach, startCoach } from './game/coach';
+import { coachDone, coachSale, coachSignal, resetCoach, startCoach } from './game/coach';
 import { effectiveGameSpeed, type CoachPace } from './game/coachPace';
 import { initMenu, onMenuClosed } from './game/mainMenu';
 import { switchLang } from './game/lang';
@@ -164,6 +164,10 @@ const hooksFor = (sim: Simulation, host?: StreetScene): SceneHooks => ({
     // Квартал открылся — он появляется на той же карте, за насыпью
     if (city.branch && !neighbor) addNeighbor(city.branch);
     hud.frame();
+  },
+  onSale: (sale) => {
+    // Не повторяем первый успех на другой точке: в обучении важна первая покупка стартового бизнеса.
+    if (sim === city.main) coachSale(sale);
   },
   onDayEnd: () => {
     hud.onDayEnd();
