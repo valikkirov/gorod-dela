@@ -8,12 +8,13 @@ import { L } from '../sim/i18n';
 import { ACCOUNT_API } from './account';
 import { goal, goalOnce, visitor } from './metrika';
 import { PLATFORM } from './platform';
+import { IS_VK_QA, STORAGE_NS } from './vkQa';
 import { isTelegram } from './telegram';
 
-const INVITED = 'gorod-dela:invited';
+const INVITED = `${STORAGE_NS}:invited`;
 const SITE = 'https://www.gorod-dela.ru';
 
-export const invitesOn = (): boolean => !!ACCOUNT_API && (PLATFORM === 'web' || PLATFORM === 'vk');
+export const invitesOn = (): boolean => !IS_VK_QA && !!ACCOUNT_API && (PLATFORM === 'web' || PLATFORM === 'vk');
 
 const read = (k: string): string | null => {
   try {
@@ -38,6 +39,8 @@ export type InviteResult = 'shared' | 'copied' | 'cancelled';
 
 /** Отправить приглашение: ВК — окно «Поделиться», телефон — системное меню, иначе — ссылка в буфер */
 export async function sendInvite(): Promise<InviteResult> {
+  // Тестовая группа не рассылает ссылки на боевую игру.
+  if (IS_VK_QA) return 'cancelled';
   const url = inviteLink();
   const text = L('Открой своё кафе в «Городе дела» — живой город, где каждый гость со своим характером. Играем вместе?');
   let result: InviteResult = 'cancelled';
