@@ -377,6 +377,7 @@ export class Hud {
   /** Развернуть нижний лист на телефоне — подставляет main */
   onExpand: () => void = () => {};
   private confirmRestart = false;
+  private resetState: 'idle' | 'pending' | 'failed' = 'idle';
   /** Открыт блок «Перенести игру»; transferError — что не так с загруженным файлом */
   private transfer = false;
   private transferError = '';
@@ -799,7 +800,8 @@ export class Hud {
     if (name) goalOnce(name, { premises: this.sim.cafe.premisesId });
   }
 
-  private onClick(ev: Event): void {
+  private onClick(ev: Event): void | Promise<void> {
+    if (this.resetState === 'pending') return;
     const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-action]');
     // Нажатие в поле ввода или списке — не действие: пересборка панели сбросила бы набранный текст и курсор
     if (!btn || btn.tagName === 'SELECT' || btn.tagName === 'INPUT' || btn.tagName === 'TEXTAREA') return;
@@ -1262,10 +1264,10 @@ export class Hud {
         this.onDeselect();
         break;
       case 'restart':
-        this.restart();
-        return;
+        return this.restart();
       case 'restart-ask':
         this.confirmRestart = !this.confirmRestart;
+        this.resetState = 'idle';
         break;
       case 'transfer':
         this.transfer = !this.transfer;
@@ -1301,6 +1303,7 @@ export class Hud {
   }
 
   private async onChange(ev: Event): Promise<void> {
+    if (this.resetState === 'pending') return;
     this.firstDecision((ev.target as HTMLElement).dataset?.action);
     const el = ev.target as HTMLSelectElement;
     const cafe = this.sim.cafe;
@@ -1404,11 +1407,17 @@ export class Hud {
   }
 
   /** Новая игра: стереть сохранение и перезапустить */
-  restart(): void {
-    goal('restart', { day: this.sim.today });
-    window.dispatchEvent(new Event('gorod-dela:reset'));
+  private async restart(): Promise<void> {
     const key = saveKeyFor(this.challenge);
-    clearSave(key);
+    this.resetState = 'pending';
+    this.render(true);
+    if (!(await clearSave(key))) {
+      this.resetState = 'failed';
+      this.confirmRestart = false;
+      this.render(true);
+      return;
+    }
+    goal('restart', { day: this.sim.today });
     // В Яндекс Играх адрес не трогаем: в нём параметры площадки
     if (DEBUG_CITY || IS_PORTAL || isTemporaryGame(key)) location.reload();
     else location.href = this.challenge ? challengeUrl() : location.pathname;
@@ -2901,12 +2910,12 @@ export class Hud {
 
   /** Всё про игру (аккаунт, друзья, испытание, Boosty, перенос, «как играть», начать заново) — в главном меню */
   menuBlock(): string {
-    return this.temporarySaveBlock() + this.restartLinks();
+    return this.restartStatus() + this.temporarySaveBlock() + this.restartLinks();
   }
 
   /** Нажатие в главном меню на действие панели (data-action) */
-  menuAction(ev: Event): void {
-    this.onClick(ev);
+  menuAction(ev: Event): void | Promise<void> {
+    return this.onClick(ev);
   }
 
   menuChange(ev: Event): Promise<void> {
@@ -2934,7 +2943,14 @@ export class Hud {
     </section>`;
   }
 
+  private restartStatus(): string {
+    if (this.resetState === 'pending') return `<p role="status">${L('Сброс игры ещё выполняется.')}</p>`;
+    if (this.resetState === 'failed') return `<p role="alert">${L('Сервер не подтвердил сброс. Проверь подключение и перезагрузи игру.')}</p>`;
+    return '';
+  }
+
   private restartLinks(): string {
+    if (this.resetState === 'pending') return '';
     if (DEBUG_CITY && !this.confirmRestart) {
       return `<div class="links">
         <button class="link" data-action="tutorial">${L('Как играть')}</button>
@@ -3713,8 +3729,9 @@ export class Hud {
     return tr`
       <div class="row head"><b>Банкротство</b><span class="badge neg">День ${last?.day ?? ''}</span></div>
       <p>Касса была в минусе ${ECONOMY.bankruptDays} дня подряд. Кафе закрыто, имущество ушло в счёт долгов.</p>
-      <p>Это не конец: посмотри итоги дней — кто не заходил и почему — и попробуй снова.</p>
-      <button class="primary" data-action="restart">Начать заново</button>`;
+      <p>Это не конец: посмотри итоги дней — кто не заходил и почему — и попробуй снова.</p>`
+      + this.restartStatus()
+      + (this.resetState === 'pending' ? '' : `<button class="primary" data-action="restart">${L('Начать заново')}</button>`);
   }
 
   private residentView(r: Resident): string {

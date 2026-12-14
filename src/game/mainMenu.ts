@@ -22,7 +22,7 @@ export interface MenuHooks {
   /** Игровые плашки и ссылки панели: аккаунт, друзья, испытание, Boosty, перенос, «как играть», начать заново */
   extra: () => string;
   /** Нажатие на них (data-action) — их обрабатывает панель */
-  action: (ev: Event) => void;
+  action: (ev: Event) => void | Promise<void>;
   /** Поле ввода в них (файл сохранения) */
   change: (ev: Event) => Promise<void>;
 }
@@ -108,14 +108,18 @@ export function openMenu(): void {
   document.body.append(root);
   render();
   root.querySelector<HTMLElement>('.main-menu')!.focus({ preventScroll: true });
-  root.addEventListener('click', (ev) => {
+  root.addEventListener('click', async (ev) => {
     // Плашки и ссылки панели: их действие делает панель; окна (обучение, идея, испытание) — после закрытия меню
     const act = (ev.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]');
     if (act) {
       const leave = ['tutorial', 'feedback', 'invite-open', 'challenge', 'normal-game', 'challenge-result', 'account-login'].includes(act.dataset.action ?? '');
       if (leave) close();
-      hooks.action(ev);
+      const completion = hooks.action(ev);
       if (!leave) render();
+      if (completion) {
+        await completion;
+        if (!leave) render();
+      }
       return;
     }
     const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-menu]');

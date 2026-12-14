@@ -47,7 +47,7 @@ declare global {
 
 /** Общий вид облака площадки: прочитать и записать сохранение */
 interface Cloud {
-  read(signal: AbortSignal): Promise<{ save?: unknown; savedAt?: unknown; day?: unknown }>;
+  read(signal: AbortSignal): Promise<{ save?: unknown; savedAt?: unknown; day?: unknown; readOnly?: boolean }>;
   write(save: string | null, savedAt: number, urgent: boolean, day?: number): void | Promise<void>;
 }
 
@@ -57,7 +57,7 @@ interface CloudCopy {
 }
 
 interface CloudConnection {
-  storage: Cloud;
+  storage: Cloud | null;
   save: CloudCopy | null;
 }
 
@@ -203,6 +203,7 @@ async function readPlatformSave(signal: AbortSignal): Promise<CloudConnection | 
   if (!storage) return null;
   const data = await storage.read(signal);
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Хранилище не вернуло результат чтения');
+  if (data.readOnly) storage = null;
   if (data.save == null) return { storage, save: null };
   const json = typeof data.save === 'string' ? decompressFromBase64(data.save) : null;
   if (!json) throw new Error('Облачную копию не удалось распаковать');
@@ -238,7 +239,8 @@ export async function initPlatform(): Promise<void> {
 }
 
 export function cloudSaveStatus(): 'disabled' | 'unavailable' | 'ready' {
-  return cloud === 'unavailable' ? 'unavailable' : cloud ? 'ready' : 'disabled';
+  if (!cloud) return 'disabled';
+  return cloud === 'unavailable' || !cloud.storage ? 'unavailable' : 'ready';
 }
 
 /** Блокируем изменения в облаке до следующей проверки при запуске. */
@@ -260,9 +262,11 @@ export function takeCloudSave(): CloudCopy | null {
 export function syncSave(json: string, savedAt: number, day: number, urgent: boolean): void {
   if (!cloud || cloud === 'unavailable' || (!urgent && savedAt - lastCloud < (PLATFORM === 'vk' ? VK_EVERY : 60_000))) return;
   const connection = cloud;
+  const { storage } = connection;
+  if (!storage) return;
   try {
     // Лимит Яндекса — 200 КБ на игрока: сжатое сохранение в 5–10 раз меньше
-    void connection.storage.write(compressToBase64(json), savedAt, urgent, day)?.catch(() => {
+    void storage.write(compressToBase64(json), savedAt, urgent, day)?.catch(() => {
       if (cloud === connection) suspendCloudSync();
     });
     lastCloud = savedAt;
@@ -272,15 +276,15 @@ export function syncSave(json: string, savedAt: number, day: number, urgent: boo
 }
 
 /** «Начать заново» удаляет облачную копию после успешной проверки облака. */
-export function clearCloud(savedAt: number): void {
-  if (!cloud || cloud === 'unavailable') return;
+export async function clearCloud(savedAt: number): Promise<boolean> {
+  if (!cloud || cloud === 'unavailable' || !cloud.storage) return false;
   const connection = cloud;
   try {
-    void connection.storage.write(null, savedAt, true)?.catch(() => {
-      if (cloud === connection) suspendCloudSync();
-    });
+    await cloud.storage.write(null, savedAt, true);
+    return true;
   } catch {
-    /* местное сохранение можно удалить и без облака */
+    if (cloud === connection) suspendCloudSync();
+    return false;
   }
 }
 

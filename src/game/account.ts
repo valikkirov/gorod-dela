@@ -41,7 +41,7 @@ let active: Session | null = null;
 let freshLogin = false;
 let miniLaunch: string | null = null;
 let cloudVersion: number | null | undefined;
-let writing = false;
+let pendingWrite: Promise<void> | null = null;
 export const isFreshLogin = (): boolean => freshLogin;
 export const accountCloudVersion = (): number | null | undefined => cloudVersion;
 export const accountName = (): string | null => active && session()?.token === active.token ? active.name || 'Telegram' : null;
@@ -140,13 +140,14 @@ export function logout(): void {
   }
 }
 
-async function call(method: string, body?: unknown, keepalive = false, signal?: AbortSignal): Promise<Response | null> {
+async function call(action: 'save-v2' | 'save', method: string, body?: unknown, keepalive = false, signal?: AbortSignal): Promise<Response | null> {
   const s = active;
   if (!s || session()?.token !== s.token) return null;
-  const res = await fetch(`${API}?action=save`, {
+  const res = await fetch(`${API}?action=${action}`, {
     method,
     headers: { authorization: `Bearer ${s.token}` },
     body: body === undefined ? undefined : JSON.stringify(body),
+    cache: 'no-store',
     keepalive,
     signal,
   });
@@ -155,38 +156,70 @@ async function call(method: string, body?: unknown, keepalive = false, signal?: 
   return res;
 }
 
+interface CloudRead {
+  save?: unknown;
+  savedAt?: unknown;
+  day?: unknown;
+  deleted?: boolean;
+  readOnly?: boolean;
+}
+
 /** Облако для platform.ts: как у площадок — прочитать и записать сжатое сохранение */
 export const accountCloud = {
-  async read(signal: AbortSignal): Promise<{ save?: unknown; savedAt?: unknown; day?: unknown }> {
-    let res = await call('GET', undefined, false, signal);
+  async read(signal: AbortSignal): Promise<CloudRead> {
+    let res = await call('save-v2', 'GET', undefined, false, signal);
     if (res?.status === 401 && miniLaunch && !session() && await auth({ initData: miniLaunch }, miniUserId(miniLaunch), signal)) {
-      res = await call('GET', undefined, false, signal);
+      res = await call('save-v2', 'GET', undefined, false, signal);
     }
     signal.throwIfAborted();
-    if (res?.status === 404) {
+    const error = res?.status === 404 ? (await res.json())?.error : undefined;
+    if (error === 'none') {
+      signal.throwIfAborted();
       cloudVersion = null;
       return {};
     }
+    // Старый сервер знает save, но игнорирует baseSavedAt. Запись через него запрещена.
+    const readOnly = error === 'unknown';
+    if (readOnly) {
+      res = await call('save', 'GET', undefined, false, signal);
+      if (res?.status === 404 && (await res.json())?.error === 'none') return { readOnly };
+    }
     if (!res?.ok) throw new Error(`Ошибка чтения облачной копии (${res?.status ?? 'нет сессии'})`);
-    const data = (await res.json()) as { save?: unknown; savedAt?: unknown; day?: unknown } | null;
+    const data = (await res.json()) as CloudRead | null;
+    signal.throwIfAborted();
+    if (readOnly && data?.deleted === true) return { readOnly };
     if (typeof data?.save !== 'string' || !data.save) throw new Error('В ответе сервера нет облачной копии');
     if (typeof data.savedAt !== 'number' || !Number.isFinite(data.savedAt)) throw new Error('Нет версии облачной копии');
-    signal.throwIfAborted();
-    cloudVersion = data.savedAt;
-    return data;
+    if (!readOnly) cloudVersion = data.savedAt;
+    return { save: data.save, savedAt: data.savedAt, day: data.day, readOnly };
   },
   async write(save: string | null, savedAt: number, urgent: boolean, day = 0): Promise<void> {
-    if (writing || cloudVersion === undefined) return;
-    // keepalive переживает закрытие вкладки, но берёт не больше 64 КБ
-    writing = true;
-    try {
+    const previous = pendingWrite;
+    if (save !== null && previous) return;
+    const owner = active;
+    const write = async () => {
+      if (!owner || active !== owner || cloudVersion === undefined) throw new Error('Нет проверенной версии облачной игры');
       const version = cloudVersion === null ? savedAt : Math.max(savedAt, cloudVersion + 1);
       const body = save === null ? { baseSavedAt: cloudVersion } : { save, savedAt: version, day, baseSavedAt: cloudVersion };
-      const res = await call(save === null ? 'DELETE' : 'PUT', body, urgent && (save?.length ?? 0) < 60_000, AbortSignal.timeout?.(6000));
-      if (!res?.ok) throw new Error('Облако не приняло сохранение');
-      cloudVersion = save === null ? null : version;
+      // keepalive переживает закрытие вкладки, но берёт не больше 64 КБ
+      const keepalive = urgent && (save?.length ?? 0) < 60_000;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 6000);
+      try {
+        const res = await call('save-v2', save === null ? 'DELETE' : 'PUT', body, keepalive, controller.signal);
+        if (!res?.ok || (await res.json())?.ok !== true) throw new Error('Облако не подтвердило изменение сохранения');
+        if (active === owner) cloudVersion = save === null ? null : version;
+      } finally {
+        clearTimeout(timeout);
+      }
+    };
+    // Сброс ждёт подтверждения текущей записи и использует её версию.
+    const operation = previous ? previous.then(write) : write();
+    pendingWrite = operation;
+    try {
+      await operation;
     } finally {
-      writing = false;
+      if (pendingWrite === operation) pendingWrite = null;
     }
   },
 };

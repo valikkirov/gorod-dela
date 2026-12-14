@@ -7,6 +7,7 @@
 //   GET  save  → {save, savedAt, day} или 404
 //   PUT  save  {save, savedAt, day, baseSavedAt?} → {ok}; прежнее сохранение остаётся копией saves/<id>.prev.json
 //   DELETE save {baseSavedAt?} → {ok}
+//   save-v2 повторяет save, но требует baseSavedAt (null или число) для PUT и DELETE.
 //   POST invite {ref, friend} — друг по ссылке игрока ref открыл первое заведение (без входа) → {ok, count}
 //   GET  invites&ref=<id> → {count}: сколько друзей игрока открыли заведение (не больше MAX_FRIENDS)
 // Токен сессии — подпись HMAC, ключ выводится из токена бота: отдельный секрет не нужен.
@@ -163,7 +164,9 @@ async function handler(event, context) {
   if (method === 'OPTIONS') return reply(origin, 204, {});
   iam = context?.token?.access_token ?? '';
   const action = event.queryStringParameters?.action;
-  if ((action === 'auth' || action === 'save') && !BOT) return reply(origin, 503, { error: 'server' });
+  const saveV2 = action === 'save-v2';
+  const saves = action === 'save' || saveV2;
+  if ((action === 'auth' || saves) && !BOT) return reply(origin, 503, { error: 'server' });
   const raw = event.isBase64Encoded ? Buffer.from(event.body ?? '', 'base64').toString() : (event.body ?? '');
   if (raw.length > MAX_SAVE) return reply(origin, 413, { error: 'too-big' });
   try {
@@ -187,33 +190,34 @@ async function handler(event, context) {
     const session = verifyToken((h.authorization ?? '').replace(/^Bearer /, ''));
     if (!session) return reply(origin, 401, { error: 'no-session' });
     const key = `saves/${session.a}.json`;
-    if (action === 'save' && method === 'GET') {
+    if (saves && method === 'GET') {
       const { save } = await readSave(key);
       return save ? reply(origin, 200, save) : reply(origin, 404, { error: 'none' });
     }
-    if (action === 'save' && method === 'PUT') {
-      const body = JSON.parse(raw);
-      if (typeof body.save !== 'string' || !Number.isFinite(body.savedAt)) return reply(origin, 400, { error: 'bad-save' });
+    if (saves && (method === 'PUT' || method === 'DELETE')) {
+      const body = JSON.parse(raw || '{}');
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return reply(origin, 400, { error: 'bad-save' });
+      const guarded = Object.hasOwn(body, 'baseSavedAt');
+      if (saveV2 && body.baseSavedAt !== null && !Number.isFinite(body.baseSavedAt)) {
+        return reply(origin, 400, { error: 'bad-base' });
+      }
+      if (method === 'PUT' && (typeof body.save !== 'string' || !Number.isFinite(body.savedAt))) {
+        return reply(origin, 400, { error: 'bad-save' });
+      }
       const previous = await readSave(key);
       const old = previous.save;
-      const guarded = Object.hasOwn(body, 'baseSavedAt');
       if (guarded && body.baseSavedAt !== (old?.savedAt ?? null)) {
         return reply(origin, 409, { error: 'conflict' });
+      }
+      if (method === 'DELETE') {
+        // Отсутствие игры записывается условным PUT, чтобы сброс не стёр запись другого устройства.
+        if (old) await updateSave(key, previous, { deleted: true });
+        return reply(origin, 200, { ok: true });
       }
       if (old && (old.savedAt > body.savedAt || (guarded && old.savedAt === body.savedAt))) {
         return reply(origin, 409, { error: 'older', savedAt: old.savedAt });
       }
       await updateSave(key, previous, { save: body.save, savedAt: body.savedAt, day: Number(body.day) || 0 });
-      return reply(origin, 200, { ok: true });
-    }
-    if (action === 'save' && method === 'DELETE') {
-      const body = JSON.parse(raw || '{}');
-      const previous = await readSave(key);
-      if (Object.hasOwn(body, 'baseSavedAt') && body.baseSavedAt !== (previous.save?.savedAt ?? null)) {
-        return reply(origin, 409, { error: 'conflict' });
-      }
-      // Отсутствие игры записывается условным PUT, чтобы сброс не стёр запись другого устройства.
-      if (previous.save) await updateSave(key, previous, { deleted: true });
       return reply(origin, 200, { ok: true });
     }
     return reply(origin, 404, { error: 'unknown' });

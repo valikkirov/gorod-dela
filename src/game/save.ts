@@ -13,6 +13,7 @@ const STAMP_DAY = 'gorod-dela:savedDay';
 const REPLACED_AT = 'gorod-dela:saveReplacedAt';
 const TEMPORARY_PARAM = 'temporary-save';
 let temporaryGame = false;
+let resettingKey: string | null = null;
 
 function readStorage(key: string): string | null {
   try {
@@ -129,6 +130,11 @@ export function loadGame(key = KEY): City | null {
 
   const base = slot.account ? readStorage(slot.cloudBase) : null;
   const status = cloudSaveStatus();
+  if (remote && slot.account && status === 'unavailable') {
+    // Старый сервер позволяет загрузить облачную игру как основу для временной.
+    const temporary = readTemporarySave(slot);
+    return temporary && temporary.savedAt >= stamp ? temporary.city : remote;
+  }
   const remoteChanged = slot.account && status === 'ready' && base !== String(accountCloudVersion());
   if (remoteChanged && (remote || base !== null)) {
     // Другая вкладка или устройство уже изменили облако. Локальную игру можно открыть отдельно.
@@ -162,7 +168,7 @@ export function loadGame(key = KEY): City | null {
 }
 
 export function saveGame(city: City, key = KEY, urgent = false): void {
-  if (DEBUG_CITY) return;
+  if (DEBUG_CITY || resettingKey === key) return;
   const slot = saveSlot(key);
   const json = JSON.stringify(city.serialize());
   const savedAt = Date.now();
@@ -180,18 +186,28 @@ export function saveGame(city: City, key = KEY, urgent = false): void {
   }
 }
 
-export function clearSave(key = KEY): void {
-  if (DEBUG_CITY) return;
+export async function clearSave(key = KEY): Promise<boolean> {
+  if (DEBUG_CITY) return true;
+  if (resettingKey !== null) return false;
   const slot = saveSlot(key);
-  const savedAt = Date.now();
   const temporary = isTemporaryGame(key);
+  if (usesCloud(key) && !temporary && cloudSaveStatus() === 'ready') {
+    resettingKey = key;
+    try {
+      if (!(await clearCloud(Date.now()))) return false;
+    } finally {
+      resettingKey = null;
+    }
+  }
+  const savedAt = Date.now();
   try {
     writeToBrowser(slot, null, savedAt, temporary);
     if (usesCloud(key) && !temporary) stampLocalSave(slot, savedAt, 0, true);
   } catch {
     /* нечего чистить */
   }
-  if (usesCloud(key) && !temporary) clearCloud(savedAt);
+  window.dispatchEvent(new Event('gorod-dela:reset'));
+  return true;
 }
 
 /** Просим браузер не стирать данные сайта сам (Safari через неделю без визитов, Chrome при нехватке места).
@@ -255,6 +271,7 @@ export async function importSave(file: File, key = KEY, confirmReplacement?: () 
     return L('Это не файл игры');
   }
   if (!city) return L('Файл от слишком старой версии игры');
+  if (resettingKey === key) return L('Сброс игры ещё выполняется.');
   const slot = saveSlot(key);
   const temporary = isTemporaryGame(key);
   if (parsed.temporary === true && !temporary && !confirmReplacement?.()) {

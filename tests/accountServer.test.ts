@@ -80,7 +80,11 @@ describe('Сервер аккаунтов', () => {
     // Более старое сохранение не затирает новое
     expect((await call('PUT', 'save', { save: 'old', savedAt: 50, day: 4 }, b.token)).statusCode).toBe(409);
     // Новый день — прошлое сохранение остаётся копией
-    await call('PUT', 'save', { save: 'new', savedAt: 200, day: 6 }, b.token);
+    expect((await call('PUT', 'save', { save: 'new', savedAt: 200, day: 6 }, b.token)).statusCode).toBe(200);
+    expect(JSON.parse((await call('GET', 'save-v2', undefined, b.token)).body)).toMatchObject({ save: 'new' });
+    expect((await call('PUT', 'save', { save: 'stale-pr-client', savedAt: 300, baseSavedAt: 100 }, b.token)).statusCode).toBe(409);
+    expect((await call('DELETE', 'save', undefined, b.token)).statusCode).toBe(200);
+    expect((await call('GET', 'save', undefined, b.token)).statusCode).toBe(404);
     expect([...store.keys()].some((k) => k.endsWith('.prev.json'))).toBe(true);
   });
 
@@ -93,25 +97,35 @@ describe('Сервер аккаунтов', () => {
 
   it('проверяет прочитанную версию перед записью и сбросом облачной игры', async () => {
     const { token } = JSON.parse((await call('POST', 'auth', { initData: initData({ id: 88, first_name: 'Тест' }) })).body);
-    expect((await call('PUT', 'save', { save: 'first', savedAt: 100, baseSavedAt: null }, token)).statusCode).toBe(200);
-    expect((await call('PUT', 'save', { save: 'newer', savedAt: 200, baseSavedAt: 100 }, token)).statusCode).toBe(200);
-    expect((await call('PUT', 'save', { save: 'stale', savedAt: 300, baseSavedAt: 100 }, token)).statusCode).toBe(409);
-    expect((await call('PUT', 'save', { save: 'empty', savedAt: 400, baseSavedAt: null }, token)).statusCode).toBe(409);
-    expect((await call('DELETE', 'save', { baseSavedAt: 100 }, token)).statusCode).toBe(409);
-    expect(JSON.parse((await call('GET', 'save', undefined, token)).body)).toMatchObject({ save: 'newer', savedAt: 200 });
-    expect((await call('DELETE', 'save', { baseSavedAt: 200 }, token)).statusCode).toBe(200);
-    expect((await call('GET', 'save', undefined, token)).statusCode).toBe(404);
-    expect((await call('PUT', 'save', { save: 'restart', savedAt: 500, baseSavedAt: null }, token)).statusCode).toBe(200);
+    expect((await call('PUT', 'save-v2', { save: 'first', savedAt: 100, baseSavedAt: null }, token)).statusCode).toBe(200);
+    expect((await call('PUT', 'save-v2', { save: 'newer', savedAt: 200, baseSavedAt: 100 }, token)).statusCode).toBe(200);
+    expect((await call('PUT', 'save-v2', { save: 'stale', savedAt: 300, baseSavedAt: 100 }, token)).statusCode).toBe(409);
+    expect((await call('PUT', 'save-v2', { save: 'empty', savedAt: 400, baseSavedAt: null }, token)).statusCode).toBe(409);
+    expect((await call('DELETE', 'save-v2', { baseSavedAt: 100 }, token)).statusCode).toBe(409);
+    expect(JSON.parse((await call('GET', 'save-v2', undefined, token)).body)).toMatchObject({ save: 'newer', savedAt: 200 });
+    expect((await call('DELETE', 'save-v2', { baseSavedAt: 200 }, token)).statusCode).toBe(200);
+    const empty = await call('GET', 'save-v2', undefined, token);
+    expect([empty.statusCode, JSON.parse(empty.body)]).toEqual([404, { error: 'none' }]);
+    expect((await call('PUT', 'save-v2', { save: 'restart', savedAt: 500, baseSavedAt: null }, token)).statusCode).toBe(200);
+  });
+
+  it('v2 не позволяет записать или удалить игру без версии', async () => {
+    const token = api.sign({ a: 'required-base', exp: Date.now() + 60_000 });
+    expect((await call('PUT', 'save', { save: 'existing', savedAt: 100 }, token)).statusCode).toBe(200);
+    expect((await call('PUT', 'save-v2', { save: 'unguarded', savedAt: 200 }, token)).statusCode).toBe(400);
+    expect((await call('DELETE', 'save-v2', undefined, token)).statusCode).toBe(400);
+    expect((await call('DELETE', 'save-v2', { baseSavedAt: '100' }, token)).statusCode).toBe(400);
+    expect(JSON.parse((await call('GET', 'save', undefined, token)).body)).toMatchObject({ save: 'existing' });
   });
 
   it('только одна из двух параллельных записей одной версии меняет облачную игру', async () => {
     const token = api.sign({ a: 'parallel-test', exp: Date.now() + 60_000 });
-    expect((await call('PUT', 'save', { save: 'initial', savedAt: 100, baseSavedAt: null }, token)).statusCode).toBe(200);
+    expect((await call('PUT', 'save-v2', { save: 'initial', savedAt: 100, baseSavedAt: null }, token)).statusCode).toBe(200);
     const edits = [
       { save: 'from-first', savedAt: 200, baseSavedAt: 100 },
       { save: 'from-second', savedAt: 300, baseSavedAt: 100 },
     ];
-    const results = await Promise.all(edits.map((edit) => call('PUT', 'save', edit, token)));
+    const results = await Promise.all(edits.map((edit) => call('PUT', 'save-v2', edit, token)));
     expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
     const winner = edits[results.findIndex((r) => r.statusCode === 200)];
     expect(JSON.parse((await call('GET', 'save', undefined, token)).body)).toMatchObject({ save: winner.save, savedAt: winner.savedAt });
