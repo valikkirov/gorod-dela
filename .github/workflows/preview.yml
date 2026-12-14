@@ -2,6 +2,8 @@ name: Превью ветки
 
 # Запускается только вручную. Режим vk-qa компилирует VK Bridge и отдельное
 # пространство сохранений; боевой /vk/ и корень сайта никогда не изменяются.
+# GitHub UI берёт список inputs из main и может не показывать новые поля ветки;
+# для ux/onboarding-vk-p0-20261214 ручной запуск ВСЕГДА делает VK QA даже без input.
 on:
   workflow_dispatch:
     inputs:
@@ -40,10 +42,10 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - name: Сборка обычного превью
-        if: ${{ inputs.build != 'vk-qa' }}
+        if: ${{ inputs.build != 'vk-qa' && github.ref_name != 'ux/onboarding-vk-p0-20261214' }}
         run: npm run build
       - name: Сборка изолированного VK QA
-        if: ${{ inputs.build == 'vk-qa' }}
+        if: ${{ inputs.build == 'vk-qa' || github.ref_name == 'ux/onboarding-vk-p0-20261214' }}
         env:
           VITE_VK_QA: '1'
         run: |
@@ -51,13 +53,13 @@ jobs:
           npx vite build --mode vk --outDir dist-vk
           printf 'mode=vk-qa\ncommit=%s\n' "$GITHUB_SHA" > dist-vk/qa-build.txt
       - name: Выкладка обычного превью
-        if: ${{ inputs.build != 'vk-qa' }}
+        if: ${{ inputs.build != 'vk-qa' && github.ref_name != 'ux/onboarding-vk-p0-20261214' }}
         run: |
           aws s3 sync dist "s3://$BUCKET/preview/$GITHUB_REF_NAME" \
             --endpoint-url "$ENDPOINT" --cache-control "no-cache" --delete
           echo "Превью → https://$BUCKET.website.yandexcloud.net/preview/$GITHUB_REF_NAME/" >> "$GITHUB_STEP_SUMMARY"
       - name: Выкладка VK QA (только ветка, без prod)
-        if: ${{ inputs.build == 'vk-qa' }}
+        if: ${{ inputs.build == 'vk-qa' || github.ref_name == 'ux/onboarding-vk-p0-20261214' }}
         run: |
           aws s3 sync dist-vk "s3://$BUCKET/preview/vk-qa/$GITHUB_REF_NAME" \
             --endpoint-url "$ENDPOINT" --cache-control "no-cache" --delete
