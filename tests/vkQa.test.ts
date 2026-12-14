@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localNamespaceForMode, vkCloudKeys } from '../src/game/vkQa';
+import { localNamespaceForMode, saveNamespaceForMode, vkCloudKeys } from '../src/game/vkQa';
 
 describe('закрытая VK QA-сборка не трогает prod-сохранения', () => {
   it('облачные ключи prod остаются прежними', () => {
@@ -19,6 +19,14 @@ describe('закрытая VK QA-сборка не трогает prod-сохр�
       expect(key.startsWith('gdqa_')).toBe(true);
       expect(keys(prod)).not.toContain(key);
     }
+  });
+
+  it('QA не использует общее localStorage-пространство других /preview/ страниц', () => {
+    expect(saveNamespaceForMode(true, '/preview/vk-qa/ux/onboarding-vk-p0-20261214/')).toBe('gorod-dela:vkqa');
+    expect(saveNamespaceForMode(true, '/')).toBe('gorod-dela:vkqa');
+    expect(saveNamespaceForMode(false, '/preview/some-branch/')).toBe('gorod-dela:preview');
+    expect(saveNamespaceForMode(false, '/vk/')).toBe('gorod-dela');
+    expect(saveNamespaceForMode(true, '/preview/vk-qa/test/') + ':save').not.toBe('gorod-dela:preview:save');
   });
 
   it('локальные сохранения QA отделены от действующей игры', () => {
