@@ -1,11 +1,14 @@
 // Обучение в игре: подсказка показывает, куда нажать, и ждёт, пока игрок сделает это сам.
 // Шаги: житель → его карточка → открыть помещение → меню → цена → скорость → первый гость → отчёт дня.
-// Игра не стоит на паузе: всё происходит по-настоящему, подсказка только ведёт.
+// Пока игрок наблюдает, город движется медленно; чтение и первые решения защищены паузой.
+// VK SDK и ручная пауза игрока имеют приоритет над темпом обучения.
 // Старые карточки «Как играть» остались справкой — по кнопке внизу панели.
 import type { City } from '../sim/city';
 import { bindShort } from '../sim/heroes';
 import { L, tr } from '../sim/i18n';
 import { goal, goalOnce } from './metrika';
+import { paceForCoachStep, type CoachPace } from './coachPace';
+import { placeCoachBubble } from './coachLayout';
 
 const KEY = 'gorod-dela:coach-done';
 
@@ -45,6 +48,7 @@ interface Ctx {
   speed: () => number;
   openDrawer: () => void;
   collapseDrawer: () => void;
+  setPace: (pace: CoachPace) => void;
 }
 
 interface Step {
@@ -104,9 +108,9 @@ const STEPS: Step[] = [
   {
     id: 'menu',
     text: () => tr`Теперь у тебя есть своё заведение! Загляни в меню: что продаёшь и почём.`,
-    target: () => q('#panel .tabs button:nth-child(2)'),
+    target: () => q('#panel .subtabs button[data-item="menu"]') ?? q('#panel .tabs button:nth-child(2)'),
     enter: (c) => c.openDrawer(),
-    signal: (n) => n === 'tab:menu',
+    done: () => !!q('#panel .menu-head'),
   },
   {
     id: 'price',
@@ -119,7 +123,7 @@ const STEPS: Step[] = [
   },
   {
     id: 'speed',
-    text: () => tr`Время идёт само. Ускорь его, чтобы быстрее дождаться гостей.`,
+    text: () => tr`Время пока на паузе. Нажми на скорость, чтобы запустить город и дождаться первых гостей.`,
     target: () => q('#speeds [data-role="cycle"]'),
     enter: (c) => c.collapseDrawer(),
     done: (c) => c.speed() > 1,
@@ -143,9 +147,13 @@ const STEPS: Step[] = [
   },
 ];
 
-export function startCoach(c: Ctx): void {
-  // Дело уже открыто (вернулся старый игрок) — учить нечему
-  if (opened(c)) {
+let activeCoachCleanup: (() => void) | null = null;
+
+export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
+  // Повторный запуск не должен оставлять второй обработчик и прежнюю паузу.
+  activeCoachCleanup?.();
+  // Для возвращающихся игроков обучение не принудительное; через меню его можно повторить.
+  if (opened(c) && !opts.replay) {
     markDone();
     return;
   }
@@ -163,14 +171,20 @@ export function startCoach(c: Ctx): void {
   let raf = 0;
   const shown = STEPS.filter((s) => !s.silent && !s.auto);
 
-  const finish = (how: 'done' | 'skip') => {
-    // Убираем подсветку обоих вариантов помещения при завершении/пропуске.
+  const cleanup = () => {
     document.querySelectorAll('.coach-option').forEach((el) => el.classList.remove('coach-option'));
     cancelAnimationFrame(raf);
     listeners.delete(onSignal);
     document.removeEventListener('click', onClick, true);
     ring.remove();
     bubble.remove();
+    c.setPace('play');
+    if (activeCoachCleanup === cleanup) activeCoachCleanup = null;
+  };
+  activeCoachCleanup = cleanup;
+
+  const finish = (how: 'done' | 'skip') => {
+    cleanup();
     markDone();
     goal(how === 'done' ? 'tutorial_done' : 'tutorial_skip', { step: STEPS[i]?.id ?? '' });
     // Пропустил обучение до шага с помещением — игра всё равно началась
@@ -184,6 +198,7 @@ export function startCoach(c: Ctx): void {
     const s = STEPS[i];
     state = { reports: c.city.main.reports.length };
     enteredAt = performance.now();
+    c.setPace(paceForCoachStep(s.id));
     s.enter?.(c);
     goal('tutorial_step', { step: s.id });
     if (s.id === 'open') goalOnce('game_start', { tutorial: 'coach' });
@@ -201,6 +216,7 @@ export function startCoach(c: Ctx): void {
     bubble.hidden = false;
     bubble.innerHTML = `
       ${n >= 0 ? `<small>${tr`Шаг ${n + 1} из ${shown.length}`}</small>` : ''}
+      ${paceForCoachStep(s.id) === 'inspect' ? `<small class="coach-time-note">⏸ ${L('Пауза')}</small>` : ''}
       <p>${bindShort(s.text())}</p>
       <div class="coach-actions">
         <button class="link" data-c="skip">${L('Пропустить обучение')}</button>
@@ -248,17 +264,16 @@ export function startCoach(c: Ctx): void {
   };
 
   const place = (s: Step) => {
-    // Выбор между киоском и кафе: подсвечиваем оба действительных варианта,
-    // а не только кнопку более дорогого кафе.
+    // Выбор между киоском и кафе: подсвечиваем оба действительных варианта.
     document.querySelectorAll<HTMLButtonElement>('#panel [data-action="open-cafe"]').forEach((button) => {
       button.classList.toggle('coach-option', s.id === 'open');
     });
     const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    const vh = window.visualViewport?.height ?? window.innerHeight;
     const el = s.target?.() ?? null;
     let r = el?.getBoundingClientRect() ?? null;
     if (el && r && r.width) {
-      // Цель в панели за краем — прокручиваем к ней (раз в шаг)
+      // Цель за границей видимой части панели — прокручиваем к ней один раз за шаг.
       const clip = el.closest('#panel')?.getBoundingClientRect();
       const out = clip ? r.top < clip.top || r.bottom > clip.bottom : r.bottom < 0 || r.top > vh;
       if (out && scrolledFor !== i && el.id !== 'panel') {
@@ -271,46 +286,36 @@ export function startCoach(c: Ctx): void {
         r = bottom > top ? new DOMRect(r.left, top, r.width, bottom - top) : null;
       }
     } else r = null;
-    const bw = Math.min(340, vw - 24);
-    bubble.style.width = `${bw}px`;
-    const bh = bubble.offsetHeight;
+    // Размер после CSS zoom, а не offsetHeight: положение рассчитываем в координатах окна.
+    const scale = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
+    bubble.style.width = `${Math.min(340, (vw - 24) / scale)}px`;
+    const rect = bubble.getBoundingClientRect();
+    const bw = rect.width;
+    const bh = rect.height;
+    const safeTop = (q('#topbar')?.getBoundingClientRect().bottom ?? 0) + 10;
+    const big = !!r && r.height > vh * 0.4;
+    ring.hidden = !r || big;
+    if (r && !big) {
+      const pad = 4;
+      ring.style.left = `${r.left - pad}px`;
+      ring.style.top = `${r.top - pad}px`;
+      ring.style.width = `${r.width + pad * 2}px`;
+      ring.style.height = `${r.height + pad * 2}px`;
+    }
+    const placement = placeCoachBubble(
+      vw, vh, bw, bh, safeTop, big ? null : r && {
+        left: r.left, top: r.top, width: r.width, height: r.height,
+      },
+    );
+    bubble.style.left = `${placement.left}px`;
+    bubble.style.top = `${placement.top}px`;
     const arrow = bubble.querySelector<HTMLElement>('.coach-arrow');
-    if (!r) {
-      // Без цели — над картой, под верхней панелью
-      ring.hidden = true;
-      const top = (q('#topbar')?.getBoundingClientRect().bottom ?? 0) + 12;
-      bubble.style.left = `${(vw - bw) / 2}px`;
-      bubble.style.top = `${top}px`;
-      if (arrow) arrow.hidden = true;
-      return;
-    }
-    const big = r.height > vh * 0.4;
-    ring.hidden = big;
-    const pad = 4;
-    ring.style.left = `${r.left - pad}px`;
-    ring.style.top = `${r.top - pad}px`;
-    ring.style.width = `${r.width + pad * 2}px`;
-    ring.style.height = `${r.height + pad * 2}px`;
-    const left = Math.min(Math.max(12, r.left + r.width / 2 - bw / 2), vw - bw - 12);
-    let top: number;
-    let above: boolean;
-    if (big) {
-      // Цель — вся панель: подсказка прямо над ней
-      above = true;
-      top = Math.max(12, r.top - bh - 12);
-    } else if (r.top - bh - 16 > 8) {
-      above = true;
-      top = r.top - bh - 14;
-    } else {
-      above = false;
-      top = Math.min(r.bottom + 14, vh - bh - 8);
-    }
-    bubble.style.left = `${left}px`;
-    bubble.style.top = `${top}px`;
     if (arrow) {
-      arrow.hidden = big;
-      arrow.dataset.side = above ? 'below' : 'above';
-      arrow.style.left = `${Math.min(Math.max(16, r.left + r.width / 2 - left), bw - 16)}px`;
+      arrow.hidden = !placement.arrow;
+      if (placement.arrow && r) {
+        arrow.dataset.side = placement.arrow;
+        arrow.style.left = `${Math.min(Math.max(16, r.left + r.width / 2 - placement.left), bw - 16)}px`;
+      }
     }
   };
 
