@@ -9,6 +9,7 @@ import { L, tr } from '../sim/i18n';
 import { goal, goalOnce } from './metrika';
 import { paceForCoachStep, type CoachPace } from './coachPace';
 import { placeCoachBubble } from './coachLayout';
+import { firstDayResultText, firstSaleText, type FirstSaleFact } from './coachFirstSale';
 
 const KEY = 'gorod-dela:coach-done';
 
@@ -43,12 +44,24 @@ export function coachSignal(name: string): void {
   for (const l of listeners) l(name);
 }
 
+/** Точное событие покупки — в отличие от общего счётчика гостей. */
+export interface CoachSale {
+  residentId: number;
+  itemId: string;
+  price: number;
+}
+const saleListeners = new Set<(sale: CoachSale) => void>();
+export function coachSale(sale: CoachSale): void {
+  for (const listener of saleListeners) listener(sale);
+}
+
 interface Ctx {
   city: City;
   speed: () => number;
   openDrawer: () => void;
   collapseDrawer: () => void;
   setPace: (pace: CoachPace) => void;
+  showReport: () => void;
 }
 
 interface Step {
@@ -75,6 +88,7 @@ interface Step {
 interface State {
   /** Сколько дней в отчётах было при входе в шаг */
   reports: number;
+  saleDay: number;
 }
 
 const q = <T extends HTMLElement = HTMLElement>(sel: string): T | null => document.querySelector<T>(sel);
@@ -136,14 +150,25 @@ const STEPS: Step[] = [
   {
     id: 'first',
     text: () => tr`<b>Первый гость!</b> Чтобы о тебе узнало больше людей, загляни потом во вкладку «Гости → Реклама».`,
-    auto: 7000,
+    auto: 5500,
+    ok: () => L('Дальше'),
   },
-  { id: 'wait', text: () => '', silent: true, done: (c, s) => c.city.main.reports.length > s.reports },
+  {
+    id: 'wait',
+    text: () => '',
+    silent: true,
+    // Не ждём лишний день, если отчёт сформировался во время поздравления.
+    done: (c, s) => c.city.main.reports.some((r) => r.day >= s.saleDay),
+  },
   {
     id: 'report',
     text: () => tr`<b>Конец дня — отчёт.</b> Сколько заработал и кто почему не зашёл. Первая неделя почти всегда в минусе — ты вкладываешься в известность. Дальше — сам!`,
-    target: () => q('#panel'),
-    ok: () => L('Играть'),
+    target: () => q('#panel .result-block') ?? q('#panel'),
+    enter: (c) => {
+      c.showReport();
+      c.openDrawer();
+    },
+    ok: () => L('Играть дальше'),
   },
 ];
 
@@ -165,7 +190,9 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
   document.body.append(ring, bubble);
 
   let i = -1;
-  let state: State = { reports: 0 };
+  let state: State = { reports: 0, saleDay: c.city.main.today };
+  let firstSale: FirstSaleFact | null = null;
+  let firstSaleDay = c.city.main.today;
   let enteredAt = 0;
   let scrolledFor = -1;
   let raf = 0;
@@ -175,6 +202,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     document.querySelectorAll('.coach-option').forEach((el) => el.classList.remove('coach-option'));
     cancelAnimationFrame(raf);
     listeners.delete(onSignal);
+    saleListeners.delete(onSale);
     document.removeEventListener('click', onClick, true);
     ring.remove();
     bubble.remove();
@@ -196,7 +224,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     while (i < STEPS.length && STEPS[i].skip?.(c)) i += 1;
     if (i >= STEPS.length) return finish('done');
     const s = STEPS[i];
-    state = { reports: c.city.main.reports.length };
+    state = { reports: c.city.main.reports.length, saleDay: firstSaleDay };
     enteredAt = performance.now();
     c.setPace(paceForCoachStep(s.id));
     s.enter?.(c);
@@ -214,16 +242,40 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     }
     const n = shown.indexOf(s);
     bubble.hidden = false;
+    bubble.dataset.step = s.id;
     bubble.innerHTML = `
       ${n >= 0 ? `<small>${tr`Шаг ${n + 1} из ${shown.length}`}</small>` : ''}
       ${paceForCoachStep(s.id) === 'inspect' ? `<small class="coach-time-note">⏸ ${L('Пауза')}</small>` : ''}
-      <p>${bindShort(s.text())}</p>
+      <p>${bindShort(stepText(s))}</p>
       <div class="coach-actions">
         <button class="link" data-c="skip">${L('Пропустить обучение')}</button>
         ${s.ok ? `<button class="primary" data-c="ok">${s.ok()}</button>` : ''}
       </div>
       <i class="coach-arrow"></i>`;
   };
+
+  const stepText = (s: Step): string => {
+    if (s.id === 'first' && firstSale) return firstSaleText(firstSale);
+    if (s.id === 'report') {
+      const report = c.city.main.reports.at(-1);
+      if (report) return firstDayResultText(report.guests, report.revenue, report.profit);
+    }
+    return s.text();
+  };
+
+  const onSale = (sale: CoachSale) => {
+    if (firstSale || !c.city.main.cafe.opened) return;
+    const resident = c.city.main.residents[sale.residentId];
+    const item = c.city.main.cafe.menu.find((m) => m.id === sale.itemId);
+    firstSale = {
+      residentName: resident?.name ?? L('Покупатель'),
+      itemName: item?.name ?? L('Заказ'),
+      price: sale.price,
+    };
+    firstSaleDay = c.city.main.today;
+    if (STEPS[i]?.id === 'guest') next();
+  };
+  saleListeners.add(onSale);
 
   const onSignal = (name: string) => {
     if (STEPS[i]?.signal?.(name)) next();
@@ -255,7 +307,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     if (s.done?.(c, state) || (s.auto && performance.now() - enteredAt > s.auto)) return next();
     if (s.silent) return;
     // Текст шага может зависеть от того, что на экране (позиция меню открыта или нет)
-    const text = s.text();
+    const text = stepText(s);
     if (text !== lastText) {
       lastText = text;
       render();
