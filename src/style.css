@@ -4159,6 +4159,8 @@ a.foot-tile:hover {
 .coach-bubble {
   position: fixed;
   z-index: 21;
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
   padding: 12px 14px 10px;
   border: 2px solid #4a2e1e;
   border-radius: 14px;
@@ -4173,6 +4175,37 @@ a.foot-tile:hover {
 .coach-ring[hidden],
 .coach-arrow[hidden] {
   display: none;
+}
+
+.coach-bubble .coach-time-note {
+  display: inline-block;
+  align-self: flex-start;
+  width: auto;
+  margin: 2px 0 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #efe1ca;
+  color: #70452c;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Кнопка промотки обходит тик, поэтому недоступна на этапах с защитой времени. */
+.coach-time-paused #night-skip {
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+@media (max-width: 430px) {
+  .coach-bubble {
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+
+  .coach-actions .link,
+  .coach-actions .primary {
+    min-height: 44px;
+  }
 }
 
 .coach-bubble small {
