@@ -27,6 +27,6 @@ describe('обучение: первый реальный покупатель',
     expect(pos).toContain('+');
     expect(neg).toContain('5');
     expect(neg).toContain('250');
-    expect(neg).toContain('−'); // знак в форматировании денег — может отличаться? Проверить фактическую валютную строку.
+    expect(neg).toContain('−');
   });
 });
