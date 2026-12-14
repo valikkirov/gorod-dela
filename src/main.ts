@@ -31,6 +31,10 @@ import logoRu from './game/art/logo-ru.webp';
 import logoEn from './game/art/logo-en.webp';
 import { getLang } from './sim/i18n';
 import { gameReady, initPlatform, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying } from './game/platform';
+import { IS_VK_QA } from './game/vkQa';
+
+// Маркер изолированной тестовой VK-сборки: её нельзя путать с действующей игрой.
+if (IS_VK_QA) document.documentElement.classList.add('vk-qa');
 
 // Метрика — на сайте и на российских площадках (Яндекс Игры сами советуют её ставить в код игры).
 // На CrazyGames без неё: там игроки из ЕС, а окна согласия на сбор данных у нас нет
