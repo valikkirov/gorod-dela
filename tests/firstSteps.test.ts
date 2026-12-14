@@ -18,6 +18,17 @@ describe('Первые шаги', () => {
     expect(sim.drainEvents().filter((e) => e.type === 'step').length).toBe(FIRST_STEPS.length);
   });
 
+  it('знакомство с жителем до открытия бизнеса сохраняется после открытия', () => {
+    const sim = new Simulation(17);
+    expect(sim.cafe.opened).toBe(false);
+    sim.markStep('resident');
+    expect(sim.steps.resident).toBeDefined();
+    expect(sim.openCafe('kiosk')).toBe(true);
+    expect(sim.steps.resident).toBeDefined();
+    const restored = Simulation.restore(JSON.parse(JSON.stringify(sim.serialize())))!;
+    expect(restored.steps.resident).toBe(sim.steps.resident);
+  });
+
   it('та же цена шаг не засчитывает', () => {
     const sim = new Simulation(7);
     sim.openCafe();
