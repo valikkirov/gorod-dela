@@ -5,6 +5,11 @@ export const IS_VK_QA = import.meta.env.VITE_PLATFORM === 'vk' && import.meta.en
 export function localNamespaceForMode(qa: boolean): string {
   return qa ? 'gorod-dela:vkqa' : 'gorod-dela';
 }
+/** Учитывает, что все /preview/* живут на одном origin/localStorage. */
+export function saveNamespaceForMode(qa: boolean, pathname: string): string {
+  if (qa) return localNamespaceForMode(true);
+  return pathname.includes('/preview/') ? 'gorod-dela:preview' : localNamespaceForMode(false);
+}
 export const STORAGE_NS = localNamespaceForMode(IS_VK_QA);
 
 /** VK Bridge хранит данные на уровне appId, а не адреса мини-приложения. */
