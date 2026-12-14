@@ -9,6 +9,7 @@ import { FEEDBACK_URL } from './feedback';
 import { goal } from './metrika';
 
 import { L, tr } from '../sim/i18n';
+import { IS_VK_QA } from './vkQa';
 export interface Challenge {
   id: number;
   seed: number;
@@ -20,7 +21,7 @@ export interface Challenge {
 export const CHALLENGE: Challenge = { id: 2, seed: 20261015, days: 14, title: L('Испытание недели №2') };
 
 /** Превью веток лежат в папке preview/ того же сайта: их игры хранятся отдельно и не трогают настоящую */
-export const SAVE_NS = typeof location !== 'undefined' && location.pathname.includes('/preview/') ? 'gorod-dela:preview' : 'gorod-dela';
+export const SAVE_NS = IS_VK_QA ? 'gorod-dela:vkqa' : typeof location !== 'undefined' && location.pathname.includes('/preview/') ? 'gorod-dela:preview' : 'gorod-dela';
 const RESULT_KEY = `${SAVE_NS}:challenge-${CHALLENGE.id}-result`;
 
 export const isChallenge = (): boolean => new URLSearchParams(location.search).has('challenge');
