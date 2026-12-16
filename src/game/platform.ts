@@ -126,7 +126,7 @@ function updateVkCloudStatus(status: VkCloudReadState): void {
   if (IS_VK_QA && typeof document !== 'undefined') {
     // Только диагностический статус, без ключей, токенов или данных игрока.
     document.body?.setAttribute('data-vk-cloud-status',
-      status === 'ready' ? 'готово' : status === 'failed' ? 'ошибка' : 'проверка');
+      status === 'ready' ? 'чтение ОК' : status === 'failed' ? 'ошибка' : status === 'conflict' ? 'конфликт' : 'проверка');
   }
 }
 
@@ -144,6 +144,7 @@ async function initVk(): Promise<void> {
     return out;
   };
   let written = 0;
+  let vkWriteQueue: Promise<void> = Promise.resolve();
   // Облако ВКонтакте: одно и то же у игрока на телефоне, в приложении и на vk.com
   cloud = {
     read: async () => {
@@ -160,21 +161,35 @@ async function initVk(): Promise<void> {
     },
     write: (save, savedAt, _urgent, day) => {
       if (!canWriteVkCloud(vkCloudReadState)) return;
-      const chunks = save === null ? [] : (save.match(new RegExp(`[\\s\\S]{1,${VK_CHUNK}}`, 'g')) ?? []);
-      const jobs: Promise<unknown>[] = chunks.map((value, i) => bridge.send('VKWebAppStorageSet', { key: VK_KEYS.part(i), value }));
-      // Старые лишние куски — стереть
-      for (let i = chunks.length; i < written; i++) jobs.push(bridge.send('VKWebAppStorageSet', { key: VK_KEYS.part(i), value: '' }));
-      // Сначала данные, затем метаданные. Ошибки не скрываем от QA-статуса.
-      void Promise.all(jobs)
-        .then(async () => {
-          await Promise.all([
-            bridge.send('VKWebAppStorageSet', { key: VK_KEYS.at, value: String(savedAt) }),
-            bridge.send('VKWebAppStorageSet', { key: VK_KEYS.day, value: String(day ?? 0) }),
-          ]);
-          await bridge.send('VKWebAppStorageSet', { key: VK_KEYS.n, value: String(chunks.length) });
-          written = chunks.length;
-        })
-        .catch(() => updateVkCloudStatus('failed'));
+      // Каждая запись дождётся предыдущей, чтобы короткий pagehide не смешал
+      // разные версии одной игры с конкурирующими StorageSet.
+      vkWriteQueue = vkWriteQueue.then(async () => {
+        if (!canWriteVkCloud(vkCloudReadState)) return;
+        // Прежде чем писать, читаем удалённую метку. Старый клиент (день 1)
+        // не должен перезаписать более развитый город (день 13).
+        const remoteHead = await get([VK_KEYS.n, VK_KEYS.at, VK_KEYS.day]);
+        const remoteCount = parseVkChunkCount(remoteHead[VK_KEYS.n]);
+        if (save !== null && remoteCount > 0) {
+          if (shouldLoadVkCloud(remoteHead[VK_KEYS.day], Number(day ?? 0), remoteHead[VK_KEYS.at], savedAt)) {
+            updateVkCloudStatus('conflict');
+            return;
+          }
+        }
+        const chunks = save === null ? [] : (save.match(new RegExp(`[\\\\s\\\\S]{1,${VK_CHUNK}}`, 'g')) ?? []);
+        // Проверяем предел числа частей; иначе новая запись может стать неполной.
+        if (chunks.length > 64) throw new Error('VK save is too large');
+        const jobs: Promise<unknown>[] = chunks.map((value, i) => bridge.send('VKWebAppStorageSet', { key: VK_KEYS.part(i), value }));
+        for (let i = chunks.length; i < written; i++) {
+          jobs.push(bridge.send('VKWebAppStorageSet', { key: VK_KEYS.part(i), value: '' }));
+        }
+        await Promise.all(jobs);
+        await Promise.all([
+          bridge.send('VKWebAppStorageSet', { key: VK_KEYS.at, value: String(savedAt) }),
+          bridge.send('VKWebAppStorageSet', { key: VK_KEYS.day, value: String(day ?? 0) }),
+        ]);
+        await bridge.send('VKWebAppStorageSet', { key: VK_KEYS.n, value: String(chunks.length) });
+        written = chunks.length;
+      }).catch(() => updateVkCloudStatus('failed'));
     },
   };
   // Приложение ВКонтакте свернули или открыли поверх другой экран — игра на паузе
