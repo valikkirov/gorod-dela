@@ -7,7 +7,7 @@
 import { compressToBase64, decompressFromBase64 } from 'lz-string';
 import { accountCloud, initAccount, isFreshLogin } from './account';
 import { IS_VK_QA, STORAGE_NS, vkCloudKeys } from './vkQa';
-import { canWriteVkCloud, joinVkChunks, parseVkChunkCount, shouldLoadVkCloud, type VkCloudReadState } from './vkCloudSafety';
+import { canWriteVkCloud, joinVkChunks, parseVkChunkCount, shouldLoadVkCloud, VK_MAX_SAVE_CHUNKS, type VkCloudReadState } from './vkCloudSafety';
 
 export type Platform = 'web' | 'yandex' | 'vk' | 'crazygames';
 export const PLATFORM = (import.meta.env.VITE_PLATFORM ?? 'web') as Platform;
@@ -177,7 +177,7 @@ async function initVk(): Promise<void> {
         }
         const chunks = save === null ? [] : (save.match(new RegExp(`[\\s\\S]{1,${VK_CHUNK}}`, 'g')) ?? []);
         // Проверяем предел числа частей; иначе новая запись может стать неполной.
-        if (chunks.length > 64) throw new Error('VK save is too large');
+        if (chunks.length > VK_MAX_SAVE_CHUNKS) throw new Error('VK save is too large');
         const jobs: Promise<unknown>[] = chunks.map((value, i) => bridge.send('VKWebAppStorageSet', { key: VK_KEYS.part(i), value }));
         for (let i = chunks.length; i < written; i++) {
           jobs.push(bridge.send('VKWebAppStorageSet', { key: VK_KEYS.part(i), value: '' }));
@@ -224,6 +224,7 @@ export async function initPlatform(): Promise<void> {
     }
     return;
   }
+  if (PLATFORM === 'vk') updateVkCloudStatus('pending');
   try {
     // SDK может не ответить (игра открыта вне площадки) — ждём не дольше 6 секунд и играем без него
     const init = PLATFORM === 'yandex' ? initYandex() : PLATFORM === 'crazygames' ? initCrazyGames() : initVk();
