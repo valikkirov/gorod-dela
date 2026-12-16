@@ -175,7 +175,7 @@ async function initVk(): Promise<void> {
             return;
           }
         }
-        const chunks = save === null ? [] : (save.match(new RegExp(`[\\\\s\\\\S]{1,${VK_CHUNK}}`, 'g')) ?? []);
+        const chunks = save === null ? [] : (save.match(new RegExp(`[\\s\\S]{1,${VK_CHUNK}}`, 'g')) ?? []);
         // Проверяем предел числа частей; иначе новая запись может стать неполной.
         if (chunks.length > 64) throw new Error('VK save is too large');
         const jobs: Promise<unknown>[] = chunks.map((value, i) => bridge.send('VKWebAppStorageSet', { key: VK_KEYS.part(i), value }));
