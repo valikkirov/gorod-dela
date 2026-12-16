@@ -54,3 +54,38 @@ export function shouldLoadVkCloud(
 export function canWriteVkCloud(status: VkCloudReadState): boolean {
   return status === 'ready';
 }
+
+
+/** VK Bridge плохо переносит параллельные StorageSet на одном user/app.
+ * Пишем каждый ключ последовательно. Только после всех частей — метаданные.
+ * Старые лишние части очищаем ПОСЛЕ смены числа частей: при обрыве
+ * так меньше вероятность потерять читаемый заголовок.
+ * Полная атомарность при обрыве между перезаписью части и commit ещё не достигнута.
+ */
+export async function commitVkChunks(
+  set: (key: string, value: string) => Promise<unknown>,
+  keys: { n: string; at: string; day: string; part: (i: number) => string },
+  chunks: string[],
+  previousCount: number,
+  savedAt: number,
+  day: number,
+): Promise<void> {
+  if (
+    !Number.isSafeInteger(previousCount) || previousCount < 0 || previousCount > VK_MAX_SAVE_CHUNKS
+    || chunks.length > VK_MAX_SAVE_CHUNKS
+    || !Number.isFinite(savedAt) || savedAt < 0
+    || !Number.isSafeInteger(day) || day < 0
+    || chunks.some((chunk) => !chunk)
+  ) {
+    throw new Error('Invalid VK cloud write metadata');
+  }
+  for (let i = 0; i < chunks.length; i++) {
+    await set(keys.part(i), chunks[i]);
+  }
+  await set(keys.at, String(savedAt));
+  await set(keys.day, String(day));
+  await set(keys.n, String(chunks.length));
+  for (let i = chunks.length; i < previousCount; i++) {
+    await set(keys.part(i), '');
+  }
+}
