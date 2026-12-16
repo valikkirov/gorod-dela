@@ -7,6 +7,7 @@
 import { compressToBase64, decompressFromBase64 } from 'lz-string';
 import { accountCloud, initAccount, isFreshLogin } from './account';
 import { IS_VK_QA, STORAGE_NS, vkCloudKeys } from './vkQa';
+import { canWriteVkCloud, joinVkChunks, parseVkChunkCount, shouldLoadVkCloud, type VkCloudReadState } from './vkCloudSafety';
 
 export type Platform = 'web' | 'yandex' | 'vk' | 'crazygames';
 export const PLATFORM = (import.meta.env.VITE_PLATFORM ?? 'web') as Platform;
@@ -119,6 +120,16 @@ const VK_CHUNK = 4000;
 const VK_KEYS = vkCloudKeys(IS_VK_QA);
 /** ВКонтакте ограничивает частоту запросов: в облако — не чаще раза в 5 минут (и при сворачивании) */
 const VK_EVERY = 5 * 60_000;
+let vkCloudReadState: VkCloudReadState = 'pending';
+function updateVkCloudStatus(status: VkCloudReadState): void {
+  vkCloudReadState = status;
+  if (IS_VK_QA && typeof document !== 'undefined') {
+    // Только диагностический статус, без ключей, токенов или данных игрока.
+    document.body?.setAttribute('data-vk-cloud-status',
+      status === 'ready' ? 'готово' : status === 'failed' ? 'ошибка' : 'проверка');
+  }
+}
+
 
 async function initVk(): Promise<void> {
   const { default: bridge } = await import('@vkontakte/vk-bridge');
@@ -137,29 +148,33 @@ async function initVk(): Promise<void> {
   cloud = {
     read: async () => {
       const head = await get([VK_KEYS.n, VK_KEYS.at, VK_KEYS.day]);
-      const n = Number(head[VK_KEYS.n] || 0);
+      const n = parseVkChunkCount(head[VK_KEYS.n]);
       if (!n) return {};
       const parts = await get(Array.from({ length: n }, (_, i) => VK_KEYS.part(i)));
-      const save = Array.from({ length: n }, (_, i) => parts[VK_KEYS.part(i)] ?? '').join('');
+      const save = joinVkChunks(
+        Array.from({ length: n }, (_, i) => parts[VK_KEYS.part(i)]),
+        n,
+      );
       written = n;
       return { save, savedAt: head[VK_KEYS.at], day: head[VK_KEYS.day] };
     },
     write: (save, savedAt, _urgent, day) => {
+      if (!canWriteVkCloud(vkCloudReadState)) return;
       const chunks = save === null ? [] : (save.match(new RegExp(`[\\s\\S]{1,${VK_CHUNK}}`, 'g')) ?? []);
       const jobs: Promise<unknown>[] = chunks.map((value, i) => bridge.send('VKWebAppStorageSet', { key: VK_KEYS.part(i), value }));
       // Старые лишние куски — стереть
       for (let i = chunks.length; i < written; i++) jobs.push(bridge.send('VKWebAppStorageSet', { key: VK_KEYS.part(i), value: '' }));
-      written = chunks.length;
-      // Заголовок — после кусков: недописанное сохранение не прочитается как целое
+      // Сначала данные, затем метаданные. Ошибки не скрываем от QA-статуса.
       void Promise.all(jobs)
-        .then(() =>
-          Promise.all([
-            bridge.send('VKWebAppStorageSet', { key: VK_KEYS.n, value: String(chunks.length) }),
+        .then(async () => {
+          await Promise.all([
             bridge.send('VKWebAppStorageSet', { key: VK_KEYS.at, value: String(savedAt) }),
             bridge.send('VKWebAppStorageSet', { key: VK_KEYS.day, value: String(day ?? 0) }),
-          ]),
-        )
-        .catch(() => {});
+          ]);
+          await bridge.send('VKWebAppStorageSet', { key: VK_KEYS.n, value: String(chunks.length) });
+          written = chunks.length;
+        })
+        .catch(() => updateVkCloudStatus('failed'));
     },
   };
   // Приложение ВКонтакте свернули или открыли поверх другой экран — игра на паузе
@@ -197,13 +212,32 @@ export async function initPlatform(): Promise<void> {
   try {
     // SDK может не ответить (игра открыта вне площадки) — ждём не дольше 6 секунд и играем без него
     const init = PLATFORM === 'yandex' ? initYandex() : PLATFORM === 'crazygames' ? initCrazyGames() : initVk();
-    await Promise.race([init, new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000))]);
-    if (!cloud) return;
-    const data = await cloud.read();
-    const at = Number(data.savedAt ?? 0);
-    if (typeof data.save === 'string' && at > stamp()) cloudSave = decompressFromBase64(data.save) || null;
+    await Promise.race([init, new Promise((_, reject) => setTimeout(() => reject(new Error('init timeout')), PLATFORM === 'vk' ? 12000 : 6000))]);
+    if (!cloud) {
+      if (PLATFORM === 'vk') updateVkCloudStatus('failed');
+      return;
+    }
+    const data = await Promise.race([
+      cloud.read(),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('cloud read timeout')), PLATFORM === 'vk' ? 12000 : 6000)),
+    ]);
+    if (PLATFORM === 'vk') {
+      if (typeof data.save === 'string') {
+        // Пустая/повреждённая копия — ошибка чтения. Не открываем путь перезаписи.
+        const decoded = decompressFromBase64(data.save);
+        if (!decoded || !JSON.parse(decoded)?.main) throw new Error('Invalid VK cloud save');
+        if (shouldLoadVkCloud(data.day, Number(localStorage.getItem(STAMP_DAY) ?? 0), data.savedAt, stamp())) {
+          cloudSave = decoded;
+        }
+      }
+      updateVkCloudStatus('ready');
+    } else {
+      const at = Number(data.savedAt ?? 0);
+      if (typeof data.save === 'string' && at > stamp()) cloudSave = decompressFromBase64(data.save) || null;
+    }
   } catch {
-    // Без SDK (локальная проверка сборки) игра идёт с местным сохранением
+    // Чтение облака не подтверждено: локальная игра допустима, облачная запись запрещена.
+    if (PLATFORM === 'vk') updateVkCloudStatus('failed');
   }
 }
 
@@ -225,7 +259,7 @@ export function savedLocally(json: string, urgent = false, day = 0): void {
   } catch {
     /* без хранилища — только облако */
   }
-  if (!cloud || (!urgent && now - lastCloud < (PLATFORM === 'vk' ? VK_EVERY : 60_000))) return;
+  if (!cloud || (PLATFORM === 'vk' && !canWriteVkCloud(vkCloudReadState)) || (!urgent && now - lastCloud < (PLATFORM === 'vk' ? VK_EVERY : 60_000))) return;
   lastCloud = now;
   // Лимит Яндекса — 200 КБ на игрока: сжатое сохранение в 5–10 раз меньше
   cloud.write(compressToBase64(json), now, urgent, day);
@@ -233,6 +267,7 @@ export function savedLocally(json: string, urgent = false, day = 0): void {
 
 /** «Начать заново»: стереть и облачное сохранение, иначе на другом устройстве вернётся старая игра */
 export function clearCloud(): void {
+  if (PLATFORM === 'vk' && !canWriteVkCloud(vkCloudReadState)) return;
   cloud?.write(null, Date.now(), true);
 }
 
