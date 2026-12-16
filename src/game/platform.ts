@@ -7,7 +7,7 @@
 import { compressToBase64, decompressFromBase64 } from 'lz-string';
 import { accountCloud, initAccount, isFreshLogin } from './account';
 import { IS_VK_QA, STORAGE_NS, vkCloudKeys } from './vkQa';
-import { canWriteVkCloud, joinVkChunks, parseVkChunkCount, shouldLoadVkCloud, splitVkChunks, type VkCloudReadState } from './vkCloudSafety';
+import { canWriteVkCloud, commitVkChunks, joinVkChunks, parseVkChunkCount, shouldLoadVkCloud, splitVkChunks, type VkCloudReadState } from './vkCloudSafety';
 
 export type Platform = 'web' | 'yandex' | 'vk' | 'crazygames';
 export const PLATFORM = (import.meta.env.VITE_PLATFORM ?? 'web') as Platform;
@@ -143,7 +143,6 @@ async function initVk(): Promise<void> {
     }
     return out;
   };
-  let written = 0;
   let vkWriteQueue: Promise<void> = Promise.resolve();
   // Облако ВКонтакте: одно и то же у игрока на телефоне, в приложении и на vk.com
   cloud = {
@@ -156,7 +155,6 @@ async function initVk(): Promise<void> {
         Array.from({ length: n }, (_, i) => parts[VK_KEYS.part(i)]),
         n,
       );
-      written = n;
       return { save, savedAt: head[VK_KEYS.at], day: head[VK_KEYS.day] };
     },
     write: (save, savedAt, _urgent, day) => {
@@ -176,17 +174,14 @@ async function initVk(): Promise<void> {
           }
         }
         const chunks = save === null ? [] : splitVkChunks(save, VK_CHUNK);
-        const jobs: Promise<unknown>[] = chunks.map((value, i) => bridge.send('VKWebAppStorageSet', { key: VK_KEYS.part(i), value }));
-        for (let i = chunks.length; i < written; i++) {
-          jobs.push(bridge.send('VKWebAppStorageSet', { key: VK_KEYS.part(i), value: '' }));
-        }
-        await Promise.all(jobs);
-        await Promise.all([
-          bridge.send('VKWebAppStorageSet', { key: VK_KEYS.at, value: String(savedAt) }),
-          bridge.send('VKWebAppStorageSet', { key: VK_KEYS.day, value: String(day ?? 0) }),
-        ]);
-        await bridge.send('VKWebAppStorageSet', { key: VK_KEYS.n, value: String(chunks.length) });
-        written = chunks.length;
+        await commitVkChunks(
+          (key, value) => bridge.send('VKWebAppStorageSet', { key, value }),
+          VK_KEYS,
+          chunks,
+          remoteCount,
+          savedAt,
+          day ?? 0,
+        );
       }).catch(() => updateVkCloudStatus('failed'));
     },
   };
