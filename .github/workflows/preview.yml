@@ -4,6 +4,7 @@ name: Превью ветки
 # пространство сохранений; боевой /vk/ и корень сайта никогда не изменяются.
 # GitHub UI берёт список inputs из main и может не показывать новые поля ветки;
 # для ux/onboarding-vk-p0-20261214 ручной запуск ВСЕГДА делает VK QA даже без input.
+# Режим QA разрешён ТОЛЬКО для этой ветки, а не для main с ошибочно выбранным input.
 on:
   workflow_dispatch:
     inputs:
@@ -45,7 +46,7 @@ jobs:
         if: ${{ inputs.build != 'vk-qa' && github.ref_name != 'ux/onboarding-vk-p0-20261214' }}
         run: npm run build
       - name: Сборка изолированного VK QA
-        if: ${{ inputs.build == 'vk-qa' || github.ref_name == 'ux/onboarding-vk-p0-20261214' }}
+        if: ${{ github.ref_name == 'ux/onboarding-vk-p0-20261214' }}
         env:
           VITE_VK_QA: '1'
         run: |
@@ -59,7 +60,7 @@ jobs:
             --endpoint-url "$ENDPOINT" --cache-control "no-cache" --delete
           echo "Превью → https://$BUCKET.website.yandexcloud.net/preview/$GITHUB_REF_NAME/" >> "$GITHUB_STEP_SUMMARY"
       - name: Выкладка VK QA-кандидата (не трогать #143 и prod)
-        if: ${{ inputs.build == 'vk-qa' || github.ref_name == 'ux/onboarding-vk-p0-20261214' }}
+        if: ${{ github.ref_name == 'ux/onboarding-vk-p0-20261214' }}
         run: |
           # Версионированный адрес: каждый SHA в своём префиксе.
           # Предыдущая тестовая версия #143 не перезаписывается и остаётся для отката.
