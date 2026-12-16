@@ -58,10 +58,13 @@ jobs:
           aws s3 sync dist "s3://$BUCKET/preview/$GITHUB_REF_NAME" \
             --endpoint-url "$ENDPOINT" --cache-control "no-cache" --delete
           echo "Превью → https://$BUCKET.website.yandexcloud.net/preview/$GITHUB_REF_NAME/" >> "$GITHUB_STEP_SUMMARY"
-      - name: Выкладка VK QA (только ветка, без prod)
+      - name: Выкладка VK QA-кандидата (не трогать #143 и prod)
         if: ${{ inputs.build == 'vk-qa' || github.ref_name == 'ux/onboarding-vk-p0-20261214' }}
         run: |
-          aws s3 sync dist-vk "s3://$BUCKET/preview/vk-qa/$GITHUB_REF_NAME" \
-            --endpoint-url "$ENDPOINT" --cache-control "no-cache" --delete
-          echo "VK QA → https://$BUCKET.website.yandexcloud.net/preview/vk-qa/$GITHUB_REF_NAME/" >> "$GITHUB_STEP_SUMMARY"
-          echo "Настройте URL только в тестовой группе VK; основной адрес приложения не менять." >> "$GITHUB_STEP_SUMMARY"
+          # Версионированный адрес: каждый SHA в своём префиксе.
+          # Предыдущая тестовая версия #143 не перезаписывается и остаётся для отката.
+          QA_PREFIX="preview/vk-qa-candidate/$GITHUB_SHA"
+          aws s3 sync dist-vk "s3://$BUCKET/$QA_PREFIX" \
+            --endpoint-url "$ENDPOINT" --cache-control "no-cache"
+          echo "VK QA-кандидат → https://$BUCKET.website.yandexcloud.net/$QA_PREFIX/" >> "$GITHUB_STEP_SUMMARY"
+          echo "Старое VK QA #143 не изменено. Новый URL подключать только в тестовой группе после проверки и согласования." >> "$GITHUB_STEP_SUMMARY"
