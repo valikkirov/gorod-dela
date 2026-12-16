@@ -231,10 +231,13 @@ export async function initPlatform(): Promise<void> {
       if (PLATFORM === 'vk') updateVkCloudStatus('failed');
       return;
     }
-    const data = await Promise.race([
-      cloud.read(),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('cloud read timeout')), PLATFORM === 'vk' ? 12000 : 6000)),
-    ]);
+    // Новый предел ожидания нужен только VK; не меняем поведение SDK других площадок.
+    const data = PLATFORM === 'vk'
+      ? await Promise.race([
+          cloud.read(),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('VK cloud read timeout')), 12000)),
+        ])
+      : await cloud.read();
     if (PLATFORM === 'vk') {
       if (typeof data.save === 'string') {
         // Пустая/повреждённая копия — ошибка чтения. Не открываем путь перезаписи.
