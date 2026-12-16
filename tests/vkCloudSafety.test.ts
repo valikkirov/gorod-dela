@@ -4,12 +4,14 @@ import {
   joinVkChunks,
   parseVkChunkCount,
   shouldLoadVkCloud,
+  splitVkChunks,
 } from '../src/game/vkCloudSafety';
 
 describe('VK cloud: fail-closed safety', () => {
   it('не разрешает перезапись облака до успешного начального чтения', () => {
     expect(canWriteVkCloud('pending')).toBe(false);
     expect(canWriteVkCloud('failed')).toBe(false);
+    expect(canWriteVkCloud('conflict')).toBe(false);
     expect(canWriteVkCloud('ready')).toBe(true);
   });
 
@@ -28,6 +30,15 @@ describe('VK cloud: fail-closed safety', () => {
     expect(() => joinVkChunks(['part-a', ''], 2)).toThrow();
     expect(() => joinVkChunks(['part-a', undefined], 2)).toThrow();
     expect(() => joinVkChunks(['part-a'], 2)).toThrow();
+  });
+
+  it('точно разбивает содержимое по частям и собирает обратно', () => {
+    const raw = 'ABC123\\nТестовая строка 🚃 '.repeat(400);
+    const chunks = splitVkChunks(raw, 4000);
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.every((v) => v.length <= 4000)).toBe(true);
+    expect(chunks.join('')).toBe(raw);
+    expect(() => splitVkChunks(raw, 0)).toThrow();
   });
 
   it('день 13 из облака важнее нового дня 1 на телефоне даже при иной метке', () => {
