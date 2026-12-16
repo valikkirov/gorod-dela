@@ -4491,7 +4491,7 @@ a.foot-tile:hover {
 /* Визуальный водяной знак только для отдельной VK QA-сборки.
    Не принимает клики и не меняет верстку рабочего интерфейса. */
 html.vk-qa body::after {
-  content: 'VK QA · тестовая версия';
+  content: 'VK QA · тестовая версия · облако: ' attr(data-vk-cloud-status);
   position: fixed;
   bottom: max(8px, env(safe-area-inset-bottom));
   left: 8px;
