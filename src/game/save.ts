@@ -1,11 +1,11 @@
 import { City, type CitySave } from '../sim/city';
 import type { SaveData } from '../sim/simulation';
 import { clearCloud, IS_PORTAL, savedLocally, takeCloudSave } from './platform';
-import { IS_VK_QA, saveNamespaceForMode } from './vkQa';
+import { SAVE_KEY } from './vkQa';
 
 import { L } from '../sim/i18n';
 // Сохранение в браузере игрока. Каждый браузер и устройство — своя игра.
-const KEY = `${saveNamespaceForMode(IS_VK_QA, location.pathname)}:save`;
+export const KEY = SAVE_KEY;
 // Испытание недели хранится под своим ключом — обычная игра не затирается
 
 export function loadGame(key = KEY): City | null {
