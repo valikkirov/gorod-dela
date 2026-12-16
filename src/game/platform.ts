@@ -126,7 +126,7 @@ function updateVkCloudStatus(status: VkCloudReadState): void {
   if (IS_VK_QA && typeof document !== 'undefined') {
     // Только диагностический статус, без ключей, токенов или данных игрока.
     document.body?.setAttribute('data-vk-cloud-status',
-      status === 'ready' ? 'чтение ОК' : status === 'failed' ? 'ошибка' : status === 'conflict' ? 'конфликт' : 'проверка');
+      status === 'synced' ? 'запись проверена' : status === 'ready' ? 'чтение ОК' : status === 'failed' ? 'ошибка' : status === 'conflict' ? 'конфликт' : 'проверка');
   }
 }
 
@@ -182,6 +182,17 @@ async function initVk(): Promise<void> {
           savedAt,
           day ?? 0,
         );
+        // Подтверждение StorageSet недостаточно: VK Bridge иногда отвечает
+        // до того, как все ключи доступны при следующем чтении.
+        // Перечитываем только своё QA/обычное пространство ключей через Bridge.
+        if (save !== null) {
+          if (!cloud) throw new Error('VK cloud missing during readback');
+          const verified = await cloud.read();
+          if (verified.save !== save || Number(verified.savedAt) !== savedAt || Number(verified.day) !== Number(day ?? 0)) {
+            throw new Error('VK cloud verification mismatch');
+          }
+        }
+        updateVkCloudStatus('synced');
       }).catch(() => updateVkCloudStatus('failed'));
     },
   };
