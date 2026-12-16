@@ -2,7 +2,7 @@
  * Чистые функции: без обращения к VK Bridge, localStorage и данным игрока.
  */
 
-export type VkCloudReadState = 'pending' | 'ready' | 'failed' | 'conflict';
+export type VkCloudReadState = 'pending' | 'ready' | 'synced' | 'failed' | 'conflict';
 
 export const VK_MAX_SAVE_CHUNKS = 64;
 
@@ -52,7 +52,7 @@ export function shouldLoadVkCloud(
 
 /** Если начальное чтение облака не было успешным, клиент не имеет права его перезаписывать. */
 export function canWriteVkCloud(status: VkCloudReadState): boolean {
-  return status === 'ready';
+  return status === 'ready' || status === 'synced';
 }
 
 
