@@ -14,6 +14,7 @@ describe('VK cloud: fail-closed safety', () => {
     expect(canWriteVkCloud('failed')).toBe(false);
     expect(canWriteVkCloud('conflict')).toBe(false);
     expect(canWriteVkCloud('ready')).toBe(true);
+    expect(canWriteVkCloud('synced')).toBe(true);
   });
 
   it('отличает отсутствие облака от битого заголовка', () => {
