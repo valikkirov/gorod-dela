@@ -25,6 +25,15 @@ export function joinVkChunks(parts: Array<string | undefined>, count: number): s
   return parts.join('');
 }
 
+/** Вместо RegExp разрезаем base64 детерминированно, без потери переводов строк. */
+export function splitVkChunks(value: string, chunkSize: number): string[] {
+  if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0) throw new Error('Invalid VK chunk size');
+  const chunks: string[] = [];
+  for (let i = 0; i < value.length; i += chunkSize) chunks.push(value.slice(i, i + chunkSize));
+  if (chunks.length > VK_MAX_SAVE_CHUNKS) throw new Error('VK save is too large');
+  return chunks;
+}
+
 /** Приоритет имеет более развитая игра, а внутри одного дня — свежая метка. */
 export function shouldLoadVkCloud(
   remoteDay: unknown,
