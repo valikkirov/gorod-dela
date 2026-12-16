@@ -2,7 +2,7 @@
  * Чистые функции: без обращения к VK Bridge, localStorage и данным игрока.
  */
 
-export type VkCloudReadState = 'pending' | 'ready' | 'failed';
+export type VkCloudReadState = 'pending' | 'ready' | 'failed' | 'conflict';
 
 export const VK_MAX_SAVE_CHUNKS = 64;
 
