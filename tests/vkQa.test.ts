@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { localNamespaceForMode, saveNamespaceForMode, vkCloudKeys } from '../src/game/vkQa';
+import { localNamespaceForMode, saveNamespaceForMode, SAVE_KEY, vkCloudKeys } from '../src/game/vkQa';
+import { KEY as SAVE_MODULE_KEY } from '../src/game/save';
+import { saveKeyFor } from '../src/game/challenge';
 
 describe('закрытая VK QA-сборка не трогает prod-сохранения', () => {
   it('облачные ключи prod остаются прежними', () => {
@@ -27,6 +29,12 @@ describe('закрытая VK QA-сборка не трогает prod-сохр�
     expect(saveNamespaceForMode(false, '/preview/some-branch/')).toBe('gorod-dela:preview');
     expect(saveNamespaceForMode(false, '/vk/')).toBe('gorod-dela');
     expect(saveNamespaceForMode(true, '/preview/vk-qa/test/') + ':save').not.toBe('gorod-dela:preview:save');
+  });
+
+  it('регрессия VK-06: ключ загрузки равен ключу автосохранения и облачного моста', () => {
+    expect(SAVE_MODULE_KEY).toBe(SAVE_KEY);
+    expect(saveKeyFor(false)).toBe(SAVE_MODULE_KEY);
+    expect(saveKeyFor(true)).not.toBe(SAVE_MODULE_KEY);
   });
 
   it('локальные сохранения QA отделены от действующей игры', () => {
