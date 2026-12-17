@@ -16,7 +16,8 @@ import { SkyScene } from './game/sky';
 import { autosave, loadGame } from './game/save';
 import { coachDone, coachSale, coachSignal, resetCoach, startCoach } from './game/coach';
 import { effectiveGameSpeed, type CoachPace } from './game/coachPace';
-import { initMenu, onMenuClosed } from './game/mainMenu';
+import { vkSyncMenu } from './game/vkSync';
+import { initMenu, openMenu, onMenuClosed } from './game/mainMenu';
 import { switchLang } from './game/lang';
 import { Simulation } from './sim/simulation';
 import { City } from './sim/city';
@@ -289,6 +290,7 @@ const coachCtx = {
 };
 initMenu(
   {
+    sync: PLATFORM === 'vk' && !challenge && !params.has('seed') ? vkSyncMenu(city, openMenu) : undefined,
     started: () => city.main.cafe.opened || city.main.today > 1,
     pause: () => {
       const was = hud.speed;

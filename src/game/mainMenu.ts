@@ -12,6 +12,7 @@ import { BUS_LABEL, sound, type Bus } from './sound';
 const NB = ' ';
 
 export interface MenuHooks {
+  sync?: () => void;
   /** Есть сохранённая игра (подпись «Продолжить» вместо «Играть») */
   started: () => boolean;
   /** Поставить на паузу и вернуть прежнюю скорость */
@@ -70,8 +71,15 @@ function render(): void {
     <div class="chips">${scales}</div>
     <small>Дождь, снег и\u00a0облака над картой</small>
     <div class="chips">${onOff('fx', settings.weatherFx)}</div>
-    ${PLATFORM === 'vk' ? tr`<small>Игра сохраняется и\u00a0в\u00a0облако ВКонтакте: продолжишь с\u00a0телефона или компьютера.</small>` : ''}
+    ${PLATFORM === 'vk' && !hooks.sync ? tr`<small>Игра сохраняется и\u00a0в\u00a0облако ВКонтакте: продолжишь с\u00a0телефона или компьютера.</small>` : ''}
   </div>`;
+  if (hooks.sync) {
+    const box = document.createElement('section');
+    box.className = 'vk-sync';
+    box.setAttribute('aria-live', 'polite');
+    root.querySelector('.menu-game')?.before(box);
+    hooks.sync();
+  }
 }
 
 function close(): void {

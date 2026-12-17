@@ -4505,3 +4505,49 @@ html.vk-qa body::after {
   pointer-events: none;
   opacity: 0.85;
 }
+
+/* Телефон: текст календаря переносится независимо от кассы и управления. */
+@media (max-width: 899px) {
+  #topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "clock cash" "clock speeds";
+    gap: 4px 8px;
+    flex: none;
+    padding-inline: 8px;
+  }
+  #clock {
+    grid-area: clock;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.28;
+  }
+  #clock small { display: block; margin-top: 3px; }
+  #cash {
+    grid-area: cash;
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: baseline;
+    gap: 5px;
+    font-size: 16px;
+  }
+  #speeds { grid-area: speeds; justify-self: end; }
+  #topbar > :is(#cash, #speeds, #clock) { zoom: min(1.15, var(--ui)); }
+}
+@media (max-width: 430px) {
+  #cash small { font-size: 10px; }
+  #topbar > :is(#cash, #speeds, #clock) { zoom: 1; }
+  #cash b { font-size: clamp(14px, 4vw, 17px); }
+}
+.vk-sync {
+  display: grid;
+  gap: 8px;
+  background: #f3eddf;
+  border-radius: 12px;
+  padding: 12px;
+  line-height: 1.35;
+  text-align: left;
+}
+.vk-sync[data-conflict] { background: #fff0dc; border: 1px solid #d59b60; }
+.vk-sync button { min-height: 44px; white-space: normal; }
