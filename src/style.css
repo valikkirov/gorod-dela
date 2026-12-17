@@ -4488,23 +4488,27 @@ a.foot-tile:hover {
   white-space: nowrap;
 }
 
-/* Визуальный водяной знак только для отдельной VK QA-сборки.
-   Не принимает клики и не меняет верстку рабочего интерфейса. */
-html.vk-qa body::after {
+/* Резервируем место для статуса только в тестовой сборке. */
+html.vk-qa { --qa-height: 22px; }
+html.vk-qa #app { height: calc(100dvh - var(--qa-height)); }
+html.vk-qa body::before {
   content: 'VK QA · тестовая версия · облако: ' attr(data-vk-cloud-status);
-  position: fixed;
-  bottom: max(8px, env(safe-area-inset-bottom));
-  left: 8px;
-  z-index: 9999;
+  display: block;
+  height: var(--qa-height);
   background: #663322;
   color: #fff3da;
-  font: 700 11px/1.3 Inter, system-ui, sans-serif;
-  letter-spacing: 0.02em;
-  padding: 5px 8px;
-  border-radius: 6px;
-  pointer-events: none;
-  opacity: 0.85;
+  font: 700 clamp(9px, 3.2vw, 11px)/var(--qa-height) system-ui, sans-serif;
+  text-align: center;
+  white-space: nowrap;
 }
+html.vk-qa .overlay { top: var(--qa-height); }
+html.vk-qa .main-menu { max-height: calc((100dvh - var(--qa-height) - 32px) / var(--ui)); }
+.clock-weather::before { content: '· '; }
+@media (max-width: 899px) {
+  .clock-weather::before { content: none; }
+  #drawer[data-size] { max-height: var(--coach-limit, calc(100% - 64px)); }
+}
+body:has(.menu-overlay) :is(.coach-bubble, .coach-ring) { visibility: hidden; }
 
 /* Телефон: текст календаря переносится независимо от кассы и управления. */
 @media (max-width: 899px) {

@@ -56,6 +56,7 @@ describe('VK manual sync', () => {
     const sync = await import('../src/game/vkSync');
     expect(() => sync.installSnapshot({ ...snapshot, day: 2 }, 'original')).toThrow();
     expect(local.has('gorod-dela:vkqa:save')).toBe(false);
+    expect(sync.checkSnapshot(snapshot)).toMatch(/\d\u00a0₽$/);
     sync.installSnapshot(snapshot, 'original');
     expect(local.get('gorod-dela:vkqa:save:before-vk-load')).toBe('original');
     expect(local.get('gorod-dela:vkqa:save')).toBe(json);

@@ -13,6 +13,13 @@ describe('темп обучения', () => {
     expect(effectiveGameSpeed(2, paceForCoachStep('guest'), false)).toBe(2);
   });
 
+  it('удерживает город на первой покупке и после подтверждения уважает ручную паузу', () => {
+    for (const speed of [0, 1, 2, 4]) {
+      expect(effectiveGameSpeed(speed, paceForCoachStep('first'), false)).toBe(0);
+      expect(effectiveGameSpeed(speed, paceForCoachStep('wait'), false)).toBe(speed);
+    }
+  });
+
   it('не ускоряет улицу во время осмотра и уважает ручную паузу', () => {
     expect(effectiveGameSpeed(1, 'observe', false)).toBe(0.25);
     expect(effectiveGameSpeed(4, 'observe', false)).toBe(0.25);
