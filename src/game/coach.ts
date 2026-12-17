@@ -82,8 +82,6 @@ interface Step {
   skip?: (c: Ctx) => boolean;
   /** Без подсказки: просто ждём */
   silent?: boolean;
-  /** Через сколько мс шаг закончится сам */
-  auto?: number;
 }
 
 interface State {
@@ -111,7 +109,7 @@ const STEPS: Step[] = [
   },
   {
     id: 'open',
-    text: () => tr`Выбери помещение. Кафе с залом — гости сидят и заказывают больше. Киоск у метро дешевле, только навынос.`,
+    text: () => tr`Выбери место. В киоске у метро продают навынос. В кафе есть зал, где гости могут сделать ещё один заказ.`,
     target: () => q('#panel .premises-list') ?? q('#panel [data-action="open-cafe"]'),
     enter: (c) => {
       // Из карточки жителя — обратно к помещениям
@@ -122,7 +120,7 @@ const STEPS: Step[] = [
   },
   {
     id: 'menu',
-    text: () => tr`Теперь у тебя есть своё заведение! Загляни в меню: что продаёшь и почём.`,
+    text: () => tr`Открой вкладку «Меню» и посмотри, что ты продаёшь и по какой цене.`,
     target: () => q('#panel .subtabs button[data-item="menu"]') ?? q('#panel .tabs button:nth-child(2)'),
     enter: (c) => c.openDrawer(),
     done: () => !!q('#panel .menu-head'),
@@ -131,7 +129,7 @@ const STEPS: Step[] = [
     id: 'price',
     text: () =>
       q('#panel [data-action="price-up"]')
-        ? tr`Поменяй цену: дороже — больше денег с гостя, но часть гостей уйдёт.`
+        ? tr`Измени цену кнопкой «+» или «−». Чем выше цена, тем меньше жителей смогут позволить себе покупку.`
         : tr`Нажми на любую позицию меню.`,
     target: () => q('#panel [data-action="price-up"]') ?? q('#panel [data-action="item-toggle"]'),
     done: (c) => c.city.main.steps.price !== undefined,
@@ -151,14 +149,13 @@ const STEPS: Step[] = [
   {
     id: 'first',
     text: () => tr`<b>Продажи начались!</b> Теперь узнай в отчёте, сколько заработал и что хотели жители.`, 
-    auto: 5500,
     ok: () => L('Дальше'),
   },
   {
     id: 'wait',
     text: () => '',
     silent: true,
-    // Не ждём лишний день, если отчёт сформировался во время поздравления.
+    // Учитываем готовый отчёт, если он появился в том же тике, что и продажа.
     done: (c, s) => c.city.main.reports.some((r) => r.day >= s.saleDay),
   },
   {
@@ -194,10 +191,9 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
   let state: State = { reports: 0, saleDay: c.city.main.today };
   let firstSale: FirstSaleFact | null = null;
   let firstSaleDay = c.city.main.today;
-  let enteredAt = 0;
   let scrolledFor = -1;
   let raf = 0;
-  const shown = STEPS.filter((s) => !s.silent && !s.auto);
+  const shown = STEPS.filter((s) => !s.silent && s.id !== 'first');
 
   const cleanup = () => {
     document.querySelectorAll('.coach-option').forEach((el) => el.classList.remove('coach-option'));
@@ -205,6 +201,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     listeners.delete(onSignal);
     saleListeners.delete(onSale);
     document.removeEventListener('click', onClick, true);
+    q('#drawer')?.style.removeProperty('--coach-limit');
     ring.remove();
     bubble.remove();
     c.setPace('play');
@@ -226,7 +223,6 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     if (i >= STEPS.length) return finish('done');
     const s = STEPS[i];
     state = { reports: c.city.main.reports.length, saleDay: firstSaleDay };
-    enteredAt = performance.now();
     c.setPace(paceForCoachStep(s.id));
     s.enter?.(c);
     goal('tutorial_step', { step: s.id });
@@ -236,7 +232,9 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
 
   const render = () => {
     const s = STEPS[i];
+    if (bubble.dataset.step !== s.id) bubble.scrollTop = 0;
     bubble.dataset.step = s.id;
+    q('#drawer')?.style.removeProperty('--coach-limit');
     if (s.silent) {
       bubble.hidden = true;
       ring.hidden = true;
@@ -305,7 +303,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     raf = requestAnimationFrame(frame);
     const s = STEPS[i];
     if (!s) return;
-    if (s.done?.(c, state) || (s.auto && performance.now() - enteredAt > s.auto)) return next();
+    if (s.done?.(c, state)) return next();
     if (s.silent) return;
     // Текст шага может зависеть от того, что на экране (позиция меню открыта или нет)
     const text = stepText(s);
@@ -341,11 +339,23 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     } else r = null;
     // Размер после CSS zoom, а не offsetHeight: положение рассчитываем в координатах окна.
     const scale = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
-    bubble.style.width = `${Math.min(340, (vw - 24) / scale)}px`;
+    // В широком режиме оставляем всю панель свободной. На телефоне делим
+    // доступную высоту между подсказкой и прокручиваемым листом.
+    const drawer = q('#drawer');
+    const desktop = window.matchMedia('(min-width: 900px)').matches;
+    const safeTop = (q('#topbar')?.getBoundingClientRect().bottom ?? 0) + 10;
+    const panelStep = !!el?.closest('#drawer');
+    const rightEdge = desktop && drawer ? drawer.getBoundingClientRect().left - 4 : vw;
+    const available = vh - safeTop - 16;
+    const reserve = panelStep && !desktop ? Math.min(180, available / 2) : 0;
+    bubble.style.width = `${Math.min(340, (rightEdge - 24) / scale)}px`;
+    bubble.style.maxHeight = `${Math.max(60, available - reserve) / scale}px`;
     const rect = bubble.getBoundingClientRect();
     const bw = rect.width;
     const bh = rect.height;
-    const safeTop = (q('#topbar')?.getBoundingClientRect().bottom ?? 0) + 10;
+    if (drawer && panelStep && !desktop) {
+      drawer.style.setProperty('--coach-limit', `${Math.floor(available - bh)}px`);
+    } else drawer?.style.removeProperty('--coach-limit');
     const big = !!r && r.height > vh * 0.4;
     ring.hidden = !r || big;
     if (r && !big) {
@@ -356,18 +366,18 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
       ring.style.height = `${r.height + pad * 2}px`;
     }
     const placement = placeCoachBubble(
-      vw, vh, bw, bh, safeTop, big ? null : r && {
+      rightEdge, vh, bw, bh, safeTop, big || (panelStep && !desktop) ? null : r && {
         left: r.left, top: r.top, width: r.width, height: r.height,
       },
     );
-    bubble.style.left = `${placement.left}px`;
-    bubble.style.top = `${placement.top}px`;
+    bubble.style.left = `${placement.left / scale}px`;
+    bubble.style.top = `${placement.top / scale}px`;
     const arrow = bubble.querySelector<HTMLElement>('.coach-arrow');
     if (arrow) {
       arrow.hidden = !placement.arrow;
       if (placement.arrow && r) {
         arrow.dataset.side = placement.arrow;
-        arrow.style.left = `${Math.min(Math.max(16, r.left + r.width / 2 - placement.left), bw - 16)}px`;
+        arrow.style.left = `${Math.min(Math.max(16, r.left + r.width / 2 - placement.left), bw - 16) / scale}px`;
       }
     }
   };

@@ -196,7 +196,7 @@ const fmtMinute = (m: number): string =>
 
 const money = formatMoney;
 
-const weatherShort = (w: Weather): string => `${WEATHER_ICON[w.kind]}${NB}${w.temp > 0 ? '+' : ''}${w.temp}°${w.wind === 2 ? tr` · 💨 ветрено` : ''}`;
+const weatherShort = (w: Weather): string => `${WEATHER_ICON[w.kind]}${NB}${w.temp > 0 ? '+' : ''}${w.temp}°${w.wind === 2 ? tr` · 💨 ветрено` : ''}`;
 
 const WANT_VISIT: Record<WantKind, string> = {
   coffee: tr`за кофе`,
@@ -752,7 +752,7 @@ export class Hud {
     const dayText = !this.challenge ? tr`День ${day}` : day <= CHALLENGE.days ? tr`День ${day} из ${CHALLENGE.days}` : tr`День ${day} · итог записан`;
     // Месяц без значка: значок рядом — у погоды. В праздники — ёлка
     const season = this.sim.holiday ? `🎄\u00a0${this.sim.monthName}` : this.sim.monthName;
-    const clock = `<b>${WEEKDAY_SHORT[weekday(day)]} · ${formatClock(this.sim.time)}</b><small>${dayText} · ${season} · ${weatherShort(this.sim.weather)}</small>`;
+    const clock = `<b>${WEEKDAY_SHORT[weekday(day)]} · ${formatClock(this.sim.time)}</b><small>${dayText} · ${season} <span class="clock-weather">${weatherShort(this.sim.weather)}</span></small>`;
     setHtml(this.clock, clock);
     // Касса нейтральная: цветом только минус (UI 2.1, «касса не равна прибыли»)
     const cash = tr`<small>В кассе</small><b>${money(this.sim.cash)}</b>`;

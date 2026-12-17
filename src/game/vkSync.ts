@@ -7,12 +7,15 @@ import { canWriteVkCloud } from './vkCloudSafety';
 
 type Snapshot = Awaited<ReturnType<typeof readVkConflict>>;
 
+// В записи и сравнении сумма переносится целиком, вместе со знаком валюты.
+const snapshotCash = (cash: number): string => formatMoney(cash).replace(' ₽', ' ₽');
+
 export function checkSnapshot(snapshot: Snapshot): string {
   const data = JSON.parse(snapshot.json);
   const city = data?.main ? City.restore(data) : null;
   if (!city || city.main.today !== snapshot.day || dayNumber(city.main.time) !== snapshot.day ||
       !Number.isFinite(city.main.cash)) throw new Error('Invalid VK city');
-  return formatClock(city.main.time) + ' · ' + formatMoney(city.main.cash);
+  return formatClock(city.main.time) + ' · ' + snapshotCash(city.main.cash);
 }
 
 /** До замены проверяем копию. При ошибке квоты не перезагружаем игру. */
@@ -92,12 +95,12 @@ export function vkSyncMenu(city: City, open: () => void) {
         original = JSON.stringify(city.serialize());
         preview = copy;
         message = 'В облаке день ' + copy.day + ', ' + time + '. Здесь день ' + city.main.today +
-          ', ' + formatClock(city.main.time) + ' · ' + formatMoney(city.main.cash) + '. Загрузка заменит местную игру. Сначала сохраним её резервную копию на устройстве.';
+          ', ' + formatClock(city.main.time) + ' · ' + snapshotCash(city.main.cash) + '. Загрузка заменит местную игру. Сначала сохраним её резервную копию на устройстве.';
       } else {
         const json = JSON.stringify(city.serialize());
         try { localStorage.setItem(SAVE_KEY, json); } catch { /* облако доступно и без localStorage */ }
         const day = city.main.today;
-        const time = formatClock(city.main.time) + ' · ' + formatMoney(city.main.cash);
+        const time = formatClock(city.main.time) + ' · ' + snapshotCash(city.main.cash);
         if (await timed(uploadVkSnapshot(json, day))) {
           message = 'Запись проверена · день ' + day + ', ' + time;
           nextSave = Date.now() + 15000;

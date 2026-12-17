@@ -295,7 +295,7 @@ initMenu(
     pause: () => {
       const was = hud.speed;
       hud.setSpeed(0);
-      return () => hud.setSpeed(was || 1);
+      return () => hud.setSpeed(was);
     },
     replayTutorial: () => {
       resetCoach();
