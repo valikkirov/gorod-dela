@@ -85,10 +85,11 @@
       ]
     },
     "2026-12-19-marina-city-pilot:vk": {
-      "status": "intent",
+      "status": "published",
       "digest": "a73227fcc5e30b7cccb3cdcc14427781cb46c20bb176d7e805f08ee3249b7e90",
       "attempt": "a3bc6c1e-00e4-4f05-b7b6-bf805a1958dc",
-      "at": "2026-12-18T22:40:24.753Z"
+      "at": "2026-12-18T22:40:28.042Z",
+      "result": "https://vk.ru/wall-243038382_11"
     }
   }
 }
