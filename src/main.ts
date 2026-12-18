@@ -27,6 +27,7 @@ import { initTelegram } from './game/telegram';
 import { CHALLENGE, isChallenge, saveKeyFor } from './game/challenge';
 import { Drawer, isWide } from './game/drawer';
 import { sound } from './game/sound';
+import { initMobileControls } from './game/mobileControls';
 import { initSoundPanel } from './game/soundPanel';
 import logoRu from './game/art/logo-ru.webp';
 import logoEn from './game/art/logo-en.webp';
@@ -279,6 +280,18 @@ const coachCtx = {
   speed: () => hud.speed,
   openDrawer: () => drawer.open(),
   collapseDrawer: () => drawer.collapse(),
+  showResident: () => {
+    const people = city.main.residents;
+    const person = people.find(r => r.walking) ?? people[0];
+    if (person) {
+      hud.show(city.main);
+      hud.select(person);
+      drawer.open();
+      coachSignal('resident');
+    }
+  },
+  showStock: () => hud.showStockLesson(),
+  showOverview: () => hud.show(city.main),
   showReport: () => {
     // Финальная подсказка гарантированно показывает отчёт первой точки.
     if (hud.current !== city.main) hud.show(city.main);
@@ -316,13 +329,14 @@ initMenu(
 );
 startingGame = false;
 // Первый запуск — обучение прямо в игре: подсказка ведёт по шагам (с ?seed — для отладки — не показываем)
-if (!params.has('seed') && !coachDone()) onMenuClosed(() => startCoach(coachCtx));
+if (!params.has('seed') && !coachDone()) onMenuClosed(() => { if (!coachDone() && !document.querySelector('.coach-bubble')) startCoach(coachCtx); });
 
 // Канвас подстраивается под место между верхней панелью и карточкой
 new ResizeObserver(() => game.scale.resize(Math.max(1, gameEl.clientWidth * DPR), Math.max(1, gameEl.clientHeight * DPR))).observe(gameEl);
 
 // Звук: кнопка над масштабом открывает настройки; щелчки по кнопкам интерфейса
 initSoundPanel();
+initMobileControls();
 const soundBtn = document.getElementById('sound')!;
 // Браузер разрешает звук только после жеста: включённый в прошлый раз звук стартует с первого нажатия
 window.addEventListener('pointerdown', () => sound.resumeIfEnabled(), { once: true, capture: true });

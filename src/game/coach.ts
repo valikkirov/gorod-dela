@@ -1,5 +1,5 @@
 // Обучение в игре: подсказка показывает, куда нажать, и ждёт, пока игрок сделает это сам.
-// Шаги: житель → его карточка → открыть помещение → меню → цена → скорость → первый гость → отчёт дня.
+// Шаги: житель → его карточка → открыть помещение → меню → цена → скорость → первый гость → склад → наблюдение → отчёт дня.
 // Пока игрок наблюдает, город движется медленно; чтение и первые решения защищены паузой.
 // VK SDK и ручная пауза игрока имеют приоритет над темпом обучения.
 // Старые карточки «Как играть» остались справкой — по кнопке внизу панели.
@@ -11,7 +11,10 @@ import { paceForCoachStep, type CoachPace } from './coachPace';
 import { placeCoachBubble } from './coachLayout';
 import { firstDayResultText, firstSaleText, type FirstSaleFact } from './coachFirstSale';
 import { STORAGE_NS } from './vkQa';
+import { namedIcon } from './icons';
+import { mentor, nextIdea, resumeLesson, type LessonState } from './coachStory';
 
+const CHECKPOINT = `${STORAGE_NS}:coach-story-v1`;
 const KEY = `${STORAGE_NS}:coach-done`;
 
 export function coachDone(): boolean {
@@ -26,6 +29,7 @@ export function coachDone(): boolean {
 export function resetCoach(): void {
   try {
     localStorage.removeItem(KEY);
+    localStorage.removeItem(CHECKPOINT);
   } catch {
     /* приватный режим */
   }
@@ -34,6 +38,7 @@ export function resetCoach(): void {
 function markDone(): void {
   try {
     localStorage.setItem(KEY, '1');
+    localStorage.removeItem(CHECKPOINT);
   } catch {
     /* приватный режим — не страшно */
   }
@@ -62,6 +67,9 @@ interface Ctx {
   openDrawer: () => void;
   collapseDrawer: () => void;
   setPace: (pace: CoachPace) => void;
+  showResident: () => void;
+  showStock: () => void;
+  showOverview: () => void;
   showReport: () => void;
 }
 
@@ -96,20 +104,21 @@ const opened = (c: Ctx): boolean => c.city.main.cafe.opened;
 const STEPS: Step[] = [
   {
     id: 'resident',
-    text: () => tr`<b>Это твоя улица.</b> Жители живут сами: едут на работу, обедают, гуляют. Нажми на любого человека на карте.`,
+    text: () => tr`<b>Добро пожаловать!</b> Я здесь сорок лет живу. Утром все спешат. Нажмите на прохожего и узнайте, куда он идёт.`,
     signal: (n) => n === 'resident',
+    done: opened,
     skip: opened,
   },
   {
     id: 'card',
-    text: () => tr`Здесь видно, куда он идёт, чего хочет и сколько готов заплатить. О твоём деле он пока не знает — его ещё нет.`,
+    text: () => tr`Посмотрите, чего хочет ваш сосед и сколько готов заплатить. Что бы вы ему предложили?`,
     target: () => q('#panel .card-head') ?? q('#panel'),
     ok: () => L('Понятно'),
     skip: opened,
   },
   {
     id: 'open',
-    text: () => tr`Выбери место. В киоске у метро продают навынос. В кафе есть зал, где гости могут сделать ещё один заказ.`,
+    text: () => tr`Я спроектировал эту улицу. У метро берут еду с собой, а в кафе можно посидеть и заказать ещё. Сравни аренду и выбери место.`,
     target: () => q('#panel .premises-list') ?? q('#panel [data-action="open-cafe"]'),
     enter: (c) => {
       // Из карточки жителя — обратно к помещениям
@@ -120,18 +129,19 @@ const STEPS: Step[] = [
   },
   {
     id: 'menu',
-    text: () => tr`Открой вкладку «Меню» и посмотри, что ты продаёшь и по какой цене.`,
+    text: () => tr`Я бариста и студент. Первым делом смотрю на цены. Открой вкладку «Меню».`,
     target: () => q('#panel .subtabs button[data-item="menu"]') ?? q('#panel .tabs button:nth-child(2)'),
-    enter: (c) => c.openDrawer(),
+    enter: (c) => { c.showOverview(); c.openDrawer(); },
     done: () => !!q('#panel .menu-head'),
   },
   {
     id: 'price',
     text: () =>
       q('#panel [data-action="price-up"]')
-        ? tr`Измени цену кнопкой «+» или «−». Чем выше цена, тем меньше жителей смогут позволить себе покупку.`
+        ? tr`Цена повыше оставит больше с одной продажи. А хватит ли мне стипендии? Попробуй «+» или «−».`
         : tr`Нажми на любую позицию меню.`,
-    target: () => q('#panel [data-action="price-up"]') ?? q('#panel [data-action="item-toggle"]'),
+    target: () => q('#panel [data-action="price-up"]') ?? q('#panel [data-action="item-toggle"]')
+      ?? q('#panel .subtabs button[data-item="menu"]') ?? q('#panel .tabs button:nth-child(2)'),
     done: (c) => c.city.main.steps.price !== undefined,
   },
   {
@@ -143,13 +153,36 @@ const STEPS: Step[] = [
   },
   {
     id: 'guest',
-    text: () => tr`Жители зайдут, если знают о тебе, им по карману и идти недалеко. Ждём первых гостей…`,
+    text: () => tr`Кто заглянет первым? Смотри на улицу. Если люди проходят мимо, открой «Обзор» и проверь причину.`,
     done: (c) => c.city.main.guestsServed > 0,
   },
   {
     id: 'first',
-    text: () => tr`<b>Продажи начались!</b> Теперь узнай в отчёте, сколько заработал и что хотели жители.`, 
+    text: () => tr`<b>Продажи уже есть.</b> Давай проверим, хватит ли продуктов для следующих заказов.`,
     ok: () => L('Дальше'),
+  },
+  {
+    id: 'stock',
+    text: () => L('Загляни на склад. Ночью автозаказ пополняет запас до уровня «Держать». Измени его или оставь как есть.'),
+    target: () => q('#panel .stock li:has(.keep)') ?? q('#panel .stock'),
+    enter: (c) => c.showStock(),
+    skip: (c) => c.city.main.steps.stock !== undefined,
+    done: (c) => c.city.main.steps.stock !== undefined,
+    ok: () => L('Оставить как есть'),
+  },
+  {
+    id: 'stockResult',
+    text: () => L('Готово! Проверь, что заказано и сколько оставлено на будни. Поставка в шесть утра.'),
+    skip: (c) => c.city.main.steps.stock === undefined,
+    target: () => q('#panel .stock li:has(.keep)') ?? q('#panel .stock'),
+    ok: () => L('Дальше'),
+  },
+  {
+    id: 'plan',
+    text: () => L('В «Обзоре» следи за причинами отказов. Если блюда нет в меню, закупка не поможет. В конце дня сверим цифры.'),
+    enter: (c) => { c.showOverview(); c.openDrawer(); },
+    target: () => q('#panel .insight-now'),
+    ok: () => L('Наблюдать'),
   },
   {
     id: 'wait',
@@ -176,8 +209,12 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
   // Повторный запуск не должен оставлять второй обработчик и прежнюю паузу.
   activeCoachCleanup?.();
   // Для возвращающихся игроков обучение не принудительное; через меню его можно повторить.
-  if (opened(c) && !opts.replay) {
-    markDone();
+  let saved: LessonState | null = null;
+  try { saved = JSON.parse(localStorage.getItem(CHECKPOINT) ?? 'null'); } catch { /* локальная подсказка необязательна */ }
+  const sim = c.city.main;
+  let start = opts.replay ? (opened(c) ? 'menu' : 'resident') : resumeLesson(saved, sim.seed, sim.today, opened(c));
+  if (start === 'report' && !sim.reports.length) start = 'menu';
+  if (!start) {
     return;
   }
   const ring = document.createElement('div');
@@ -187,13 +224,13 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
   bubble.setAttribute('role', 'status');
   document.body.append(ring, bubble);
 
-  let i = -1;
+  let i = STEPS.findIndex(step => step.id === start) - 1;
   let state: State = { reports: 0, saleDay: c.city.main.today };
   let firstSale: FirstSaleFact | null = null;
   let firstSaleDay = c.city.main.today;
   let scrolledFor = -1;
   let raf = 0;
-  const shown = STEPS.filter((s) => !s.silent && s.id !== 'first');
+  let visitedStock = false;
 
   const cleanup = () => {
     document.querySelectorAll('.coach-option').forEach((el) => el.classList.remove('coach-option'));
@@ -219,10 +256,14 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
 
   const next = () => {
     i += 1;
-    while (i < STEPS.length && STEPS[i].skip?.(c)) i += 1;
+    while (i < STEPS.length && (STEPS[i].skip?.(c) || (STEPS[i].id === 'stockResult' && !visitedStock))) i += 1;
     if (i >= STEPS.length) return finish('done');
     const s = STEPS[i];
+    if (s.id === 'stock') visitedStock = true;
     state = { reports: c.city.main.reports.length, saleDay: firstSaleDay };
+    try {
+      localStorage.setItem(CHECKPOINT, JSON.stringify({ step: s.id, seed: sim.seed, day: sim.today }));
+    } catch { /* игра работает и без доступа к хранилищу */ }
     c.setPace(paceForCoachStep(s.id));
     s.enter?.(c);
     goal('tutorial_step', { step: s.id });
@@ -240,30 +281,43 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
       ring.hidden = true;
       return;
     }
-    const n = shown.indexOf(s);
+    const speaker = mentor(s.id);
+    const chapter = ['resident','card'].includes(s.id) ? L('Знакомство с улицей')
+      : s.id === 'open' ? L('Выбор места') : ['stock','stockResult'].includes(s.id) ? L('Запасы')
+      : s.id === 'plan' ? L('Первое наблюдение') : s.id === 'report' ? L('Итоги дня') : L('Первая продажа');
     bubble.hidden = false;
     bubble.innerHTML = `
-      ${n >= 0 ? `<small>${tr`Шаг ${n + 1} из ${shown.length}`}</small>` : ''}
-      ${paceForCoachStep(s.id) === 'inspect' ? `<small class="coach-time-note">⏸ ${L('Пауза')}</small>` : ''}
+      <div class="coach-speaker">${namedIcon('reg-' + speaker.id, 'coach-face')}
+        <div><b>${speaker.name}</b><small>${chapter}${paceForCoachStep(s.id) === 'inspect' ? ' · ⏸ ' + L('Пауза') : ''}</small></div>
+      </div>
       <p>${bindShort(stepText(s))}</p>
       <div class="coach-actions">
         <button class="link" data-c="skip">${L('Пропустить обучение')}</button>
+        ${s.id === 'resident' ? `<button class="primary" data-c="resident">${L('Покажите жителя')}</button>` : ''}
         ${s.ok ? `<button class="primary" data-c="ok">${s.ok()}</button>` : ''}
       </div>
       <i class="coach-arrow"></i>`;
   };
 
   const stepText = (s: Step): string => {
+    if (s.id === 'menu' && sim.cafe.premisesId === 'kiosk') {
+      return L('Киоск у метро! Перед парами я бы взял кофе. Открой «Меню» — посмотрим, что мне по карману.');
+    }
+    if (s.id === 'menu' && sim.cafe.premisesId === 'cafe') {
+      return L('В кафе я люблю посидеть с конспектами. Открой «Меню» — посмотрим, что взять к кофе.');
+    }
+    if (s.id === 'price' && !q('#panel .menu-head')) return L('Вернись во вкладку «Меню», чтобы посмотреть цены.');
+    if (s.id === 'guest' && c.speed() === 0) return L('Город на паузе. Нажми ▶, когда будешь готов продолжить.');
     if (s.id === 'first' && firstSale) return firstSaleText(firstSale);
     if (s.id === 'report') {
       const report = c.city.main.reports.at(-1);
-      if (report) return firstDayResultText(report.guests, report.revenue, report.profit);
+      if (report) return firstDayResultText(report.guests, report.revenue, report.profit) + ' ' + nextIdea(report);
     }
     return s.text();
   };
 
   const onSale = (sale: CoachSale) => {
-    if (firstSale || !c.city.main.cafe.opened) return;
+    if (firstSale || !c.city.main.cafe.opened || STEPS[i]?.id !== 'guest') return;
     const resident = c.city.main.residents[sale.residentId];
     const item = c.city.main.cafe.menu.find((m) => m.id === sale.itemId);
     firstSale = {
@@ -272,7 +326,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
       price: sale.price,
     };
     firstSaleDay = c.city.main.today;
-    if (STEPS[i]?.id === 'guest') next();
+    next();
   };
   saleListeners.add(onSale);
 
@@ -285,6 +339,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
   const onClick = (ev: Event) => {
     const el = ev.target as HTMLElement;
     const c2 = el.closest<HTMLElement>('[data-c]')?.dataset.c;
+    if (c2 === 'resident') return c.showResident();
     if (c2 === 'skip') return finish('skip');
     if (c2 === 'ok') return next();
     const btn = el.closest<HTMLElement>('[data-action]');
@@ -303,6 +358,11 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     raf = requestAnimationFrame(frame);
     const s = STEPS[i];
     if (!s) return;
+    if (q('.menu-overlay')) return;
+    if (s.id === 'guest' && sim.reports.length && sim.today > state.saleDay && !sim.guestsServed) {
+      i = STEPS.findIndex(step => step.id === 'report') - 1;
+      return next();
+    }
     if (s.done?.(c, state)) return next();
     if (s.silent) return;
     // Текст шага может зависеть от того, что на экране (позиция меню открыта или нет)
