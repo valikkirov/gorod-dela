@@ -1,46 +1,80 @@
 name: Автопостинг
 
-# Раз в день публикует настающие посты из social/queue в Telegram и ВКонтакте (scripts/social/publish.mjs).
-# Ключи — секреты TG_BOT_TOKEN и VK_TOKEN. Что вышло — social/published.json, коммитится с [skip ci].
 on:
   schedule:
-    - cron: '12 7 * * *' # 10:12 по Москве
+    - cron: '12 7 * * *' # 10:12 МСК (ориентир)
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Режим: dry-run, check, chats, test-tg, test-vk, publish'
+        description: 'План без отправки или один утверждённый пост'
         default: dry-run
         type: choice
-        options: [dry-run, check, chats, test-tg, test-vk, publish]
+        options: [dry-run, publish]
+      post_id:
+        description: 'ID поста (обязателен для ручной публикации)'
+        type: string
+      channel:
+        description: 'Канал; all — полный план'
+        type: choice
+        default: all
+        options: [all, tg, vk]
 
 concurrency:
   group: social
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  post:
+  preview:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Публикация
+      - name: План (без секретов соцсетей)
         env:
+          POST_ID: ${{ inputs.post_id }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          mode=dry-run-legacy
+          if [ "$GITHUB_REF" = refs/heads/main ]; then mode=dry-run; fi
+          if [ "$CHANNEL" = all ]; then CHANNEL=""; fi
+          if [ -n "$POST_ID" ] || [ -n "$CHANNEL" ]; then
+            node scripts/social/publish.mjs "$mode" "$POST_ID" "$CHANNEL"
+          else
+            node scripts/social/publish.mjs "$mode"
+          fi
+
+  post:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'schedule' && vars.SOCIAL_PUBLISH_MODE == 'auto') ||
+       (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish' &&
+       (vars.SOCIAL_PUBLISH_MODE == 'pilot' || vars.SOCIAL_PUBLISH_MODE == 'auto')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Публикация с долговечным намерением
+        env:
+          SOCIAL_PUBLISH_MODE: ${{ vars.SOCIAL_PUBLISH_MODE }}
+          POST_ID: ${{ inputs.post_id }}
+          CHANNEL: ${{ inputs.channel }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           VK_TOKEN: ${{ secrets.VK_TOKEN }}
-        run: node scripts/social/publish.mjs ${{ inputs.mode || 'publish' }}
-      - name: Запомнить, что вышло
-        if: always()
         run: |
-          if [ -n "$(git status --porcelain social/published.json)" ]; then
-            git config user.name 'gorod-dela-bot'
-            git config user.email 'actions@users.noreply.github.com'
-            git add social/published.json
-            git commit -m 'Автопостинг: опубликовано [skip ci]'
-            git push
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            node scripts/social/publish.mjs publish
+          else
+            node scripts/social/publish.mjs publish "$POST_ID" "$CHANNEL"
           fi

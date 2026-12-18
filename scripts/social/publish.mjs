@@ -1,355 +1,292 @@
-// Автопостинг «Города дела»: публикует из очереди social/queue то, что настало, в Telegram и ВКонтакте.
-// Запускает задача GitHub .github/workflows/social.yml раз в день (и по кнопке). Ключи — только в секретах GitHub:
-//   TG_BOT_TOKEN — токен @gorod_dela_bot (бот — админ группы с правом публикации)
-//   VK_TOKEN     — ключ доступа сообщества или пользователя с правами wall, photos
-// Где публиковать (не секрет) — social/config.json. Что уже вышло — social/published.json (задача коммитит его).
-//
-// Режимы (первый аргумент):
-//   publish  — опубликовать всё, что настало и ещё не вышло
-//   dry-run  — показать, что вышло бы, ничего не отправляя
-//   chats    — подсказать id группы и тем Telegram (по последним сообщениям, которые видел бот)
-//   check    — проверить ключи: кто бот, какая группа ВК
-//   test-tg  — отправить пробное сообщение в Telegram (в тему из config.telegram.testThread или в общую)
-//
-// Файл поста — social/queue/<ГГГГ-ММ-ДД>-<имя>.md:
-//   ---
-//   date: 2026-11-17            день публикации (по Москве); раньше этого дня пост не выйдет
-//   channels: tg, vk            куда (по умолчанию оба, если есть текст)
-//   images: post8.jpg           картинки из social/img через запятую (до 10)
-//   thread: news                тема Telegram из config.telegram.threads (по умолчанию — default)
-//   ---
-//   ## tg
-//   текст для Telegram
-//   ## vk
-//   текст для ВКонтакте
+// v1 MVP: existing Markdown queue and Telegram/VK adapters, durable Git intent.
+// No dependencies. Node 22+. See social/README.md for activation and reconciliation.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { GitJournal, seedLegacy, keyOf, validId, validResult } from './journal.mjs';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
-const DIR = path.join(ROOT, 'social');
-const QUEUE = path.join(DIR, 'queue');
-const IMG = path.join(DIR, 'img');
-const STATE = path.join(DIR, 'published.json');
-const config = JSON.parse(fs.readFileSync(path.join(DIR, 'config.json'), 'utf8'));
-const mode = process.argv[2] ?? 'dry-run';
-const report = [];
-const log = (s) => {
-  console.log(s);
-  report.push(s);
-};
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const today = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+const die = message => { throw new Error(message); };
+const hash = value => createHash('sha256').update(value).digest('hex');
+const list = value => value ? value.split(',').map(x => x.trim()).filter(Boolean) : [];
+const channels = ['tg', 'vk'];
+const goodDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') &&
+  Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
-/** Сегодня по Москве, ГГГГ-ММ-ДД */
-function today() {
-  return new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
-}
-
-function parsePost(file) {
-  const raw = fs.readFileSync(file, 'utf8').replace(/\r/g, '');
-  const m = raw.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
-  if (!m) throw new Error(`${path.basename(file)}: нет шапки --- … ---`);
-  const meta = {};
-  for (const line of m[1].split('\n')) {
-    const i = line.indexOf(':');
-    if (i > 0) meta[line.slice(0, i).trim()] = line.slice(i + 1).trim();
-  }
-  const texts = {};
-  let cur = null;
-  for (const line of m[2].split('\n')) {
-    const h = line.match(/^##\s*(tg|vk)\s*$/i);
-    if (h) {
-      cur = h[1].toLowerCase();
-      texts[cur] = [];
-    } else if (cur) texts[cur].push(line);
-  }
-  for (const k of Object.keys(texts)) texts[k] = texts[k].join('\n').trim();
-  const list = (s) => (s ? s.split(',').map((x) => x.trim()).filter(Boolean) : []);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.date ?? '')) throw new Error(`${path.basename(file)}: нет даты date: ГГГГ-ММ-ДД`);
-  const channels = meta.channels ? list(meta.channels) : Object.keys(texts);
-  const images = list(meta.images).map((f) => path.join(IMG, f));
-  for (const f of images) if (!fs.existsSync(f)) throw new Error(`${path.basename(file)}: нет картинки ${path.relative(ROOT, f)}`);
-  return { id: path.basename(file, '.md'), date: meta.date, channels, images, thread: meta.thread ?? 'default', texts };
-}
-
-function loadQueue() {
-  if (!fs.existsSync(QUEUE)) return [];
-  return fs
-    .readdirSync(QUEUE)
-    .filter((f) => f.endsWith('.md') && !f.startsWith('_'))
-    .sort()
-    .map((f) => parsePost(path.join(QUEUE, f)));
-}
-
-const state = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) : {};
-const saveState = () => fs.writeFileSync(STATE, JSON.stringify(state, null, 2) + '\n');
-
-async function retry(what, fn) {
-  let last;
-  for (let i = 0; i < 3; i++) {
-    try {
-      return await fn();
-    } catch (e) {
-      last = e;
-      // Ошибки в самом запросе (неверный ключ, нет прав) повтором не лечатся
-      if (e.fatal) break;
-      await new Promise((r) => setTimeout(r, 5000 * (i + 1)));
+export function loadQueue(root, legacy) {
+  const dir = path.join(root, 'social', 'queue');
+  const reserved = new Set(Object.keys(legacy));
+  const seen = new Set(reserved);
+  const posts = [];
+  for (const name of fs.readdirSync(dir).filter(n => n.endsWith('.md') && !n.startsWith('_')).sort()) {
+    // The previously delivered files are frozen; don't reinterpret even if their content has changed.
+    if (reserved.has(path.basename(name, '.md'))) continue;
+    const file = path.join(dir, name);
+    if (!fs.lstatSync(file).isFile()) die('Очередь: не обычный файл: ' + name);
+    const raw = fs.readFileSync(file, 'utf8').replace(/\r/g, '');
+    const match = raw.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+    if (!match) die('Нет шапки: ' + name);
+    const meta = Object.create(null);
+    for (const line of match[1].split('\n')) {
+      const m = line.match(/^([a-z]+):\s*(.*?)\s*$/);
+      if (!m || !['id','date','channels','images','thread','approved'].includes(m[1]) || m[1] in meta)
+        die('Неизвестное/повторное поле: ' + name);
+      meta[m[1]] = m[2];
     }
+    const id = meta.id;
+    if (!validId(id) || seen.has(id)) die('Нужен уникальный неизменяемый id: ' + name);
+    seen.add(id);
+    if (!goodDate(meta.date)) die('Недопустимая дата: ' + id);
+    if (!['true','false',undefined].includes(meta.approved)) die('Некорректное поле approved: ' + id);
+    const texts = Object.create(null);
+    let current;
+    for (const line of match[2].split('\n')) {
+      const h = line.match(/^##\s*(tg|vk)\s*$/i);
+      if (h) {
+        current = h[1].toLowerCase();
+        if (current in texts) die('Повторный раздел текста: ' + id);
+        texts[current] = [];
+      } else if (current) texts[current].push(line);
+    }
+    for (const ch of Object.keys(texts)) texts[ch] = texts[ch].join('\n').trim();
+    const targets = meta.channels ? list(meta.channels) : Object.keys(texts);
+    if (!targets.length || new Set(targets).size !== targets.length ||
+        targets.some(ch => !channels.includes(ch) || !texts[ch]))
+      die('Нет корректного текста/канала: ' + id);
+    const images = list(meta.images);
+    // MVP deliberately uses at most one image + caption — no multi-request Telegram posts.
+    if (meta.approved === 'true' && (images.length > 1 ||
+        images.some(n => !/^[a-zA-Z0-9_-]+\.(?:jpe?g|png)$/i.test(n))))
+      die('MVP: только одно JPG/PNG: ' + id);
+    const p = { id, date: meta.date, approved: meta.approved === 'true', targets, images,
+      thread: meta.thread || 'default', texts };
+    posts.push(p);
   }
-  throw new Error(`${what}: ${last.message}`);
+  return posts;
 }
 
-// ——— Telegram ———
-const TG = process.env.TG_BOT_TOKEN;
-
-async function tg(method, body) {
-  const res = await fetch(`https://api.telegram.org/bot${TG}/${method}`, {
-    method: 'POST',
-    ...(body instanceof FormData ? { body } : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) }),
-  });
-  const j = await res.json();
-  if (!j.ok) {
-    const e = new Error(`${method}: ${j.description}`);
-    e.fatal = j.error_code >= 400 && j.error_code < 429;
-    throw e;
+function prepare(root, p, ch, config) {
+  const text = p.texts[ch];
+  if (!text || text.length > (ch === 'tg' && p.images.length ? 1024 : 4096))
+    die('Текст превышает лимит MVP: ' + keyOf(p.id, ch));
+  let media = null;
+  if (p.images.length) {
+    const name = p.images[0], file = path.join(root, 'social', 'img', name);
+    if (!fs.existsSync(file) || !fs.lstatSync(file).isFile() || fs.statSync(file).size > 5 * 1024 * 1024)
+      die('Нет изображения или файл превышает 5 МиБ: ' + p.id);
+    const bytes = fs.readFileSync(file);
+    if (!bytes.length) die('Пустое изображение: ' + p.id);
+    media = { name, bytes, type: /\.png$/i.test(name) ? 'image/png' : 'image/jpeg' };
   }
-  return j.result;
-}
-
-function threadOf(name) {
-  const t = config.telegram.threads?.[name];
-  return t ? { message_thread_id: t } : {};
-}
-
-function blob(file) {
-  const type = file.endsWith('.png') ? 'image/png' : 'image/jpeg';
-  return new Blob([fs.readFileSync(file)], { type });
-}
-
-/** Подпись к картинке в Telegram — до 1024 знаков; длиннее — картинки отдельно, текст следом */
-async function postTelegram(p) {
-  const chat_id = config.telegram.chat;
-  const text = p.texts.tg;
-  const where = threadOf(p.thread);
-  const ids = [];
-  if (!p.images.length) {
-    const m = await tg('sendMessage', { chat_id, text, link_preview_options: { is_disabled: true }, ...where });
-    return [m.message_id];
-  }
-  const caption = text.length <= 1024 ? text : undefined;
-  if (p.images.length === 1) {
-    const fd = new FormData();
-    fd.set('chat_id', String(chat_id));
-    if (where.message_thread_id) fd.set('message_thread_id', String(where.message_thread_id));
-    if (caption) fd.set('caption', caption);
-    fd.set('photo', blob(p.images[0]), path.basename(p.images[0]));
-    ids.push((await tg('sendPhoto', fd)).message_id);
+  let destination;
+  if (ch === 'tg') {
+    if (!Number.isSafeInteger(config.telegram?.chat) || config.telegram.chat === 0)
+      die('Некорректная настройка Telegram');
+    const thread = config.telegram.threads?.[p.thread];
+    if (!Number.isSafeInteger(thread) || thread <= 0) die('Неизвестная тема Telegram: ' + p.thread);
+    destination = { chat: config.telegram.chat, thread };
   } else {
+    if (typeof config.vk?.group !== 'string' || !/^[a-zA-Z0-9_.]+$/.test(config.vk.group))
+      die('Некорректная настройка VK');
+    destination = { group: config.vk.group };
+  }
+  const digest = hash(JSON.stringify({ id: p.id, ch, date: p.date, text, destination,
+    media: media ? { name: media.name, sha256: hash(media.bytes) } : null }));
+  return { id: p.id, ch, text, destination, media, digest };
+}
+
+// Only successful, validated API responses are confirmations. Never retry a write.
+export function createSender({ tgToken, vkToken, fetchImpl = globalThis.fetch }) {
+  async function json(url, options) {
+    let res, body;
+    try {
+      res = await fetchImpl(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(30_000) });
+      body = await res.json();
+    } catch { die('Ответ платформы не подтверждён'); }
+    if (!res.ok || !body || typeof body !== 'object') die('Ответ платформы не подтверждён');
+    return body;
+  }
+  async function tg(method, body) {
+    const r = await json('https://api.telegram.org/bot' + tgToken + '/' + method, {
+      method: 'POST', ...(body instanceof FormData ? { body } :
+        { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    });
+    if (r.ok !== true || !r.result) die('Telegram: отказ либо неизвестный результат');
+    return r.result;
+  }
+  async function vk(method, params) {
+    const r = await json('https://api.vk.ru/method/' + method, { method: 'POST',
+      body: new URLSearchParams({ ...params, access_token: vkToken, v: '5.199' }) });
+    if (r.error) {
+      const e = new Error('VK: отказ ' + method);
+      e.vkCode = r.error.error_code;
+      throw e;
+    }
+    if (!r.response) die('VK: неизвестный результат ' + method);
+    return r.response;
+  }
+  async function upload(url, m) {
+    let parsed;
+    try { parsed = new URL(url); } catch { die('VK: некорректный адрес загрузки'); }
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password)
+      die('VK: небезопасный адрес загрузки');
     const fd = new FormData();
-    fd.set('chat_id', String(chat_id));
-    if (where.message_thread_id) fd.set('message_thread_id', String(where.message_thread_id));
-    const media = p.images.slice(0, 10).map((f, i) => ({ type: 'photo', media: `attach://p${i}`, ...(i === 0 && caption ? { caption } : {}) }));
-    fd.set('media', JSON.stringify(media));
-    p.images.slice(0, 10).forEach((f, i) => fd.set(`p${i}`, blob(f), path.basename(f)));
-    for (const m of await tg('sendMediaGroup', fd)) ids.push(m.message_id);
+    fd.set('photo', new Blob([m.bytes], { type: m.type }), m.name);
+    return json(parsed.href, { method: 'POST', body: fd });
   }
-  if (!caption) ids.push((await tg('sendMessage', { chat_id, text, link_preview_options: { is_disabled: true }, ...where })).message_id);
-  return ids;
-}
-
-// ——— ВКонтакте ———
-const VK = process.env.VK_TOKEN;
-const VK_V = '5.199';
-
-async function vk(method, params) {
-  const body = new URLSearchParams({ ...params, access_token: VK, v: VK_V });
-  const res = await fetch(`https://api.vk.ru/method/${method}`, { method: 'POST', body });
-  const j = await res.json();
-  if (j.error) {
-    const e = new Error(`${method}: ${j.error.error_code} ${j.error.error_msg}`);
-    e.fatal = ![6, 9, 10].includes(j.error.error_code); // 6 — слишком часто, 9 — флуд, 10 — сбой ВК
-    throw e;
+  function attachment(ph) {
+    if (!Number.isSafeInteger(ph?.owner_id) || !Number.isSafeInteger(ph?.id) || ph.id <= 0)
+      die('VK: нет ID изображения');
+    if (ph.access_key && !/^[a-zA-Z0-9_-]+$/.test(ph.access_key)) die('VK: неверное вложение');
+    return 'photo' + ph.owner_id + '_' + ph.id + (ph.access_key ? '_' + ph.access_key : '');
   }
-  return j.response;
-}
-
-let vkGroup = null;
-async function group() {
-  if (vkGroup) return vkGroup;
-  const r = await vk('groups.getById', { group_id: String(config.vk.group) });
-  vkGroup = (r.groups ?? r)[0];
-  return vkGroup;
-}
-
-async function upload(url, file) {
-  const fd = new FormData();
-  fd.set('photo', blob(file), path.basename(file));
-  return (await fetch(url, { method: 'POST', body: fd })).json();
-}
-
-/** Фото для поста. Ключ сообщества не пускает к загрузке «на стену» — тогда грузим как фото для сообщений
- * сообщества: такое фото тоже прикрепляется к посту */
-async function vkPhoto(file) {
-  const g = await group();
-  try {
-    const up = await vk('photos.getWallUploadServer', { group_id: String(g.id) });
-    const sent = await upload(up.upload_url, file);
+  async function vkPhoto(g, media) {
+    // Preserve v1's explicit code-27 fallback, only for the upload-server lookup.
+    // After any ambiguous upload/save result, stop rather than retry.
+    let up;
+    try { up = await vk('photos.getWallUploadServer', { group_id: String(g.id) }); }
+    catch (e) {
+      if (e.vkCode !== 27) throw e;
+      const backup = await vk('photos.getMessagesUploadServer', { peer_id: '0' });
+      const sent = await upload(backup.upload_url, media);
+      const [ph] = await vk('photos.saveMessagesPhoto', { photo: sent.photo, server: String(sent.server), hash: sent.hash });
+      return attachment(ph);
+    }
+    const sent = await upload(up.upload_url, media);
     const [ph] = await vk('photos.saveWallPhoto', { group_id: String(g.id), photo: sent.photo, server: String(sent.server), hash: sent.hash });
-    return `photo${ph.owner_id}_${ph.id}`;
-  } catch (e) {
-    if (!/\b27\b/.test(e.message)) throw e;
+    return attachment(ph);
   }
-  const up = await vk('photos.getMessagesUploadServer', { peer_id: '0' });
-  const sent = await upload(up.upload_url, file);
-  const [ph] = await vk('photos.saveMessagesPhoto', { photo: sent.photo, server: String(sent.server), hash: sent.hash });
-  return `photo${ph.owner_id}_${ph.id}${ph.access_key ? `_${ph.access_key}` : ''}`;
+  function requireToken(ch) {
+    if (!(ch === 'tg' ? tgToken : vkToken)) die('Нет ключа для ' + ch);
+  }
+  async function send(item) {
+    requireToken(item.ch);
+    if (item.ch === 'tg') {
+      const dest = { chat_id: item.destination.chat, message_thread_id: item.destination.thread };
+      let result;
+      if (!item.media) {
+        result = await tg('sendMessage', { ...dest, text: item.text, link_preview_options: { is_disabled: true } });
+      } else {
+        const fd = new FormData();
+        for (const [k, v] of Object.entries(dest)) fd.set(k, String(v));
+        fd.set('caption', item.text);
+        fd.set('photo', new Blob([item.media.bytes], { type: item.media.type }), item.media.name);
+        result = await tg('sendPhoto', fd);
+      }
+      if (result.chat?.id !== item.destination.chat || !validResult('tg', [result.message_id]))
+        die('Telegram: неподтверждённый адресат или ID');
+      return [result.message_id];
+    }
+    const r = await vk('groups.getById', { group_id: item.destination.group });
+    const g = (r.groups ?? r)[0];
+    if (!Number.isSafeInteger(g?.id) || g.id <= 0 ||
+        (String(g.id) !== item.destination.group && g.screen_name?.toLowerCase() !== item.destination.group.toLowerCase()))
+      die('VK: не подтверждена группа');
+    const att = item.media ? await vkPhoto(g, item.media) : '';
+    const post = await vk('wall.post', { owner_id: String(-g.id), from_group: '1',
+      message: item.text, attachments: att });
+    if (!Number.isSafeInteger(post.post_id) || post.post_id <= 0) die('VK: отсутствует ID поста');
+    return 'https://vk.ru/wall-' + g.id + '_' + post.post_id;
+  }
+  return { requireToken, send };
 }
 
-async function postVk(p) {
-  const g = await group();
-  const attachments = [];
-  for (const f of p.images.slice(0, 10)) attachments.push(await retry(`фото ${path.basename(f)}`, () => vkPhoto(f)));
-  const r = await vk('wall.post', { owner_id: String(-g.id), from_group: '1', message: p.texts.vk, attachments: attachments.join(',') });
-  return `https://vk.ru/wall-${g.id}_${r.post_id}`;
-}
-
-// ——— Режимы ———
-async function publish(dry) {
-  const now = today();
-  const due = loadQueue().filter((p) => p.date <= now);
-  log(`Сегодня ${now}. В очереди к публикации: ${due.length}`);
-  let failed = 0;
-  for (const p of due) {
-    for (const ch of p.channels) {
-      if (!p.texts[ch]) continue;
-      if (state[p.id]?.[ch]) continue;
-      if (ch === 'tg' && (!TG || !config.telegram.chat)) {
-        log(`⏸ ${p.id} → Telegram: нет TG_BOT_TOKEN или telegram.chat в config.json`);
-        continue;
-      }
-      if (ch === 'vk' && (!VK || !config.vk.group)) {
-        log(`⏸ ${p.id} → ВК: нет VK_TOKEN или vk.group в config.json`);
-        continue;
-      }
-      if (dry) {
-        log(`• ${p.id} → ${ch === 'tg' ? 'Telegram' : 'ВК'} (${p.texts[ch].length} знаков, картинок: ${p.images.length})`);
-        continue;
-      }
-      try {
-        const res = ch === 'tg' ? await retry('Telegram', () => postTelegram(p)) : await postVk(p);
-        state[p.id] = { ...state[p.id], [ch]: { at: new Date().toISOString(), result: res } };
-        saveState();
-        log(`✅ ${p.id} → ${ch === 'tg' ? 'Telegram' : 'ВК'} ${typeof res === 'string' ? res : ''}`);
-      } catch (e) {
-        failed++;
-        log(`❌ ${p.id} → ${ch === 'tg' ? 'Telegram' : 'ВК'}: ${e.message}`);
-      }
+export async function runPublisher({ root, legacy, config, journal, snapshot, sender, dry = false,
+  now = today(), postId = '', channel = '', log = console.log, beforeSend = () => {} }) {
+  const manual = Boolean(postId || channel);
+  if (manual && (!validId(postId) || !channels.includes(channel))) die('Укажите id и канал (tg/vk) вместе');
+  const posts = loadQueue(root, legacy);
+  if (manual && !posts.some(p => p.id === postId && p.targets.includes(channel))) die('Пост/канал не найден в активной очереди');
+  // A pending intent blocks the whole publisher. Never infer failure from elapsed time.
+  const pending = Object.entries(snapshot.state.entries).filter(([, row]) => row.status === 'intent');
+  if (pending.length) {
+    for (const [key, row] of pending) log('STOP: нужна сверка ' + key + ' attempt=' + row.attempt);
+    return 1;
+  }
+  const ready = [];
+  for (const p of posts) {
+    for (const ch of p.targets) {
+      if (manual && (p.id !== postId || ch !== channel)) continue;
+      const key = keyOf(p.id, ch), prior = snapshot.state.entries[key];
+      if (prior?.status === 'published') { log('Уже опубликовано: ' + key); continue; }
+      if (!p.approved) { log('Черновик: ' + key); if (manual) die('Пост не утверждён'); continue; }
+      if (p.date > now) { log('Будущий пост: ' + key); if (manual) die('Дата ещё не наступила'); continue; }
+      if (!manual && (p.date < now || prior?.status === 'retry')) { log('Только ручное решение: ' + key); continue; }
+      const item = prepare(root, p, ch, config);
+      if (prior?.status === 'retry' && prior.digest !== item.digest) die('Повтор для изменённого содержимого запрещён: ' + key);
+      ready.push(item);
     }
   }
-  const later = loadQueue().filter((p) => p.date > now);
-  if (later.length) log(`Дальше: ${later.map((p) => `${p.date} ${p.id}`).join('; ')}`);
-  return failed;
-}
-
-async function chats() {
-  const me = await tg('getMe');
-  log(`Бот: @${me.username}`);
-  const hook = await tg('getWebhookInfo');
-  log(`Вебхук: ${hook.url ? 'есть (обновления уходят туда)' : 'нет'}, ждут: ${hook.pending_update_count}`);
-  const ups = await tg('getUpdates', { allowed_updates: ['message', 'edited_message', 'my_chat_member', 'chat_member', 'channel_post'] });
-  log(`Обновлений: ${ups.length}`);
-  const seen = new Map();
-  for (const u of ups) {
-    const m = u.message ?? u.channel_post ?? u.my_chat_member;
-    if (!m?.chat) continue;
-    const c = m.chat;
-    const key = `${c.id}:${m.message_thread_id ?? ''}`;
-    const topic = m.reply_to_message?.forum_topic_created?.name ?? m.forum_topic_created?.name ?? '';
-    seen.set(key, `чат «${c.title ?? c.username ?? c.first_name}» id ${c.id}${m.message_thread_id ? `, тема ${m.message_thread_id}${topic ? ` «${topic}»` : ''}` : ''}`);
+  log('К публикации: ' + ready.length);
+  if (dry) {
+    for (const item of ready) log('План: ' + keyOf(item.id, item.ch) + ' sha256=' + item.digest);
+    return 0;
   }
-  if (!seen.size) log('Бот пока не видел ни одного сообщения. Добавьте его в группу админом и напишите что-нибудь в нужной теме, потом запустите снова.');
-  for (const s of seen.values()) log(s);
+  // Validate the entire selected batch (including keys) before reserving a post.
+  for (const item of ready) sender.requireToken(item.ch);
+  for (const item of ready) {
+    beforeSend();
+    snapshot = journal.begin(snapshot, item.id, item.ch, item.digest, manual);
+    log('Намерение сохранено: ' + keyOf(item.id, item.ch) + ' attempt=' + snapshot.state.entries[keyOf(item.id, item.ch)].attempt);
+    beforeSend(); // stale-version failure leaves intent pending, even if no API call occurred.
+    const result = await sender.send(item);
+    snapshot = journal.complete(snapshot, item.id, item.ch, result);
+    log('Опубликовано и подтверждено: ' + keyOf(item.id, item.ch));
+  }
   return 0;
 }
 
-async function check() {
-  if (TG) {
-    const me = await tg('getMe');
-    log(`Telegram: бот @${me.username}, id ${me.id}`);
-    if (config.telegram.chat) {
-      const c = await tg('getChat', { chat_id: config.telegram.chat });
-      const m = await tg('getChatMember', { chat_id: config.telegram.chat, user_id: me.id });
-      log(`Telegram: группа «${c.title}», бот — ${m.status}${m.can_post_messages === false ? ', публиковать не может' : ''}`);
-    }
-  } else log('Telegram: нет TG_BOT_TOKEN');
-  if (VK) {
-    const g = await group();
-    log(`ВК: группа «${g.name}» id ${g.id}`);
-    try {
-      await vk('photos.getWallUploadServer', { group_id: String(g.id) });
-      log('ВК: загрузка фото на стену — доступна');
-    } catch (e) {
-      log(`ВК: загрузка фото на стену недоступна — ${e.message}`);
-    }
-    try {
-      await vk('photos.getMessagesUploadServer', { peer_id: '0' });
-      log('ВК: загрузка фото для сообщений — доступна (запасной путь для картинок)');
-    } catch (e) {
-      log(`ВК: загрузка фото для сообщений недоступна — ${e.message}`);
-    }
-    // Пустой пост ВК отвергнет и ничего не опубликует: по ошибке видно, пускает ли ключ к стене вообще
-    try {
-      await vk('wall.post', { owner_id: String(-g.id), from_group: '1' });
-      log('ВК: публикация на стену — неожиданно прошла пустой пост, проверь стену');
-    } catch (e) {
-      log(/\b27\b|15\b|5\b/.test(e.message.split(':')[1] ?? '') && !/\b100\b/.test(e.message) ? `ВК: публикация на стену недоступна — ${e.message}` : `ВК: публикация на стену доступна (проверочная ошибка: ${e.message})`);
-    }
-  } else log('ВК: нет VK_TOKEN');
-  return 0;
-}
-
-async function testTg() {
-  const where = threadOf(config.telegram.testThread ?? 'default');
-  const m = await tg('sendMessage', { chat_id: config.telegram.chat, text: '🔧 Проверка автопостинга «Города дела». Сообщение можно удалить.', ...where });
-  log(`Telegram: пробное сообщение отправлено, id ${m.message_id}`);
-  return 0;
-}
-
-/** Скрытая проба ВК: отложенная запись с картинкой на месяц вперёд, проверка вложения и удаление */
-async function testVk() {
-  const g = await group();
-  const pic = path.join(ROOT, 'public', 'apple-touch-icon.png');
-  const att = await vkPhoto(pic);
-  log(`ВК: картинка загружена — ${att.replace(/_[0-9a-f]{10,}$/, '_…')}`);
-  const when = Math.floor(Date.now() / 1000) + 30 * 86400;
-  const r = await vk('wall.post', { owner_id: String(-g.id), from_group: '1', message: '🔧 Проверка автопостинга — запись будет удалена', attachments: att, publish_date: String(when) });
-  log(`ВК: отложенная запись создана, id ${r.post_id}`);
+async function main() {
+  const [mode = 'dry-run', ...args] = process.argv.slice(2);
+  const legacy = JSON.parse(fs.readFileSync(path.join(ROOT, 'social', 'published.json'), 'utf8'));
+  const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'social', 'config.json'), 'utf8'));
+  const journal = new GitJournal(ROOT, legacy);
+  const report = [];
+  const log = message => { console.log(message); report.push(message); };
   try {
-    const got = await vk('wall.getById', { posts: `-${g.id}_${r.post_id}` });
-    const post = (got.items ?? got)[0];
-    const photos = (post?.attachments ?? []).filter((a) => a.type === 'photo').length;
-    log(post ? `ВК: в записи картинок: ${photos}` : 'ВК: запись не прочиталась (отложенные видны только админам) — посмотри в «Отложенных записях»');
-  } catch (e) {
-    log(`ВК: прочитать запись не вышло — ${e.message}`);
+    if (mode === 'journal-init' || mode === 'journal-resolve') {
+      // Explicit operator-only commands; never exposed in workflow_dispatch.
+      if (process.env.GITHUB_ACTIONS === 'true' || args[0] !== '--operator-confirmed')
+        die('Только оператор после остановки издателя: нужен --operator-confirmed');
+      journal.assertCurrentMain();
+      journal.git(['diff', '--quiet', 'HEAD', '--', 'social/published.json']);
+      if (mode === 'journal-init' && args.length === 1) {
+        journal.init(); log('Журнал создан и подтверждён.');
+      } else if (mode === 'journal-resolve' && (args.length === 5 || args.length === 6)) {
+        const [, id, ch, attempt, outcome, raw] = args;
+        journal.resolve(id, ch, attempt, outcome, raw === undefined ? undefined : JSON.parse(raw));
+        log('Сверка сохранена.');
+      } else die('Некорректные параметры оператора');
+      return;
+    }
+    if (!['publish','dry-run','dry-run-legacy'].includes(mode) || ![0,2].includes(args.length))
+      die('Режимы: dry-run, dry-run-legacy, publish [id tg|vk]');
+    if (mode === 'publish') {
+      if (process.env.GITHUB_ACTIONS !== 'true' || process.env.GITHUB_REF !== 'refs/heads/main' ||
+          !['pilot','auto'].includes(process.env.SOCIAL_PUBLISH_MODE)) die('Публикация не разрешена');
+      const event = process.env.GITHUB_EVENT_NAME;
+      if ((event === 'schedule' && (args.length !== 0 || process.env.SOCIAL_PUBLISH_MODE !== 'auto')) ||
+          (event === 'workflow_dispatch' && (args.length !== 2 || !validId(args[0]) || !channels.includes(args[1]))) ||
+          !['schedule','workflow_dispatch'].includes(event)) die('Неверный режим запуска');
+      journal.assertCurrentMain();
+    }
+    if (mode === 'dry-run-legacy') log('Предварительный офлайн-план: только исторический published.json.');
+    const snapshot = mode === 'dry-run-legacy' ? { sha: null, state: seedLegacy(legacy) } : journal.read();
+    const sender = createSender({ tgToken: process.env.TG_BOT_TOKEN, vkToken: process.env.VK_TOKEN });
+    process.exitCode = await runPublisher({ root: ROOT, legacy, config, journal, snapshot, sender,
+      dry: mode !== 'publish', postId: args[0], channel: args[1], log,
+      beforeSend: () => journal.assertCurrentMain() });
+  } catch (error) {
+    // All API/Git errors above are deliberately sanitized; no raw provider payload or token.
+    // Unexpected exception messages (e.g. malformed server JSON) are not printed.
+    const message = error instanceof SyntaxError ? 'Повреждён JSON. STOP.' : error.message;
+    log('STOP: ' + String(message).replaceAll(process.env.TG_BOT_TOKEN || '\0', '[redacted]')
+      .replaceAll(process.env.VK_TOKEN || '\0', '[redacted]'));
+    process.exitCode = 1;
+  } finally {
+    if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '### Автопостинг\n' + report.map(s => '- ' + s).join('\n') + '\n');
   }
-  try {
-    await vk('wall.delete', { owner_id: String(-g.id), post_id: String(r.post_id) });
-    log('ВК: пробная запись удалена');
-  } catch (e) {
-    log(`ВК: удалить не вышло — ${e.message}. Удали вручную: группа → «Отложенные записи»`);
-  }
-  return 0;
 }
-
-const run = { publish: () => publish(false), 'dry-run': () => publish(true), chats, check, 'test-tg': testTg, 'test-vk': testVk }[mode];
-if (!run) {
-  console.error(`Неизвестный режим ${mode}`);
-  process.exit(2);
-}
-let code = 0;
-try {
-  code = await run();
-} catch (e) {
-  log(`❌ ${e.message}`);
-  code = 1;
-}
-if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Автопостинг: ${mode}\n\n${report.map((s) => `- ${s}`).join('\n')}\n`);
-process.exit(code ? 1 : 0);
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
