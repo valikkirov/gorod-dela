@@ -4,7 +4,29 @@ export type CoachPace = 'observe' | 'inspect' | 'play';
 /** Этапы, при которых обучающий помощник временно удерживает симуляцию. */
 export function paceForCoachStep(step: string): CoachPace {
   if (step === 'resident') return 'observe';
-  if (['card', 'open', 'menu', 'price', 'speed', 'first', 'stock', 'stockResult', 'plan', 'report'].includes(step)) return 'inspect';
+  if (
+    [
+      'topics',
+      'guess',
+      'venue',
+      'reaction',
+      'quiet',
+      'detail',
+      'memory',
+      'again',
+      'card',
+      'open',
+      'menu',
+      'price',
+      'speed',
+      'first',
+      'stock',
+      'stockResult',
+      'plan',
+      'report',
+    ].includes(step)
+  )
+    return 'inspect';
   return 'play';
 }
 

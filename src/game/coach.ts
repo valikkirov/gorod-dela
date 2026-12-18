@@ -3,16 +3,21 @@
 // Пока игрок наблюдает, город движется медленно; чтение и первые решения защищены паузой.
 // VK SDK и ручная пауза игрока имеют приоритет над темпом обучения.
 // Старые карточки «Как играть» остались справкой — по кнопке внизу панели.
+import { advice, nextTarget, type Destination } from './lessonAdvice';
+import { formatMoney as money } from '../sim/economy';
+import { formatClock } from '../sim/clock';
+import { CATALOG, REJECT_LABEL, type ItemKind, type RejectReason } from '../sim/cafe';
+import { ingredient, recipeOf, type IngredientId } from '../sim/stock';
 import type { City } from '../sim/city';
 import { bindShort } from '../sim/heroes';
 import { L, tr } from '../sim/i18n';
 import { goal, goalOnce } from './metrika';
 import { paceForCoachStep, type CoachPace } from './coachPace';
 import { placeCoachBubble } from './coachLayout';
-import { firstDayResultText, firstSaleText, type FirstSaleFact } from './coachFirstSale';
+import { escapeCoachHtml as esc } from './coachFirstSale';
 import { STORAGE_NS } from './vkQa';
 import { namedIcon } from './icons';
-import { mentor, nextIdea, resumeLesson, type LessonState } from './coachStory';
+import { mentor, resumeLesson, type LessonState } from './coachStory';
 
 const CHECKPOINT = `${STORAGE_NS}:coach-story-v1`;
 const KEY = `${STORAGE_NS}:coach-done`;
@@ -64,6 +69,9 @@ export function coachSale(sale: CoachSale): void {
 interface Ctx {
   city: City;
   speed: () => number;
+  run: (speed: number) => void;
+  want: () => ItemKind | undefined;
+  tab: (tab: Destination) => void;
   openDrawer: () => void;
   collapseDrawer: () => void;
   setPace: (pace: CoachPace) => void;
@@ -73,135 +81,8 @@ interface Ctx {
   showReport: () => void;
 }
 
-interface Step {
-  id: string;
-  text: () => string;
-  /** Куда показывать; нет цели — подсказка над картой */
-  target?: () => HTMLElement | null;
-  /** Кнопка в подсказке: шаг закончится по ней */
-  ok?: () => string;
-  /** Что сделать при входе в шаг */
-  enter?: (c: Ctx) => void;
-  /** Шаг выполнен (проверяется каждый кадр) */
-  done?: (c: Ctx, s: State) => boolean;
-  /** Сигнал, завершающий шаг */
-  signal?: (name: string) => boolean;
-  /** Шаг уже не нужен (игрок сделал это раньше) — пропускаем */
-  skip?: (c: Ctx) => boolean;
-  /** Без подсказки: просто ждём */
-  silent?: boolean;
-}
-
-interface State {
-  /** Сколько дней в отчётах было при входе в шаг */
-  reports: number;
-  saleDay: number;
-}
-
 const q = <T extends HTMLElement = HTMLElement>(sel: string): T | null => document.querySelector<T>(sel);
 const opened = (c: Ctx): boolean => c.city.main.cafe.opened;
-
-const STEPS: Step[] = [
-  {
-    id: 'resident',
-    text: () => tr`<b>Добро пожаловать!</b> Я здесь сорок лет живу. Утром все спешат. Нажмите на прохожего и узнайте, куда он идёт.`,
-    signal: (n) => n === 'resident',
-    done: opened,
-    skip: opened,
-  },
-  {
-    id: 'card',
-    text: () => tr`Посмотрите, чего хочет ваш сосед и сколько готов заплатить. Что бы вы ему предложили?`,
-    target: () => q('#panel .card-head') ?? q('#panel'),
-    ok: () => L('Понятно'),
-    skip: opened,
-  },
-  {
-    id: 'open',
-    text: () => tr`Я спроектировал эту улицу. У метро берут еду с собой, а в кафе можно посидеть и заказать ещё. Сравни аренду и выбери место.`,
-    target: () => q('#panel .premises-list') ?? q('#panel [data-action="open-cafe"]'),
-    enter: (c) => {
-      // Из карточки жителя — обратно к помещениям
-      q('#panel [data-action="back"]')?.click();
-      c.openDrawer();
-    },
-    done: opened,
-  },
-  {
-    id: 'menu',
-    text: () => tr`Я бариста и студент. Первым делом смотрю на цены. Открой вкладку «Меню».`,
-    target: () => q('#panel .subtabs button[data-item="menu"]') ?? q('#panel .tabs button:nth-child(2)'),
-    enter: (c) => { c.showOverview(); c.openDrawer(); },
-    done: () => !!q('#panel .menu-head'),
-  },
-  {
-    id: 'price',
-    text: () =>
-      q('#panel [data-action="price-up"]')
-        ? tr`Цена повыше оставит больше с одной продажи. А хватит ли мне стипендии? Попробуй «+» или «−».`
-        : tr`Нажми на любую позицию меню.`,
-    target: () => q('#panel [data-action="price-up"]') ?? q('#panel [data-action="item-toggle"]')
-      ?? q('#panel .subtabs button[data-item="menu"]') ?? q('#panel .tabs button:nth-child(2)'),
-    done: (c) => c.city.main.steps.price !== undefined,
-  },
-  {
-    id: 'speed',
-    text: () => tr`Время пока на паузе. Переключи скорость на ×2, чтобы город снова ожил и пришли первые гости.`,
-    target: () => q('#speeds [data-role="cycle"]'),
-    enter: (c) => c.collapseDrawer(),
-    done: (c) => c.speed() > 1,
-  },
-  {
-    id: 'guest',
-    text: () => tr`Кто заглянет первым? Смотри на улицу. Если люди проходят мимо, открой «Обзор» и проверь причину.`,
-    done: (c) => c.city.main.guestsServed > 0,
-  },
-  {
-    id: 'first',
-    text: () => tr`<b>Продажи уже есть.</b> Давай проверим, хватит ли продуктов для следующих заказов.`,
-    ok: () => L('Дальше'),
-  },
-  {
-    id: 'stock',
-    text: () => L('Загляни на склад. Ночью автозаказ пополняет запас до уровня «Держать». Измени его или оставь как есть.'),
-    target: () => q('#panel .stock li:has(.keep)') ?? q('#panel .stock'),
-    enter: (c) => c.showStock(),
-    skip: (c) => c.city.main.steps.stock !== undefined,
-    done: (c) => c.city.main.steps.stock !== undefined,
-    ok: () => L('Оставить как есть'),
-  },
-  {
-    id: 'stockResult',
-    text: () => L('Готово! Проверь, что заказано и сколько оставлено на будни. Поставка в шесть утра.'),
-    skip: (c) => c.city.main.steps.stock === undefined,
-    target: () => q('#panel .stock li:has(.keep)') ?? q('#panel .stock'),
-    ok: () => L('Дальше'),
-  },
-  {
-    id: 'plan',
-    text: () => L('В «Обзоре» следи за причинами отказов. Если блюда нет в меню, закупка не поможет. В конце дня сверим цифры.'),
-    enter: (c) => { c.showOverview(); c.openDrawer(); },
-    target: () => q('#panel .insight-now'),
-    ok: () => L('Наблюдать'),
-  },
-  {
-    id: 'wait',
-    text: () => '',
-    silent: true,
-    // Учитываем готовый отчёт, если он появился в том же тике, что и продажа.
-    done: (c, s) => c.city.main.reports.some((r) => r.day >= s.saleDay),
-  },
-  {
-    id: 'report',
-    text: () => tr`<b>День завершён.</b> В отчёте видно, сколько заработано и почему люди не купили. Дальше ты решаешь сам.`, 
-    target: () => q('#panel .result') ?? q('#panel'),
-    enter: (c) => {
-      c.showReport();
-      c.openDrawer();
-    },
-    ok: () => L('Играть дальше'),
-  },
-];
 
 let activeCoachCleanup: (() => void) | null = null;
 
@@ -210,186 +91,564 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
   activeCoachCleanup?.();
   // Для возвращающихся игроков обучение не принудительное; через меню его можно повторить.
   let saved: LessonState | null = null;
-  try { saved = JSON.parse(localStorage.getItem(CHECKPOINT) ?? 'null'); } catch { /* локальная подсказка необязательна */ }
-  const sim = c.city.main;
-  let start = opts.replay ? (opened(c) ? 'menu' : 'resident') : resumeLesson(saved, sim.seed, sim.today, opened(c));
-  if (start === 'report' && !sim.reports.length) start = 'menu';
-  if (!start) {
-    return;
+  try {
+    saved = JSON.parse(localStorage.getItem(CHECKPOINT) ?? 'null');
+  } catch {
+    /* локальная подсказка необязательна */
   }
+  const sim = c.city.main;
+  const start = opts.replay
+    ? opened(c)
+      ? 'topics'
+      : 'resident'
+    : resumeLesson(saved, sim.seed, sim.today, opened(c));
+  if (!start) return;
+  const replay = start === 'topics';
+  const cafe = sim.cafe;
+  const stock = cafe.stock;
   const ring = document.createElement('div');
-  ring.className = 'coach-ring';
   const bubble = document.createElement('div');
+  ring.className = 'coach-ring';
   bubble.className = 'coach-bubble';
   bubble.setAttribute('role', 'status');
   document.body.append(ring, bubble);
 
-  let i = STEPS.findIndex(step => step.id === start) - 1;
-  let state: State = { reports: 0, saleDay: c.city.main.today };
-  let firstSale: FirstSaleFact | null = null;
-  let firstSaleDay = c.city.main.today;
-  let scrolledFor = -1;
-  let raf = 0;
-  let visitedStock = false;
+  let step = '',
+    scrolledFor = '',
+    message = '',
+    raf = 0,
+    compact = false;
+  let guess = saved?.seed === sim.seed && !opts.replay ? saved.guess : undefined;
+  let saleId = '',
+    stockId: IngredientId | undefined;
+  let stockMode = '',
+    priceId = '';
+  let prices = new Map<string, number>();
+  let began = sim.time,
+    activeMinutes = 0,
+    day = sim.today;
+  let lastNotice = '',
+    notice = '';
+  const report = () => sim.reports.at(-1);
+  const recommendation = () => advice(report()!, cafe.premises.kinds, cafe.equipment);
+  const group = (kind?: ItemKind) =>
+    kind === 'coffee' || kind === 'tea' ? 'drink' : kind === 'snack' ? 'snack' : undefined;
+  const menuButton = () => q('#panel .subtabs button[data-item="menu"]') ?? q('#panel .tabs button:nth-child(2)');
+  const stockRow = () => q(`#panel [data-action="keep-up"][data-item="${stockId}"]`)?.closest('li') ?? null;
+  const selectedPrice = () => q('#panel [data-action="price-up"]')?.dataset.item;
+  const reasons = () =>
+    (Object.entries(cafe.today.missed) as [RejectReason, number][])
+      .filter(([k, n]) => k !== 'not-open' && k !== 'mood' && n > 0)
+      .sort((a, b) => b[1] - a[1]);
+  const target = (): HTMLElement | null => {
+    switch (step) {
+      case 'card':
+        return q('#panel .card-head') ?? q('#panel');
+      case 'open':
+        return q('#panel .premises-list') ?? q('#panel');
+      case 'menu':
+        return menuButton() ?? q('#panel');
+      case 'price':
+        return (
+          q('#panel .price-row') ?? q('#panel [data-action="item-toggle"]') ?? q('#panel .menu-head') ?? menuButton()
+        );
+      case 'stock':
+        return stockRow() ?? q('#panel');
+      case 'plan':
+        return q('#panel .insight-now') ?? q('#panel');
+      case 'report':
+        return q('#panel .result') ?? q('#panel');
+      case 'detail': {
+        const a = recommendation();
+        return (
+          q(
+            a.cause === 'no-item'
+              ? '#panel .sold.lesson-demand'
+              : a.cause
+                ? '#panel .reasons'
+                : '#panel .lesson-sales',
+          ) ?? q('#panel')
+        );
+      }
+      default:
+        return ['resident', 'guest', 'wait', 'speed'].includes(step) ? null : q('#panel');
+    }
+  };
 
-  const cleanup = () => {
-    document.querySelectorAll('.coach-option').forEach((el) => el.classList.remove('coach-option'));
+  function cleanup() {
     cancelAnimationFrame(raf);
     listeners.delete(onSignal);
     saleListeners.delete(onSale);
     document.removeEventListener('click', onClick, true);
+    document.querySelectorAll('.coach-option').forEach((el) => el.classList.remove('coach-option'));
     q('#drawer')?.style.removeProperty('--coach-limit');
     ring.remove();
     bubble.remove();
     c.setPace('play');
-    if (activeCoachCleanup === cleanup) activeCoachCleanup = null;
-  };
+    activeCoachCleanup = null;
+  }
   activeCoachCleanup = cleanup;
-
-  const finish = (how: 'done' | 'skip') => {
+  function finish(skip = false) {
     cleanup();
     markDone();
-    goal(how === 'done' ? 'tutorial_done' : 'tutorial_skip', { step: STEPS[i]?.id ?? '' });
-    // Пропустил обучение до шага с помещением — игра всё равно началась
-    goalOnce('game_start', { tutorial: how === 'done' ? 'coach' : 'skip' });
-  };
-
-  const next = () => {
-    i += 1;
-    while (i < STEPS.length && (STEPS[i].skip?.(c) || (STEPS[i].id === 'stockResult' && !visitedStock))) i += 1;
-    if (i >= STEPS.length) return finish('done');
-    const s = STEPS[i];
-    if (s.id === 'stock') visitedStock = true;
-    state = { reports: c.city.main.reports.length, saleDay: firstSaleDay };
+    goal(skip ? 'tutorial_skip' : 'tutorial_done', { step });
+    goalOnce('game_start', { tutorial: skip ? 'skip' : 'coach' });
+  }
+  function go(id: string) {
+    step = id;
+    compact = false;
+    scrolledFor = '';
+    if (step === 'report' && !report()) step = 'plan';
     try {
-      localStorage.setItem(CHECKPOINT, JSON.stringify({ step: s.id, seed: sim.seed, day: sim.today }));
-    } catch { /* игра работает и без доступа к хранилищу */ }
-    c.setPace(paceForCoachStep(s.id));
-    s.enter?.(c);
-    goal('tutorial_step', { step: s.id });
-    if (s.id === 'open') goalOnce('game_start', { tutorial: 'coach' });
+      localStorage.setItem(CHECKPOINT, JSON.stringify({ step, seed: sim.seed, day: sim.today, guess, replay }));
+    } catch {
+      /* The lesson also works without storage. */
+    }
+    c.setPace(paceForCoachStep(step));
+    goal('tutorial_step', { step });
+    switch (step) {
+      case 'open':
+        goalOnce('game_start', { tutorial: 'coach' });
+        c.showOverview();
+        c.openDrawer();
+        break;
+      case 'topics':
+      case 'menu':
+      case 'plan':
+        c.showOverview();
+        c.openDrawer();
+        break;
+      case 'price':
+        prices = new Map(cafe.menu.map((m) => [m.id, m.price]));
+        priceId = '';
+        break;
+      case 'speed':
+      case 'guest':
+      case 'wait':
+        c.collapseDrawer();
+        began = sim.time;
+        day = sim.today;
+        lastNotice = JSON.stringify(reasons());
+        break;
+      case 'stock': {
+        stockMode = '';
+        const recipe = recipeOf(saleId);
+        const used = new Set(cafe.menu.flatMap((m) => Object.keys(recipeOf(m.id))) as IngredientId[]);
+        stockId = [...used]
+          .filter((id) => id !== 'oven')
+          .sort((a, b) => Number(!!recipe[b]) - Number(!!recipe[a]) || stock.qty(a) - stock.qty(b))[0];
+        c.showStock();
+        break;
+      }
+      case 'report':
+      case 'detail':
+        c.showReport();
+        c.openDrawer();
+        if (step === 'detail' && report()!.profit < 0) {
+          const details = q<HTMLDetailsElement>('#panel .fin-details');
+          if (details) details.open = true;
+        }
+        break;
+    }
     render();
-  };
+  }
 
-  const render = () => {
-    const s = STEPS[i];
-    if (bubble.dataset.step !== s.id) bubble.scrollTop = 0;
-    bubble.dataset.step = s.id;
-    q('#drawer')?.style.removeProperty('--coach-limit');
-    if (s.silent) {
-      bubble.hidden = true;
-      ring.hidden = true;
+  const actions = new Map<string, () => void>();
+  function render() {
+    const speaker = mentor(step);
+    const chapter = ['resident', 'card', 'guess'].includes(step)
+      ? 1
+      : ['open', 'venue'].includes(step)
+        ? 2
+        : ['menu', 'price', 'reaction'].includes(step)
+          ? 3
+          : ['speed', 'guest', 'first', 'memory', 'quiet'].includes(step)
+            ? 4
+            : ['stock', 'stockResult', 'plan', 'wait'].includes(step)
+              ? 5
+              : 6;
+    actions.clear();
+    let text = message,
+      buttons = '';
+    const button = (key: string, label: string, fn: () => void, primary = false) => {
+      actions.set(key, fn);
+      buttons += `<button class="${primary ? 'primary' : 'secondary'}" data-c="${key}">${label}</button>`;
+    };
+    const forward = (id: string, label = L('Дальше')) => button('ok', label, () => go(id), true);
+    const exit = () => button('finish', L('Играть дальше'), () => finish(), true);
+    const again = () => forward('topics', L('Ещё подсказка'));
+    const run = (speed: number) => {
+      c.run(speed);
+      go('guest');
+    };
+    switch (step) {
+      case 'topics':
+        text = L('С чего начнём? Давай проверим твоё заведение.');
+        button('prices', L('Цены'), () => go('menu'));
+        button('stock', L('Запасы'), () => go('stock'));
+        button('results', L('Итоги'), () => go('report'));
+        break;
+      case 'resident':
+        text = L(
+          'Сорок лет смотрю из этого окна. Все спешат к метро, а я жду тишины. Тогда и чай вкуснее. За чем сюда зайдут?',
+        );
+        button('resident', L('Показать жителя'), c.showResident, true);
+        button('direct', L('Сразу к выбору места'), () => go('open'));
+        break;
+      case 'card': {
+        text = L('Посмотрите, куда идёт наш сосед и сколько готов потратить. Что предложим?');
+        const choose = (pick: LessonState['guess']) => {
+          guess = pick;
+          const want = c.want();
+          message =
+            !guess || !want
+              ? L('По одному прохожему всю улицу не узнаешь. Запомним вашу догадку.')
+              : group(want) === guess
+                ? L('И я об этом подумала. Теперь бы ещё в цену попасть.')
+                : L('В прошлый раз хотелось другого. Посмотрим, что выберут сегодня.');
+          go('guess');
+        };
+        button('drink', L('Напиток'), () => choose('drink'));
+        button('snack', L('Перекус'), () => choose('snack'));
+        button('look', L('Пока присмотрюсь'), () => choose(undefined));
+        break;
+      }
+      case 'guess':
+        forward('open', L('Сравнить места'));
+        break;
+      case 'open':
+        text = L(
+          'Когда я чертил эту улицу, думал, как люди пойдут от метро. А ты посмотри, где им захочется остановиться. Сравни аренду и выбери место.',
+        );
+        if (!q('#panel [data-action="open-cafe"]')) button('places', L('К выбору места'), () => go('open'));
+        break;
+      case 'venue':
+        text =
+          cafe.premisesId === 'kiosk'
+            ? L(
+                'Всё через окошко, с собой. Кофе, чай, перекус. Если спросят обед, запомни это место для будущего бистро.',
+              )
+            : L('Здесь можно присесть и заказать ещё. Посмотри, что кухня уже умеет.');
+        forward('menu');
+        break;
+      case 'menu':
+        text = L(
+          'Между парами у меня десять минут. Если всё потрачу на кофе, чем перекушу? Открой вкладку «Меню» заведения.',
+        );
+        if (!menuButton()) button('return', L('К меню заведения'), () => c.tab('menu'));
+        break;
+      case 'price': {
+        const m = cafe.menu.find((m) => m.id === selectedPrice());
+        text = m
+          ? tr`${esc(m.name)} за ${money(m.price)}. Попробуй «−» или «+», потом нажми «Готово».`
+          : cafe.menu.length
+            ? L('Нажми на позицию, чтобы проверить цену. Можно оставить всё как есть.')
+            : L('Пока пусто. Выбери позицию через «Добавить» или продолжай без неё.');
+        if (!q('#panel .menu-head')) button('return', L('К меню заведения'), () => c.tab('menu'));
+        button(
+          'keep',
+          priceId ? L('Готово') : L('Оставить как есть'),
+          () => {
+            const item = cafe.menu.find((x) => x.id === priceId) ?? m;
+            const before = item && prices.get(item.id);
+            message =
+              !item || before === undefined || before === item.price
+                ? L('Ладно, оставим так. Посмотрим, что будут брать.')
+                : money(before) +
+                  ' → ' +
+                  money(item.price) +
+                  '. ' +
+                  (item.price < before
+                    ? L('У меня останется на перекус. А сколько останется тебе?')
+                    : L('Я бы ещё посмотрел, что есть подешевле. А остальные?'));
+            if (item)
+              message +=
+                ' ' +
+                L('Себестоимость') +
+                ' ' +
+                money(item.cost) +
+                '. ' +
+                (item.price < item.cost ? tr`Ниже себестоимости на ${money(item.cost - item.price)}.` : '');
+            go('reaction');
+          },
+          true,
+        );
+        break;
+      }
+      case 'reaction':
+      case 'stockResult':
+        if (replay) {
+          again();
+          exit();
+        } else forward(step === 'reaction' ? 'speed' : 'plan');
+        break;
+      case 'speed':
+        text = L('С улицы всё видно лучше. Посмотрим, кто остановится у твоей двери?');
+        button('normal', L('В обычном темпе'), () => run(1));
+        button('fast', L('Ускорить до ×2'), () => run(2), true);
+        break;
+      case 'guest':
+      case 'wait': {
+        const open = cafe.isOpenAt(sim.minute),
+          next = cafe.nextOpening(sim.minute);
+        text =
+          step === 'wait'
+            ? notice || L('В полночь Марина покажет итоги.')
+            : open
+              ? L('Ждём первый заказ')
+              : next
+                ? tr`До открытия · дней ${next.inDays}, время ${formatClock(next.at)}`
+                : L('Нет рабочих дней в графике.');
+        if (!c.speed()) button('run', L('Запустить время'), () => c.run(1), true);
+        if (!open && step === 'guest') button('hours', L('Часы работы'), () => c.tab('hours'));
+        else
+          button('overview', L('К обзору'), () => {
+            c.showOverview();
+            c.openDrawer();
+          });
+        break;
+      }
+      case 'first':
+        forward(guess ? 'memory' : 'stock', guess ? L('А наша догадка?') : L('Проверить запасы'));
+        break;
+      case 'memory':
+        text =
+          guess === group(cafe.menu.find((m) => m.id === saleId)?.kind)
+            ? L('Помните вашу догадку? Первым делом взяли именно это!')
+            : L('А начали с другого. Вот чем мне нравится наше окно.');
+        forward('stock', L('Проверить запасы'));
+        break;
+      case 'quiet':
+        button('overview', L('Посмотреть причину'), () => {
+          c.showOverview();
+          c.openDrawer();
+        });
+        forward('stock', L('Проверить запасы'));
+        break;
+      case 'stock': {
+        const id = stockId;
+        if (!id || !stockRow()) {
+          text = L('Проверь, какие продукты нужны для меню.');
+          if (id) button('stock', L('Открыть склад'), c.showStock);
+          forward(replay ? 'topics' : 'plan');
+          break;
+        }
+        text = ingredient(id).name + ' · ' + tr`остаток ${stock.qty(id)}` + '. ';
+        if (!stockMode)
+          text +=
+            id === 'beans'
+              ? L('Я беру кофе по пути в офис. Хватит зерна к утру?')
+              : L('Проверим запас к следующей смене?');
+        else
+          text +=
+            stockMode === 'orders'
+              ? L('Выбери партию по количеству и цене. Поставка в 06:00.')
+              : L('Измени цель кнопкой − или +. Ночью учтём остаток и поставки в пути.');
+        const focus = (mode: string) => {
+          stockMode = mode;
+          render();
+          stockRow()
+            ?.querySelector('.' + mode)
+            ?.scrollIntoView({ block: 'nearest' });
+        };
+        if (stockMode !== 'keep') button('target', L('Настроить запас'), () => focus('keep'));
+        if (stockMode !== 'orders') button('batch', L('Заказать партию'), () => focus('orders'));
+        button('leave', L('Оставить как есть'), () => {
+          message = L('Оставляем прежний запас. Проверим, хватит ли его.');
+          go('stockResult');
+        });
+        break;
+      }
+      case 'plan':
+        text = replay
+          ? L('Отчёта пока нет. До полуночи смотри «Обзор».')
+          : L('В «Обзоре» видно, почему гости уходят. В полночь сверим цифры.');
+        forward('wait', L('Наблюдать'));
+        if (replay) {
+          again();
+          exit();
+        }
+        break;
+      case 'report':
+      case 'detail': {
+        const r = report()!,
+          a = recommendation();
+        const title = tr`День ${r.day} · гостей ${r.guests} · выручка ${money(r.revenue)}`;
+        if (step === 'report') {
+          text = title + '. ' + a.result + ' ' + (a.cause ? REJECT_LABEL[a.cause] + ' · ' + a.n + '.' : a.detail);
+          if (!r.guests && a.cause) text += ' ' + L('Сегодня без заказов.');
+          forward('detail', a.cause === 'no-item' ? L('Что искали?') : L('Разобраться'));
+          if (r.profit < 0)
+            button('expenses', L('Разобрать расходы'), () => {
+              const el = q<HTMLDetailsElement>('#panel .fin-details');
+              if (el) {
+                el.open = true;
+                compact = true;
+                render();
+                el.scrollIntoView({ block: 'start' });
+              }
+            });
+        } else {
+          text = a.detail;
+          if (guess && !replay) {
+            const count = [...CATALOG, ...cafe.own]
+              .filter((item) => group(item.kind) === guess)
+              .reduce((n, item) => n + (r.sold[item.id] ?? 0), 0);
+            const category = guess === 'drink' ? L('Напиток') : L('Перекус');
+            const line = !r.guests
+              ? L('Завтра я опять у окна. Поглядим вместе, кто пойдёт мимо.')
+              : count
+                ? tr`Помните ваш выбор «${category}»? За день продано ${count}.`
+                : L('Мы с вами гадали, а теперь знаем, что здесь берут.');
+            text += '<br><b>' + mentor('memory').name + '</b> · ' + line;
+          }
+          if (a.to && a.label)
+            button('action', a.label, () => {
+              finish();
+              c.tab(a.to!);
+              if (a.cause === 'rival') q('#panel .rival')?.scrollIntoView({ block: 'start' });
+            });
+          if (!a.to) button('back', L('К отчёту'), () => go('report'));
+        }
+        if (replay) again();
+        exit();
+        break;
+      }
+    }
+    const final = step === 'report' || step === 'detail';
+    const small = ['guest', 'wait'].includes(step);
+    const canFold = !small && step !== 'resident';
+    const title = replay
+      ? L('Подсказки')
+      : `${chapter}/6 · ${[L('По соседству'), L('Выбор места'), L('Цена'), L('Открываемся'), L('Запасы'), L('Итоги дня')][chapter - 1]}`;
+    bubble.dataset.step = step;
+    bubble.classList.toggle('folded', compact);
+    bubble.classList.toggle('watch', small);
+    bubble.innerHTML = `<div class="coach-speaker">${namedIcon('reg-' + speaker.id, 'coach-face')}
+      <div><b>${speaker.name}</b><small>${title}${paceForCoachStep(step) === 'inspect' ? ' · ' + L('Пауза обучения') : ''}</small></div>
+      ${canFold ? `<button class="secondary fold" data-c="fold" aria-expanded="${!compact}">${compact ? L('Открыть') : L('Свернуть')}</button>` : ''}</div>
+      <p>${bindShort(text)}</p><div class="coach-actions">${buttons}
+      ${final ? '' : `<button class="link" data-c="skip">${replay ? L('Закрыть подсказки') : L('Пропустить обучение')}</button>`}</div>`;
+    bubble.scrollTop = 0;
+  }
+
+  function onClick(e: Event) {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('button');
+    if (!el) return;
+    const { c: key, action, item, weekend } = el.dataset;
+    if (key && bubble.contains(el)) {
+      if (key === 'skip') return finish(true);
+      if (key === 'fold') {
+        compact = !compact;
+        render();
+        return;
+      }
+      actions.get(key)?.();
       return;
     }
-    const speaker = mentor(s.id);
-    const chapter = ['resident','card'].includes(s.id) ? L('Знакомство с улицей')
-      : s.id === 'open' ? L('Выбор места') : ['stock','stockResult'].includes(s.id) ? L('Запасы')
-      : s.id === 'plan' ? L('Первое наблюдение') : s.id === 'report' ? L('Итоги дня') : L('Первая продажа');
-    bubble.hidden = false;
-    bubble.innerHTML = `
-      <div class="coach-speaker">${namedIcon('reg-' + speaker.id, 'coach-face')}
-        <div><b>${speaker.name}</b><small>${chapter}${paceForCoachStep(s.id) === 'inspect' ? ' · ⏸ ' + L('Пауза') : ''}</small></div>
-      </div>
-      <p>${bindShort(stepText(s))}</p>
-      <div class="coach-actions">
-        <button class="link" data-c="skip">${L('Пропустить обучение')}</button>
-        ${s.id === 'resident' ? `<button class="primary" data-c="resident">${L('Покажите жителя')}</button>` : ''}
-        ${s.ok ? `<button class="primary" data-c="ok">${s.ok()}</button>` : ''}
-      </div>
-      <i class="coach-arrow"></i>`;
-  };
-
-  const stepText = (s: Step): string => {
-    if (s.id === 'menu' && sim.cafe.premisesId === 'kiosk') {
-      return L('Киоск у метро! Перед парами я бы взял кофе. Открой «Меню» — посмотрим, что мне по карману.');
-    }
-    if (s.id === 'menu' && sim.cafe.premisesId === 'cafe') {
-      return L('В кафе я люблю посидеть с конспектами. Открой «Меню» — посмотрим, что взять к кофе.');
-    }
-    if (s.id === 'price' && !q('#panel .menu-head')) return L('Вернись во вкладку «Меню», чтобы посмотреть цены.');
-    if (s.id === 'guest' && c.speed() === 0) return L('Город на паузе. Нажми ▶, когда будешь готов продолжить.');
-    if (s.id === 'first' && firstSale) return firstSaleText(firstSale);
-    if (s.id === 'report') {
-      const report = c.city.main.reports.at(-1);
-      if (report) return firstDayResultText(report.guests, report.revenue, report.profit) + ' ' + nextIdea(report);
-    }
-    return s.text();
-  };
-
-  const onSale = (sale: CoachSale) => {
-    if (firstSale || !c.city.main.cafe.opened || STEPS[i]?.id !== 'guest') return;
-    const resident = c.city.main.residents[sale.residentId];
-    const item = c.city.main.cafe.menu.find((m) => m.id === sale.itemId);
-    firstSale = {
-      residentName: resident?.name ?? L('Покупатель'),
-      itemName: item?.name ?? L('Заказ'),
-      price: sale.price,
-    };
-    firstSaleDay = c.city.main.today;
-    next();
-  };
-  saleListeners.add(onSale);
-
-  const onSignal = (name: string) => {
-    if (STEPS[i]?.signal?.(name)) next();
-  };
-  listeners.add(onSignal);
-
-  // Нажатия по кнопкам игры: смена вкладки и цены приходят отсюда
-  const onClick = (ev: Event) => {
-    const el = ev.target as HTMLElement;
-    const c2 = el.closest<HTMLElement>('[data-c]')?.dataset.c;
-    if (c2 === 'resident') return c.showResident();
-    if (c2 === 'skip') return finish('skip');
-    if (c2 === 'ok') return next();
-    const btn = el.closest<HTMLElement>('[data-action]');
-    if (!btn) return;
-    const { action, item } = btn.dataset;
-    // После обработки игрой: панель успеет пересобраться
+    if (!action || !item || !el.closest('#panel')) return;
+    if (step === 'price' && ['price-up', 'price-down'].includes(action)) priceId = item;
+    if (step !== 'stock' || !['keep-up', 'keep-down', 'order'].includes(action)) return;
+    const id = item as IngredientId,
+      off = weekend === 'true';
+    const amount = () => (action === 'order' ? (stock.pending[id] ?? 0) : (off ? stock.keepWeekend : stock.keep)[id]);
+    const old = amount();
     setTimeout(() => {
-      if (action === 'tab') coachSignal(`tab:${item}`);
-      if (action === 'price-up' || action === 'price-down') coachSignal('price');
+      if (!bubble.isConnected || step !== 'stock') return;
+      const value = amount();
+      if (old === value) {
+        stockMode = '';
+        render();
+        bubble.querySelector('p')!.textContent = L('Без изменений. Проверь доступные средства и лимиты.');
+        return;
+      }
+      message =
+        ingredient(id).name +
+        '. ' +
+        (action === 'order'
+          ? tr`Добавлено в заказ ${value - old}. Поставка в 06:00.`
+          : (off ? L('Выходные') : L('Будни')) +
+            ` · ${old} → ${value}. ` +
+            L('Ближайшая цель') +
+            ' · ' +
+            nextTarget(sim.today, (d) => !!cafe.hoursOn(d), stock.keep[id], stock.keepWeekend[id]));
+      go('stockResult');
     }, 0);
-  };
+  }
+  function onSale(sale: CoachSale) {
+    if (step !== 'guest') return;
+    const item = cafe.menu.find((m) => m.id === sale.itemId);
+    saleId = sale.itemId;
+    message =
+      sim.residents[sale.residentId]?.name === mentor('first').name
+        ? L('Это мне! Спасибо.')
+        : L('Есть первый заказ!');
+    if (item) message += ' ' + esc(item.name) + ' · ' + money(sale.price);
+    go('first');
+  }
+  function onSignal(name: string) {
+    if (step === 'resident' && name === 'resident') go('card');
+  }
+  listeners.add(onSignal);
+  saleListeners.add(onSale);
   document.addEventListener('click', onClick, true);
 
-  let lastText = '';
-  const frame = () => {
+  let previous = '';
+  function frame() {
     raf = requestAnimationFrame(frame);
-    const s = STEPS[i];
-    if (!s) return;
     if (q('.menu-overlay')) return;
-    if (s.id === 'guest' && sim.reports.length && sim.today > state.saleDay && !sim.guestsServed) {
-      i = STEPS.findIndex(step => step.id === 'report') - 1;
-      return next();
+    if (['resident', 'card', 'open', 'guess'].includes(step) && opened(c)) go('venue');
+    if (step === 'menu' && q('#panel .menu-head')) go('price');
+    if (step === 'guest' || step === 'wait') {
+      if (sim.today > day && report()) return go('report');
+      if (step === 'guest') {
+        if (cafe.isOpenAt(sim.minute)) activeMinutes += Math.max(0, sim.time - began);
+        began = sim.time;
+        if (activeMinutes >= 60) {
+          const top = reasons()[0];
+          message =
+            L('Пока тихо. Проверим, всё ли готово?') + (top ? ' ' + REJECT_LABEL[top[0]] + ' · ' + top[1] : '');
+          return go('quiet');
+        }
+      } else if (!notice && lastNotice !== JSON.stringify(reasons())) {
+        const before = new Map<RejectReason, number>(JSON.parse(lastNotice));
+        const hit = reasons().find(([k, n]) => n > (before.get(k) ?? 0));
+        if (hit) notice = REJECT_LABEL[hit[0]] + ' · ' + hit[1] + '. ' + L('Итоги в полночь.');
+      }
     }
-    if (s.done?.(c, state)) return next();
-    if (s.silent) return;
-    // Текст шага может зависеть от того, что на экране (позиция меню открыта или нет)
-    const text = stepText(s);
-    if (text !== lastText) {
-      lastText = text;
+    const key = [
+      step,
+      selectedPrice(),
+      priceId,
+      c.speed(),
+      notice,
+      !!stockRow(),
+      !!menuButton(),
+      cafe.isOpenAt(sim.minute),
+      cafe.menu.find((m) => m.id === selectedPrice())?.price,
+    ].join('/');
+    if (key !== previous) {
+      previous = key;
       render();
     }
-    place(s);
-  };
-
-  const place = (s: Step) => {
+    place();
+  }
+  const place = () => {
     // Выбор между киоском и кафе: подсвечиваем оба действительных варианта.
     document.querySelectorAll<HTMLButtonElement>('#panel [data-action="open-cafe"]').forEach((button) => {
-      button.classList.toggle('coach-option', s.id === 'open');
+      button.classList.toggle('coach-option', step === 'open');
     });
     const vw = window.innerWidth;
     const vh = window.visualViewport?.height ?? window.innerHeight;
-    const el = s.target?.() ?? null;
+    const el = target();
     let r = el?.getBoundingClientRect() ?? null;
     if (el && r && r.width) {
       // Цель за границей видимой части панели — прокручиваем к ней один раз за шаг.
       const clip = el.closest('#panel')?.getBoundingClientRect();
       const out = clip ? r.top < clip.top || r.bottom > clip.bottom : r.bottom < 0 || r.top > vh;
-      if (out && scrolledFor !== i && el.id !== 'panel') {
-        scrolledFor = i;
-        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if ((out || step === 'detail') && scrolledFor !== step && el.id !== 'panel') {
+        scrolledFor = step;
+        el.scrollIntoView({ block: 'start', behavior: 'instant' });
       }
       if (clip) {
         const top = Math.max(r.top, clip.top);
@@ -407,14 +666,17 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     const panelStep = !!el?.closest('#drawer');
     const rightEdge = desktop && drawer ? drawer.getBoundingClientRect().left - 4 : vw;
     const available = vh - safeTop - 16;
-    const reserve = panelStep && !desktop ? Math.min(180, available / 2) : 0;
+    const reserve = panelStep && !desktop ? Math.min(step === 'stock' ? 235 : 175, available * 0.55) : 0;
     bubble.style.width = `${Math.min(340, (rightEdge - 24) / scale)}px`;
     bubble.style.maxHeight = `${Math.max(60, available - reserve) / scale}px`;
     const rect = bubble.getBoundingClientRect();
     const bw = rect.width;
     const bh = rect.height;
     if (drawer && panelStep && !desktop) {
-      drawer.style.setProperty('--coach-limit', `${Math.floor(available - bh)}px`);
+      drawer.style.setProperty(
+        '--coach-limit',
+        `${Math.floor((available - bh) / (Number.parseFloat(getComputedStyle(drawer).zoom) || 1))}px`,
+      );
     } else drawer?.style.removeProperty('--coach-limit');
     const big = !!r && r.height > vh * 0.4;
     ring.hidden = !r || big;
@@ -426,9 +688,19 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
       ring.style.height = `${r.height + pad * 2}px`;
     }
     const placement = placeCoachBubble(
-      rightEdge, vh, bw, bh, safeTop, big || (panelStep && !desktop) ? null : r && {
-        left: r.left, top: r.top, width: r.width, height: r.height,
-      },
+      rightEdge,
+      vh,
+      bw,
+      bh,
+      safeTop,
+      big || (panelStep && !desktop)
+        ? null
+        : r && {
+            left: r.left,
+            top: r.top,
+            width: r.width,
+            height: r.height,
+          },
     );
     bubble.style.left = `${placement.left / scale}px`;
     bubble.style.top = `${placement.top / scale}px`;
@@ -442,6 +714,6 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     }
   };
 
-  next();
+  go(start);
   frame();
 }

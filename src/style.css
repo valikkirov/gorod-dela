@@ -4622,3 +4622,29 @@ body:has(.menu-overlay) :is(.coach-bubble, .coach-ring) { visibility: hidden; }
   .main-menu .sound-row { flex-wrap: wrap; }
   .main-menu .sound-row input { min-width: 48px; }
 }
+
+/* Моё первое дело. Пауза диалога не меняет выбранную игроком скорость. */
+.coach-time-paused #speeds [data-role="pause"] { font-size:0; opacity:1; }
+.coach-time-paused #speeds [data-role="pause"]::after {content:'';display:inline-block;width:5px;height:13px;border-inline:4px solid currentColor;box-sizing:content-box}
+.coach-time-paused #speeds [data-role="cycle"] { opacity:.55 }
+.coach-bubble .coach-speaker img { width:48px; height:48px; flex:none }
+.coach-bubble .fold {flex:none; white-space:nowrap; margin:0 0 0 auto; width:auto; min-height:40px; padding:4px 8px; font-size:12px}
+.coach-bubble .coach-actions {gap:8px; display:flex; flex-wrap:wrap}
+.coach-bubble .coach-actions button {margin:0; min-height:44px; flex:1 1 100px; inline-size:auto; min-width:0; white-space:normal; padding:6px 8px; font-size:14px}
+.coach-bubble .coach-actions .link { flex-basis:100%; border-top:1px solid #ddcfb7; font-size:13px }
+.coach-bubble.folded :is(p,.coach-actions), .coach-bubble.watch .coach-speaker { display:none }
+.coach-bubble.folded .coach-speaker {margin:0}
+.coach-bubble.watch {padding:6px 10px; font-size:13px}
+.coach-bubble.watch .coach-actions .link {flex-basis:100px;border:0}
+.coach-bubble.watch p {margin:0 0 4px}
+.coach-bubble {overflow-wrap:anywhere; overscroll-behavior:contain}
+@media(max-width:899px){
+  #zoom #menu-btn {max-width:145px; padding:0 3px; font-size:13px; white-space:normal; line-height:1.1}
+  #zoom #menu-btn::before {display:none}
+  .coach-bubble .coach-speaker img {width:42px;height:42px}
+  .coach-bubble {padding:8px 10px; font-size:14px; line-height:1.28}
+  .coach-bubble .coach-actions {gap:6px}
+  .coach-bubble .coach-actions button {flex-basis:85px; font-size:13px; padding:5px}
+  .coach-bubble .coach-actions .link {flex-basis:100%}
+  body:has(.coach-bubble[data-step="stock"]) .stock li .goes {display:none}
+}

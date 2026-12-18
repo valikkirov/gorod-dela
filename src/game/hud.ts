@@ -621,6 +621,16 @@ export class Hud {
     return this.sim;
   }
 
+  get lessonWant() { return this.selected?.decision?.want; }
+
+  lessonTab(tab: CafeTab): void {
+    this.show(this.city.main);
+    this.tab = tab;
+    this.panel.scrollTop = 0;
+    this.render(true);
+    this.onExpand();
+  }
+
   showStockLesson(): void {
     this.show(this.city.main);
     this.tab = 'stock';
@@ -3592,7 +3602,7 @@ export class Hud {
       .slice(0, 5)
       .map(
         ([kind, n, reason]) =>
-          `<li>${namedIcon(`job-${kind}`, 'icon mini')}<span>${KIND_LABEL[kind]}</span><small>${REJECT_LABEL[reason].toLowerCase()}</small><b>${n}</b></li>`,
+          `<li>${namedIcon(`job-${kind}`, 'icon mini')}<span>${KIND_LABEL[kind]}</span><small>${L('Чаще всего')} · ${REJECT_LABEL[reason].toLowerCase()}</small><b>${n}</b></li>`,
       )
       .join('');
     const changes = (r.changes ?? []).map((c) => this.changeRow(c)).join('');
@@ -3640,8 +3650,8 @@ export class Hud {
       ${learned ? tr`<h4>Узнали о кафе: +${learnedTotal} · всего ${r.awareCount} из ${this.sim.residents.length}</h4><ul class="sold">${learned}</ul>` : ''}
       ${this.streetLines(r)}
       ${sold || missing ? tr`<h3 class="report-section">Меню и продажи</h3>` : ''}
-      ${sold ? tr`<h4>Продажи</h4><ul class="sold">${sold}</ul>` : ''}
-      ${missing ? tr`<h4>Искали, но не нашли в меню</h4><ul class="sold">${missing}</ul>` : ''}
+      ${sold ? tr`<h4>Продажи</h4><ul class="sold lesson-sales">${sold}</ul>` : ''}
+      ${missing ? tr`<h4>Искали, но не нашли в меню</h4><ul class="sold lesson-demand">${missing}</ul>` : ''}
       ${r.giveaways ? tr`<small>По карте лояльности подарено кофе на ${money(r.giveaways)}</small>` : ''}
       ${
         r.opened

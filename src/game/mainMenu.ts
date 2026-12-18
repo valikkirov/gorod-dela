@@ -158,9 +158,12 @@ export function openMenu(): void {
 export function initMenu(h: MenuHooks, openNow: boolean): void {
   hooks = h;
   applyUiScale();
-  document.getElementById('menu-btn')!.textContent = L('Меню');
+  const mainLabel = L('Главное меню');
+  document.getElementById('menu-btn')!.textContent = mainLabel;
+  document.getElementById('menu-top')!.textContent = '☰ ' + mainLabel;
   // Кнопка меню: на компьютере — в шапке, на телефоне — в строке управления
   for (const id of ['menu-btn', 'menu-top']) {
+    document.getElementById(id)?.setAttribute('aria-label', mainLabel);
     document.getElementById(id)?.addEventListener('click', (ev) => {
       ev.stopPropagation();
       openMenu();
