@@ -178,3 +178,83 @@ it('не начинает замену, если не удалось запис�
   expect(p.takeCloudSave()).toBeNull();
   expect(remote.get('gdqa_at')).toBe('100');
 });
+
+describe('VK · подтверждённый перезапуск', () => {
+  const key = 'gorod-dela:vkqa:save';
+  async function setup() {
+    seedCloud();
+    local.set(key, json);
+    const platform = await import('../src/game/platform');
+    await platform.initPlatform();
+    const { clearSave } = await import('../src/game/save');
+    return { clearSave, platform };
+  }
+
+  it('ждёт медленную запись, проверяет метаданные и блокирует повторное действие', async () => {
+    const { clearSave, platform } = await setup();
+    const send = bridge.send.getMockImplementation()!;
+    let resume!: () => void;
+    const gate = new Promise<void>(resolve => { resume = resolve; });
+    bridge.send.mockImplementation(async (op, args) => {
+      if (op === 'VKWebAppStorageSet') await gate;
+      return send(op, args);
+    });
+    const pending = clearSave();
+    expect(await clearSave()).toBe(false);
+    expect(local.get(key)).toBe(json);
+    platform.savedLocally(json, true, 1);
+    resume();
+    expect(await pending).toBe(true);
+    expect(remote.get('gdqa_n')).toBe('0');
+    expect(remote.get('gdqa_day')).toBe('0');
+    expect(remote.get('gdqa_0')).toBe('');
+    expect(bridge.send.mock.calls.at(-1)?.[0]).toBe('VKWebAppStorageGet');
+    expect(local.has(key)).toBe(false);
+    vi.resetModules();
+    const next = await import('../src/game/platform');
+    await next.initPlatform();
+    expect(next.takeCloudSave()).toBeNull();
+    expect(await next.uploadVkSnapshot(json, 1)).toBe(true);
+  });
+
+  it('сохраняет локальную игру при конфликте с другим устройством', async () => {
+    const { clearSave, platform } = await setup();
+    remote.set('gdqa_at', '200');
+    expect(await clearSave()).toBe(false);
+    expect(platform.vkStatus()).toBe('conflict');
+    expect(local.get(key)).toBe(json);
+    expect(bridge.send.mock.calls.some(([op]) => op === 'VKWebAppStorageSet')).toBe(false);
+  });
+
+  it('не считает ответ StorageSet доказательством очистки', async () => {
+    const { clearSave, platform } = await setup();
+    const send = bridge.send.getMockImplementation()!;
+    bridge.send.mockImplementation(async (op, args) => op === 'VKWebAppStorageSet' ? {} : send(op, args));
+    expect(await clearSave()).toBe(false);
+    expect(platform.vkStatus()).toBe('failed');
+    expect(local.get(key)).toBe(json);
+  });
+
+  it('при зависшем чтении оставляет локальный город и не запускает позднее удаление', async () => {
+    const { clearSave, platform } = await setup();
+    vi.useFakeTimers();
+    try {
+      let resume!: () => void;
+      const send = bridge.send.getMockImplementation()!;
+      bridge.send.mockImplementationOnce(async (op, args) => {
+        await new Promise<void>(resolve => { resume = resolve; });
+        return send(op, args);
+      });
+      const pending = clearSave();
+      await vi.advanceTimersByTimeAsync(15001);
+      expect(await pending).toBe(false);
+      expect(platform.vkStatus()).toBe('failed');
+      resume();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(local.get(key)).toBe(json);
+      expect(bridge.send.mock.calls.some(([op]) => op === 'VKWebAppStorageSet')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

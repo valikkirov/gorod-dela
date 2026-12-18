@@ -30,13 +30,16 @@ export function saveGame(city: City, key = KEY, urgent = false): void {
   }
 }
 
-export function clearSave(key = KEY): void {
-  if (key === KEY) clearCloud();
+export async function clearSave(key = KEY): Promise<boolean> {
+  if (key === KEY && !(await clearCloud())) return false;
   try {
     localStorage.removeItem(key);
+    if (localStorage.getItem(key) !== null) return false;
   } catch {
-    /* нечего чистить */
+    return false;
   }
+  window.dispatchEvent(new Event('gorod-dela:reset'));
+  return true;
 }
 
 /** Просим браузер не стирать данные сайта сам (Safari через неделю без визитов, Chrome при нехватке места).
