@@ -60,7 +60,8 @@ import { clearSave, exportSave, importSave, saveGame } from './save';
 import { accountName, accountsOn, loginWithTelegram, logout, siteLoginOn } from './account';
 import { isTelegram } from './telegram';
 import { openFeedback } from './feedback';
-import { IS_PORTAL } from './platform';
+import { IS_PORTAL, PLATFORM } from './platform';
+import { resetCoach } from './coach';
 import { friendOpened, invitesOn, sendInvite } from './invite';
 import { FRIENDS } from '../sim/interior';
 
@@ -1417,10 +1418,30 @@ export class Hud {
   }
 
   /** Новая игра: стереть сохранение и перезапустить */
-  restart(): void {
+  async restart(): Promise<void> {
+    if (document.querySelector('.restart-status')) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'restart-status';
+    dialog.setAttribute('aria-live', 'polite');
+    dialog.textContent = PLATFORM === 'vk' ? L('Ждём подтверждения ВКонтакте…') : L('Начинаем новую игру…');
+    const pending = (event: Event) => event.preventDefault();
+    dialog.addEventListener('cancel', pending);
+    document.body.append(dialog);
+    dialog.showModal();
+    if (!(await clearSave(saveKeyFor(this.challenge)))) {
+      dialog.removeEventListener('cancel', pending);
+      dialog.textContent = L('Сброс не подтверждён. Проверь подключение и открой игру снова.');
+      const back = document.createElement('button');
+      back.className = 'secondary';
+      back.textContent = L('Закрыть');
+      back.onclick = () => dialog.close();
+      dialog.onclose = () => dialog.remove();
+      dialog.append(back);
+      back.focus();
+      return;
+    }
+    if (!this.challenge) resetCoach();
     goal('restart', { day: this.sim.today });
-    window.dispatchEvent(new Event('gorod-dela:reset'));
-    clearSave(saveKeyFor(this.challenge));
     // В Яндекс Играх адрес не трогаем: в нём параметры площадки
     if (IS_PORTAL) location.reload();
     else location.href = this.challenge ? challengeUrl() : location.pathname;

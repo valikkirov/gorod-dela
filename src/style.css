@@ -2871,8 +2871,22 @@ button.small:not(:disabled):hover {
   border-color: var(--accent-text);
 }
 button.small.danger {
-  color: var(--bad);
+  background: var(--bad);
+  color: #fff;
+  border-color: var(--bad);
+  min-height: 44px;
+  white-space: normal;
 }
+.restart-status {
+  width: min(340px, 90vw);
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px;
+}
+.restart-status::backdrop { background: rgb(25 20 15 / 45%); }
+.restart-status button { margin-top: 12px; width: 100%; }
 
 /* 02 · Вкладки: раздел, а не кнопка — кремовая подложка и терракотовая линия снизу. Пять разделов в ряд */
 .tabs {

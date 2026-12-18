@@ -1,5 +1,8 @@
 // Английский перевод: ключ — русский текст из кода (src/sim/i18n.ts). Собран scripts/i18n/build.mjs
 export const EN: Record<string, string> = {
+ "Сброс не подтверждён. Проверь подключение и открой игру снова.": "Reset not confirmed. Check your connection and reopen the game.",
+ "Начинаем новую игру…": "Starting a new game…",
+ "Ждём подтверждения ВКонтакте…": "Waiting for confirmation from VK…",
  "Пауза обучения": "Tutorial paused",
  "Мы с вами гадали, а теперь знаем, что здесь берут.": "We had a guess. Now we know what sells here.",
  "Помните ваш выбор «{0}»? За день продано {1}.": "Remember your choice, “{0}”? Units sold today — {1}.",
