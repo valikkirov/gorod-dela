@@ -49,7 +49,7 @@ function keepData(city: City): void {
 }
 
 /** Автосохранение: каждые 5 секунд и когда вкладку сворачивают или закрывают */
-export function autosave(city: City, key = KEY): void {
+export function autosave(city: City, key = KEY): () => void {
   let stopped = false;
   const save = (urgent = false) => {
     if (stopped) return;
@@ -65,6 +65,7 @@ export function autosave(city: City, key = KEY): void {
   window.addEventListener('gorod-dela:reset', () => {
     stopped = true;
   });
+  return () => save(true);
 }
 
 // ——— Перенос игры файлом: на другое устройство или на новый адрес игры ———

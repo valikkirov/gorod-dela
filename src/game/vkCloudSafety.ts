@@ -34,22 +34,6 @@ export function splitVkChunks(value: string, chunkSize: number): string[] {
   return chunks;
 }
 
-/** Приоритет имеет более развитая игра, а внутри одного дня — свежая метка. */
-export function shouldLoadVkCloud(
-  remoteDay: unknown,
-  localDay: number,
-  remoteAt: unknown,
-  localAt: number,
-): boolean {
-  const day = Number(remoteDay);
-  const at = Number(remoteAt);
-  if (!Number.isFinite(day) || day < 0 || !Number.isFinite(at) || at <= 0) {
-    throw new Error('Invalid VK cloud save metadata');
-  }
-  if (day !== localDay) return day > localDay;
-  return at > localAt;
-}
-
 /** Если начальное чтение облака не было успешным, клиент не имеет права его перезаписывать. */
 export function canWriteVkCloud(status: VkCloudReadState): boolean {
   return status === 'ready' || status === 'synced';

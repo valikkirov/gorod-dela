@@ -1,7 +1,8 @@
 import { formatMoney } from '../sim/economy';
 import { City } from '../sim/city';
 import { dayNumber, formatClock } from '../sim/clock';
-import { VK_CONFLICT_KEY, readVkConflict, uploadVkSnapshot, vkStatus } from './platform';
+import { vkProgress } from './vkProgress';
+import { keepVkLocal, lastVkSync, vkDelayed, VK_CONFLICT_KEY, readVkConflict, uploadVkSnapshot, vkStatus } from './platform';
 import { SAVE_KEY, STORAGE_NS } from './vkQa';
 import { canWriteVkCloud } from './vkCloudSafety';
 
@@ -66,8 +67,26 @@ export function vkSyncMenu(city: City, open: () => void) {
     button.disabled = busy || (!conflict && (!canWriteVkCloud(vkStatus()) || Date.now() < nextSave));
     button.textContent = conflict ? preview ? 'Загрузить и перезапустить' : 'Проверить облачную копию' : 'Сохранить в облако';
     button.onclick = () => void act();
+    if (vkDelayed() && !busy && !conflict) note.textContent = 'Запись отложена. Перед сменой устройства дождись подтверждения.';
     box.replaceChildren(label, note, button);
+    const last = lastVkSync();
+    if (last && !conflict) {
+      const info = document.createElement('small');
+      const clock = new Date(last.at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      info.textContent = 'Последняя синхронизация ' + clock + ' · день ' + last.day + ', ' +
+        formatClock(last.time) + ' · ' + snapshotCash(last.cash);
+      box.append(info);
+    }
     if (preview && !busy) {
+      const cloud = vkProgress(preview.json);
+      const here = vkProgress(original);
+      if (cloud.seed === here.seed && here.time >= cloud.time) {
+        const keep = document.createElement('button');
+        keep.className = 'secondary';
+        keep.textContent = 'Заменить облачную копию местной';
+        keep.onclick = () => void act(true);
+        box.append(keep);
+      }
       const cancel = document.createElement('button');
       cancel.className = 'link';
       cancel.textContent = 'Отмена';
@@ -76,7 +95,7 @@ export function vkSyncMenu(city: City, open: () => void) {
     }
   };
 
-  async function act() {
+  async function act(keepLocal = false) {
     if (busy) return;
     const conflict = vkStatus() === 'conflict';
     if (!conflict && Date.now() < nextSave) return;
@@ -88,6 +107,12 @@ export function vkSyncMenu(city: City, open: () => void) {
         const copy = await timed(readVkConflict());
         const time = checkSnapshot(copy);
         if (preview && original === JSON.stringify(city.serialize()) && preview.at === copy.at && preview.day === copy.day && preview.json === copy.json) {
+          if (keepLocal) {
+            const ok = await timed(keepVkLocal(copy, original));
+            preview = undefined;
+            message = ok ? 'Запись проверена.' : 'Облако изменилось. Сравни копии ещё раз.';
+            return;
+          }
           installSnapshot(copy, JSON.stringify(city.serialize()));
           location.reload();
           return;
@@ -117,6 +142,7 @@ export function vkSyncMenu(city: City, open: () => void) {
   }
   window.addEventListener('vk-cloud-change', () => {
     message = '';
+    if (!busy) preview = undefined;
     if (vkStatus() === 'conflict') {
       open();
       document.querySelector('.main-menu .vk-sync')?.scrollIntoView({ block: 'nearest' });
