@@ -196,7 +196,7 @@ const fmtMinute = (m: number): string =>
 
 const money = formatMoney;
 
-const weatherShort = (w: Weather): string => `${WEATHER_ICON[w.kind]}${NB}${w.temp > 0 ? '+' : ''}${w.temp}°${w.wind === 2 ? tr` · 💨 ветрено` : ''}`;
+const weatherShort = (w: Weather): string => `${WEATHER_ICON[w.kind]}${NB}${w.temp > 0 ? '+' : ''}${w.temp}°${w.wind === 2 ? tr` · 💨 ветрено` : ''}`;
 
 const WANT_VISIT: Record<WantKind, string> = {
   coffee: tr`за кофе`,
@@ -621,6 +621,14 @@ export class Hud {
     return this.sim;
   }
 
+  showStockLesson(): void {
+    this.show(this.city.main);
+    this.tab = 'stock';
+    this.panel.scrollTop = 0;
+    this.render(true);
+    this.onExpand();
+  }
+
   show(sim: Simulation): void {
     this.sim = sim;
     this.selected = null;
@@ -640,7 +648,8 @@ export class Hud {
 
   select(r: Resident | null): void {
     this.selected = r;
-    if (r && this.sim.cafe.opened) this.sim.markStep('resident');
+    // Увидел жителя ещё до открытия бизнеса — это уже первый шаг игрока.
+    if (r && this.sim === this.city.main) this.sim.markStep('resident');
     if (r) this.selectedPlace = null;
     this.view = r ? 'resident' : 'cafe';
     this.render(true);
@@ -692,9 +701,22 @@ export class Hud {
     }
     const items = FIRST_STEPS.map((s) => {
       const ok = sim.steps[s.id] !== undefined;
-      return `<li class="${ok ? 'ok' : ''}"><span class="mark">${ok ? '✓' : ''}</span><div><b>${s.title}</b>${ok ? '' : `<small>${s.hint}</small>`}</div></li>`;
+      const stockLink = !ok && s.id === 'stock'
+        ? `<button class="small secondary" data-action="insight" data-item="stock">${L('Открыть склад')}</button>`
+        : '';
+      return `<li class="${ok ? 'ok' : ''}"><span class="mark">${ok ? '✓' : ''}</span><div><b>${s.title}</b>${ok ? '' : `<small>${s.hint}</small>`}${stockLink}</div></li>`;
     }).join('');
     return `<div class="first-steps"><h4>${tr`Первые шаги · ${done} из ${FIRST_STEPS.length}`}</h4><ul>${items}</ul></div>`;
+  }
+
+  /** Финал обучения: открыть фактический отчёт, даже если игрок изучал карточку жителя. */
+  showLastReport(): void {
+    if (!this.sim.reports.length) return;
+    this.view = 'report';
+    this.reportPeriod = 'day';
+    this.reportAt = null;
+    this.reportOwner = this.pointKey(this.sim);
+    this.render(true);
   }
 
   onDayEnd(): void {
@@ -741,7 +763,7 @@ export class Hud {
     const dayText = !this.challenge ? tr`День ${day}` : day <= CHALLENGE.days ? tr`День ${day} из ${CHALLENGE.days}` : tr`День ${day} · итог записан`;
     // Месяц без значка: значок рядом — у погоды. В праздники — ёлка
     const season = this.sim.holiday ? `🎄\u00a0${this.sim.monthName}` : this.sim.monthName;
-    const clock = `<b>${WEEKDAY_SHORT[weekday(day)]} · ${formatClock(this.sim.time)}</b><small>${dayText} · ${season} · ${weatherShort(this.sim.weather)}</small>`;
+    const clock = `<b>${WEEKDAY_SHORT[weekday(day)]} · ${formatClock(this.sim.time)}</b><small>${dayText} · ${season} <span class="clock-weather">${weatherShort(this.sim.weather)}</span></small>`;
     setHtml(this.clock, clock);
     // Касса нейтральная: цветом только минус (UI 2.1, «касса не равна прибыли»)
     const cash = tr`<small>В кассе</small><b>${money(this.sim.cash)}</b>`;
@@ -1930,9 +1952,9 @@ export class Hud {
     const t = cafe.today;
     const minute = sim.minute;
     const h = Math.floor(minute / 60) % 24;
-    const from = (h + 23) % 24;
-    const hours = [from, h];
-    const span = tr`С ${fmtMinute(from * 60)} до ${fmtMinute(((h + 1) % 24) * 60)}`;
+    const from = Math.max(0, h - 1);
+    const hours = h ? [from, h] : [0];
+    const span = tr`С ${fmtMinute(from * 60)} до ${fmtMinute(Math.floor(minute) % 1440)}`;
     // Гости — те, кто зашёл и купил. Кто пришёл и ушёл ни с чем — «люди», кто прошёл мимо — «прохожие»
     const persons = (n: number) => `${numWord(n)} ${plural(n, 'человек', 'человека', 'человек')}`;
     const passers = (n: number) => `${numWord(n)} ${plural(n, 'прохожий', 'прохожих', 'прохожих')}`;

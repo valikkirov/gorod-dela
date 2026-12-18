@@ -4129,6 +4129,14 @@ a.foot-tile:hover {
 }
 
 /* ——— Обучение в игре: рамка вокруг того, куда нажать, и подсказка рядом ——— */
+/* Во время выбора стартового бизнеса одинаково выделяем и киоск, и кафе. */
+#panel button.coach-option {
+  position: relative;
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(217, 100, 63, 0.13);
+}
+
 .coach-ring {
   position: fixed;
   z-index: 20;
@@ -4151,6 +4159,8 @@ a.foot-tile:hover {
 .coach-bubble {
   position: fixed;
   z-index: 21;
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
   padding: 12px 14px 10px;
   border: 2px solid #4a2e1e;
   border-radius: 14px;
@@ -4165,6 +4175,37 @@ a.foot-tile:hover {
 .coach-ring[hidden],
 .coach-arrow[hidden] {
   display: none;
+}
+
+.coach-bubble .coach-time-note {
+  display: inline-block;
+  align-self: flex-start;
+  width: auto;
+  margin: 2px 0 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #efe1ca;
+  color: #70452c;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Кнопка промотки обходит тик, поэтому недоступна на этапах с защитой времени. */
+.coach-time-paused #night-skip {
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+@media (max-width: 430px) {
+  .coach-bubble {
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+
+  .coach-actions .link,
+  .coach-actions .primary {
+    min-height: 44px;
+  }
 }
 
 .coach-bubble small {
@@ -4445,4 +4486,139 @@ a.foot-tile:hover {
   flex: 0 0 auto;
   width: auto;
   white-space: nowrap;
+}
+
+/* Резервируем место для статуса только в тестовой сборке. */
+html.vk-qa { --qa-height: 22px; }
+html.vk-qa #app { height: calc(100dvh - var(--qa-height)); }
+html.vk-qa body::before {
+  content: 'VK QA · тестовая версия · облако: ' attr(data-vk-cloud-status);
+  display: block;
+  height: var(--qa-height);
+  background: #663322;
+  color: #fff3da;
+  font: 700 clamp(9px, 3.2vw, 11px)/var(--qa-height) system-ui, sans-serif;
+  text-align: center;
+  white-space: nowrap;
+}
+html.vk-qa .overlay { top: var(--qa-height); }
+html.vk-qa .main-menu { max-height: calc((100dvh - var(--qa-height) - 32px) / var(--ui)); }
+.clock-weather::before { content: '· '; }
+@media (max-width: 899px) {
+  .clock-weather::before { content: none; }
+  #drawer[data-size] { max-height: var(--coach-limit, calc(100% - 64px)); }
+}
+body:has(.menu-overlay) :is(.coach-bubble, .coach-ring) { visibility: hidden; }
+
+/* Телефон: текст календаря переносится независимо от кассы и управления. */
+@media (max-width: 899px) {
+  #topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "clock cash" "clock speeds";
+    gap: 4px 8px;
+    flex: none;
+    padding-inline: 8px;
+  }
+  #clock {
+    grid-area: clock;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.28;
+  }
+  #clock small { display: block; margin-top: 3px; }
+  #cash {
+    grid-area: cash;
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: baseline;
+    gap: 5px;
+    font-size: 16px;
+  }
+  #speeds { grid-area: speeds; justify-self: end; }
+  #topbar > :is(#cash, #speeds, #clock) { zoom: min(1.15, var(--ui)); }
+}
+@media (max-width: 430px) {
+  #cash small { font-size: 10px; }
+  #topbar > :is(#cash, #speeds, #clock) { zoom: 1; }
+  #cash b { font-size: clamp(14px, 4vw, 17px); }
+}
+.vk-sync {
+  display: grid;
+  gap: 8px;
+  background: #f3eddf;
+  border-radius: 12px;
+  padding: 12px;
+  line-height: 1.35;
+  text-align: left;
+}
+.vk-sync[data-conflict] { background: #fff0dc; border: 1px solid #d59b60; }
+.vk-sync button { min-height: 44px; white-space: normal; }
+
+/* Верхняя строка остаётся доступной даже во время перетаскивания листа. */
+@media (max-width: 899px) {
+  #topbar #zoom {
+    position: static;
+    grid-column: 1 / -1;
+    grid-row: 3;
+    width: 100%;
+    flex-direction: row;
+    gap: 4px;
+    zoom: 1;
+    align-items: center;
+    border-top: 1px solid var(--line);
+    padding-top: 4px;
+  }
+  #zoom #sound, #zoom #lang-map { margin-bottom: 0; }
+  #zoom button { width: clamp(40px, 11vw, 48px); height: 42px; flex-shrink: 0; }
+  #zoom #menu-btn {
+    width: auto;
+    flex: 1;
+    max-width: 116px;
+    margin-right: auto;
+    font: 700 14px var(--font-head);
+  }
+  #menu-btn::before { content: '☰'; font-size: 18px; vertical-align: middle; margin-right: 5px; }
+  #drawer[data-size] {
+    max-height: min(calc(100% - var(--bar-end, 150px)), var(--coach-limit, 100%));
+  }
+  #drawer[data-size='full'] { height: calc(100% - var(--bar-end, 150px)); }
+  #app > #sound-panel {
+    zoom: 1;
+    top: var(--bar-end);
+    bottom: auto;
+    right: 12px;
+    width: min(320px, 100% - 24px);
+    max-height: calc(100% - var(--bar-end) - 6px);
+    overflow: auto;
+    z-index: 24;
+  }
+}
+@media (min-width: 900px) { #menu-btn { display: none; } }
+@media (max-height: 480px) and (max-width: 899px) {
+  #topbar { margin-top: 2px; padding-block: 3px; }
+  #topbar #zoom { padding-top: 0; }
+  #zoom button { height: 36px; }
+  #app { --peek: 86px; }
+}
+.coach-speaker { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.coach-speaker img { width: 40px; height: 40px; border-radius: 50%; background: #f0dfc5; }
+.coach-speaker b { font-size: 14px; }
+.coach-speaker small { margin: 0; color: #74523b; }
+.coach-actions { flex-wrap: wrap; gap: 4px; }
+.coach-actions .link { color: #79513c; min-height: 38px; }
+.coach-actions .primary { min-height: 42px; flex: 1; }
+.coach-bubble[data-step="resident"] { font-size: 14px; }
+@media (max-height: 520px) {
+  .coach-bubble { padding: 5px 9px; font-size: 13px; line-height: 1.2; }
+  .coach-speaker img { width: 28px; height: 28px; }
+  .coach-speaker small { display: inline; margin-left: 6px; }
+}
+@media (max-width: 380px) {
+  .coach-bubble { padding: 8px 10px; }
+  .coach-actions .primary { min-width: 94px; padding-inline: 8px; }
+  .main-menu { padding: 14px; }
+  .main-menu .sound-row { flex-wrap: wrap; }
+  .main-menu .sound-row input { min-width: 48px; }
 }

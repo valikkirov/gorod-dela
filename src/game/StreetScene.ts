@@ -4,7 +4,7 @@ import { type Cell, paintGround } from './ground';
 import Phaser from 'phaser';
 import { GAME_MINUTES_PER_SECOND } from '../sim/clock';
 import type { Resident } from '../sim/residents';
-import type { Simulation } from '../sim/simulation';
+import type { Simulation, SimEvent } from '../sim/simulation';
 import { WANT_LABEL } from '../sim/demand';
 import { formatMoney, PREMISES, type PremisesId } from '../sim/economy';
 import type { ProjectId } from '../sim/mayor';
@@ -38,6 +38,8 @@ export interface SceneHooks {
   wide: () => boolean;
   onFrame: () => void;
   onDayEnd: () => void;
+  /** Факт покупки для подсказки первого гостя; ядро не меняем. */
+  onSale?: (sale: Extract<SimEvent, { type: 'sale' }>) => void;
   /** Выполнен шаг из «Первых шагов» */
   onStep?: (id: StepId) => void;
   onBankrupt: () => void;
@@ -1090,6 +1092,7 @@ export class StreetScene extends Phaser.Scene {
     const sim = this.hooks.sim;
     for (const e of sim.drainEvents()) {
       if (e.type === 'sale') {
+        this.hooks.onSale?.(e);
         sound.sale();
         // Купил кофе — выходит со стаканчиком (в зале допивает на месте, но стакан с собой тоже бывает)
         if (sim.cafe.menu.find((m) => m.id === e.itemId)?.kind === 'coffee') this.walkers[e.residentId].coffeeUntil = sim.time + COFFEE_MINUTES;

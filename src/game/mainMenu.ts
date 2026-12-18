@@ -12,6 +12,7 @@ import { BUS_LABEL, sound, type Bus } from './sound';
 const NB = ' ';
 
 export interface MenuHooks {
+  sync?: () => void;
   /** Есть сохранённая игра (подпись «Продолжить» вместо «Играть») */
   started: () => boolean;
   /** Поставить на паузу и вернуть прежнюю скорость */
@@ -70,8 +71,16 @@ function render(): void {
     <div class="chips">${scales}</div>
     <small>Дождь, снег и\u00a0облака над картой</small>
     <div class="chips">${onOff('fx', settings.weatherFx)}</div>
-    ${PLATFORM === 'vk' ? tr`<small>Игра сохраняется и\u00a0в\u00a0облако ВКонтакте: продолжишь с\u00a0телефона или компьютера.</small>` : ''}
+    ${PLATFORM === 'vk' && !hooks.sync ? tr`<small>Игра сохраняется и\u00a0в\u00a0облако ВКонтакте: продолжишь с\u00a0телефона или компьютера.</small>` : ''}
   </div>`;
+  if (started) root.querySelector<HTMLElement>('[data-menu="tutorial"]')!.textContent = L('Повторить подсказки');
+  if (hooks.sync) {
+    const box = document.createElement('section');
+    box.className = 'vk-sync';
+    box.setAttribute('aria-live', 'polite');
+    root.querySelector('.menu-game')?.before(box);
+    hooks.sync();
+  }
 }
 
 function close(): void {
@@ -149,7 +158,8 @@ export function openMenu(): void {
 export function initMenu(h: MenuHooks, openNow: boolean): void {
   hooks = h;
   applyUiScale();
-  // Кнопка меню: на компьютере — в шапке, на телефоне — над кнопкой звука
+  document.getElementById('menu-btn')!.textContent = L('Меню');
+  // Кнопка меню: на компьютере — в шапке, на телефоне — в строке управления
   for (const id of ['menu-btn', 'menu-top']) {
     document.getElementById(id)?.addEventListener('click', (ev) => {
       ev.stopPropagation();

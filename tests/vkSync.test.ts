@@ -1,0 +1,180 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { City } from '../src/sim/city';
+import { Simulation } from '../src/sim/simulation';
+import { compressToBase64 } from 'lz-string';
+
+const bridge = vi.hoisted(() => ({ send: vi.fn(), subscribe: vi.fn() }));
+vi.mock('@vkontakte/vk-bridge', () => ({ default: bridge }));
+const remote = new Map<string, string>();
+const local = new Map<string, string>();
+const json = JSON.stringify(new City(new Simulation(1)).serialize());
+const snapshot = { day: 1, at: 100, json };
+function seedCloud() {
+  remote.set('gdqa_n', '1');
+  remote.set('gdqa_0', compressToBase64(json));
+  remote.set('gdqa_day', '1');
+  remote.set('gdqa_at', '100');
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.stubEnv('VITE_PLATFORM', 'vk');
+  vi.stubEnv('VITE_VK_QA', '1');
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => local.get(key) ?? null,
+    setItem: (key: string, value: string) => local.set(key, value),
+    removeItem: (key: string) => local.delete(key),
+  });
+  local.clear();
+  remote.clear();
+  bridge.send.mockReset().mockImplementation(async (op, args) => {
+    if (op === 'VKWebAppStorageGet') return { keys: args.keys.map((key: string) => ({ key, value: remote.get(key) ?? '' })) };
+    if (op === 'VKWebAppStorageSet') remote.set(args.key, args.value);
+    return {};
+  });
+});
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+describe('VK manual sync', () => {
+  it('подтверждает ручную запись только после чтения в QA', async () => {
+    const p = await import('../src/game/platform');
+    await p.initPlatform();
+    expect(await p.uploadVkSnapshot(json, 1)).toBe(true);
+    expect(p.vkStatus()).toBe('synced');
+    expect([...remote.keys()].every(k => k.startsWith('gdqa_'))).toBe(true);
+    expect(bridge.send.mock.calls.at(-1)?.[0]).toBe('VKWebAppStorageGet');
+  });
+  it('блокирует чужую запись того же дня и сохраняет локальную копию до замены', async () => {
+    const p = await import('../src/game/platform');
+    await p.initPlatform();
+    seedCloud();
+    expect(await p.uploadVkSnapshot(json, 1)).toBe(false);
+    expect(p.vkStatus()).toBe('conflict');
+    expect(await p.readVkConflict()).toEqual(snapshot);
+    expect(bridge.send.mock.calls.some(([op]) => op === 'VKWebAppStorageSet')).toBe(false);
+    const sync = await import('../src/game/vkSync');
+    expect(() => sync.installSnapshot({ ...snapshot, day: 2 }, 'original')).toThrow();
+    expect(local.has('gorod-dela:vkqa:save')).toBe(false);
+    expect(sync.checkSnapshot(snapshot)).toMatch(/\d\u00a0₽$/);
+    sync.installSnapshot(snapshot, 'original');
+    expect(local.get('gorod-dela:vkqa:save:before-vk-load')).toBe('original');
+    expect(local.get('gorod-dela:vkqa:save')).toBe(json);
+    expect(local.has(p.VK_CONFLICT_KEY)).toBe(false);
+  });
+  it('не затирает несогласованные изменения при повторном входе', async () => {
+    const p = await import('../src/game/platform');
+    local.set(p.VK_CONFLICT_KEY, '1');
+    seedCloud();
+    await p.initPlatform();
+    expect(p.takeCloudSave()).toBeNull();
+    expect(await p.uploadVkSnapshot(json, 1)).toBe(false);
+    expect(remote.get('gdqa_at')).toBe('100');
+  });
+  it('не подтверждает запись при сбое Bridge', async () => {
+    const p = await import('../src/game/platform');
+    await p.initPlatform();
+    bridge.send.mockRejectedValueOnce(new Error('offline'));
+    expect(await p.uploadVkSnapshot(json, 1)).toBe(false);
+    expect(p.vkStatus()).toBe('failed');
+  });
+});
+
+describe('VK-06 · перенос между устройствами', () => {
+  const key = 'gorod-dela:vkqa:save';
+  const build = (minute: number, cash: number) => {
+    const city = JSON.parse(json);
+    Object.assign(city.main, { day: 19, time: 18 * 1440 + minute, cash });
+    return JSON.stringify(city);
+  };
+  const pc = build(515, 339338);
+  const mobile = build(496, 338698);
+  function seed(data: string, at: number) {
+    remote.set('gdqa_n', '1');
+    remote.set('gdqa_0', compressToBase64(data));
+    remote.set('gdqa_day', '19');
+    remote.set('gdqa_at', String(at));
+  }
+  it('поздняя запись 08:16 не подменяет локальные 08:35', async () => {
+    const p = await import('../src/game/platform');
+    local.set(key, pc);
+    local.set('gorod-dela:vkqa:savedAt', '100');
+    seed(mobile, 200);
+    await p.initPlatform();
+    expect(p.takeCloudSave()).toBeNull();
+    expect(local.get(key + ':before-vk-upload')).toBe(mobile);
+    expect(await p.uploadVkSnapshot(pc, 19)).toBe(true);
+    expect(p.lastVkSync()?.cash).toBe(339338);
+  });
+  it('восстанавливает 08:35 даже при более поздней локальной записи 08:16', async () => {
+    const p = await import('../src/game/platform');
+    local.set(key, mobile);
+    local.set('gorod-dela:vkqa:savedAt', '300');
+    seed(pc, 200);
+    await p.initPlatform();
+    expect(p.takeCloudSave()).toBe(pc);
+    expect(local.get(key + ':before-vk-load')).toBe(mobile);
+    expect(await p.uploadVkSnapshot(mobile, 19)).toBe(false);
+    expect(p.vkStatus()).toBe('conflict');
+    expect(remote.get('gdqa_0')).toBe(compressToBase64(pc));
+  });
+  it('выявляет чужую запись с совпавшей меткой перед отправкой', async () => {
+    const p = await import('../src/game/platform');
+    seed(mobile, 200);
+    await p.initPlatform();
+    seed(pc, 200);
+    expect(await p.uploadVkSnapshot(mobile, 19)).toBe(false);
+    expect(p.vkStatus()).toBe('conflict');
+    expect(bridge.send.mock.calls.some(([op]) => op === 'VKWebAppStorageSet')).toBe(false);
+  });
+  it('предлагает выбор на паузе, не заменяет изменившееся облако без нового сравнения', async () => {
+    const p = await import('../src/game/platform');
+    const alternative = build(515, 339300);
+    local.set(key, pc);
+    seed(alternative, 200);
+    await p.initPlatform();
+    expect(p.vkStatus()).toBe('conflict');
+    const review = await p.readVkConflict();
+    seed(alternative, 201);
+    expect(await p.keepVkLocal(review, pc)).toBe(false);
+    expect(await p.keepVkLocal(await p.readVkConflict(), pc)).toBe(true);
+    expect(local.get(key + ':before-vk-upload')).toBe(alternative);
+    expect(local.has(p.VK_CONFLICT_KEY)).toBe(false);
+  });
+  it('пауза и уход в фон не дублируют отправку, подтверждение привязано к снимку', async () => {
+    const p = await import('../src/game/platform');
+    await p.initPlatform();
+    p.savedLocally(pc, true, 19);
+    p.savedLocally(pc, true, 19);
+    expect(await p.uploadVkSnapshot(pc, 19)).toBe(true);
+    expect(bridge.send.mock.calls.filter(([op, args]) => op === 'VKWebAppStorageSet' && args.key === 'gdqa_at')).toHaveLength(1);
+    expect(p.lastVkSync()?.time).toBe(18 * 1440 + 515);
+    p.savedLocally(build(517, 340000), false, 19);
+    expect(p.vkStatus()).toBe('ready');
+    expect(p.lastVkSync()?.cash).toBe(339338);
+  });
+});
+
+it('не записывает повреждённое облако поверх локальной игры', async () => {
+  const p = await import('../src/game/platform');
+  seedCloud();
+  remote.set('gdqa_day', '19');
+  await p.initPlatform();
+  expect(p.vkStatus()).toBe('failed');
+  expect(p.takeCloudSave()).toBeNull();
+  expect(await p.uploadVkSnapshot(json, 1)).toBe(false);
+  expect(remote.get('gdqa_at')).toBe('100');
+});
+
+it('не начинает замену, если не удалось записать резервную копию', async () => {
+  const p = await import('../src/game/platform');
+  seedCloud();
+  const data = JSON.parse(json);
+  data.main.time += 10;
+  local.set('gorod-dela:vkqa:save', JSON.stringify(data));
+  vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+  await p.initPlatform();
+  expect(p.vkStatus()).toBe('failed');
+  expect(p.takeCloudSave()).toBeNull();
+  expect(remote.get('gdqa_at')).toBe('100');
+});

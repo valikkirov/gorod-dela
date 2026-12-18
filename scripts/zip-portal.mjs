@@ -24,5 +24,11 @@ walk(dir);
 if (total > 100 * 1024 * 1024) throw new Error(`Больше 100 МБ: ${total}`);
 if (files > 1500) throw new Error(`Больше 1 500 файлов: ${files}`);
 rmSync(zip, { force: true });
-execFileSync('zip', ['-qr', `../${zip}`, '.'], { cwd: dir });
+// На Windows системной команды zip обычно нет: Compress-Archive собирает тот же
+// архив с index.html в корне. На CI Linux оставляем проверенную zip-команду.
+if (process.platform === 'win32') {
+  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Compress-Archive -Path * -DestinationPath "../${zip}" -Force`], { cwd: dir });
+} else {
+  execFileSync('zip', ['-qr', `../${zip}`, '.'], { cwd: dir });
+}
 console.log(`${zip}: ${files} файлов, ${(total / 1024 / 1024).toFixed(1)} МБ`);
