@@ -278,6 +278,12 @@ if (IS_PORTAL) {
 const coachCtx = {
   city,
   speed: () => hud.speed,
+  run: (speed: number) => hud.setSpeed(speed),
+  want: () => hud.lessonWant,
+  tab: (tab: import('./game/lessonAdvice').Destination) => {
+    hud.lessonTab(tab === 'map' ? 'overview' : tab);
+    if (tab === 'map') drawer.collapse();
+  },
   openDrawer: () => drawer.open(),
   collapseDrawer: () => drawer.collapse(),
   showResident: () => {
@@ -299,6 +305,9 @@ const coachCtx = {
   },
   setPace: (pace: CoachPace) => {
     coachPace = pace;
+    document.querySelectorAll<HTMLButtonElement>('#speeds [data-role]').forEach(button => {
+      button.disabled = pace === 'inspect';
+    });
     document.documentElement.classList.toggle('coach-time-paused', pace === 'inspect');
     // «Промотать до утра» обходит обычный тик симуляции: не даём его вызвать
     // во время чтения карточки, выбора бизнеса или настройки цены.
