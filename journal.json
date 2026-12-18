@@ -76,10 +76,13 @@
       "result": "https://vk.ru/wall-243038382_10"
     },
     "2026-12-19-marina-city-pilot:tg": {
-      "status": "intent",
+      "status": "published",
       "digest": "f38c8ad588223142732b608161dc9d4808a2e9850c3165309ae9ee26381e04d6",
       "attempt": "61d3833f-a2ee-4cc4-83b4-2bd8398ce713",
-      "at": "2026-12-18T22:37:35.913Z"
+      "at": "2026-12-18T22:37:38.690Z",
+      "result": [
+        50
+      ]
     }
   }
 }
