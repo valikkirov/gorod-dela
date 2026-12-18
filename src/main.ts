@@ -83,7 +83,7 @@ const city =
 }
 // ?delovoy — сразу открыть деловой квартал (для проверки)
 if (params.has('delovoy')) city.openDistrict();
-autosave(city, saveKey);
+const saveOnPause = autosave(city, saveKey);
 // Город — одна карта: Кленовая (главная сцена) и, когда откроется, деловой квартал восточнее,
 // за общей железной дорогой (своя сцена поверх, камера общая)
 const scene = new StreetScene();
@@ -239,7 +239,14 @@ hud.onLookAt = (district, id) => {
 // CrazyGames просит не останавливать геймплей, когда игрок просто ушёл с вкладки
 const syncPlaying = () =>
   setPlaying(effectiveGameSpeed(hud.speed, coachPace, platformPaused) > 0 && (PLATFORM === 'crazygames' || !document.hidden));
-hud.onSpeedChange = syncPlaying;
+let startingGame = true;
+let previousSpeed = hud.speed;
+hud.onSpeedChange = () => {
+  syncPlaying();
+  const paused = previousSpeed > 0 && hud.speed === 0;
+  previousSpeed = hud.speed;
+  if (paused && PLATFORM === 'vk' && !challenge && !params.has('seed') && !startingGame) saveOnPause();
+};
 document.addEventListener('visibilitychange', syncPlaying);
 let resumeSpeed = 1;
 onPlatformPause(
@@ -307,6 +314,7 @@ initMenu(
   },
   IS_PORTAL && !params.has('seed'),
 );
+startingGame = false;
 // Первый запуск — обучение прямо в игре: подсказка ведёт по шагам (с ?seed — для отладки — не показываем)
 if (!params.has('seed') && !coachDone()) onMenuClosed(() => startCoach(coachCtx));
 

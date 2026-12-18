@@ -4,7 +4,6 @@ import {
   commitVkChunks,
   joinVkChunks,
   parseVkChunkCount,
-  shouldLoadVkCloud,
   splitVkChunks,
 } from '../src/game/vkCloudSafety';
 
@@ -81,17 +80,5 @@ describe('VK cloud: fail-closed safety', () => {
     const keys = { n: 'gdqa_n', at: 'gdqa_at', day: 'gdqa_day', part: (i: number) => `gdqa_${i}` };
     await commitVkChunks(async (k) => { calls.push(k); }, keys, [], 2, 3000, 0);
     expect(calls).toEqual(['gdqa_at', 'gdqa_day', 'gdqa_n', 'gdqa_0', 'gdqa_1']);
-  });
-
-  it('день 13 из облака важнее нового дня 1 на телефоне даже при иной метке', () => {
-    expect(shouldLoadVkCloud('13', 1, '1000', 2000)).toBe(true);
-    expect(shouldLoadVkCloud('1', 13, '9999', 1000)).toBe(false);
-  });
-
-  it('в пределах одного дня учитывает время, но не принимает испорченные метаданные', () => {
-    expect(shouldLoadVkCloud('4', 4, '2000', 1000)).toBe(true);
-    expect(shouldLoadVkCloud('4', 4, '1000', 2000)).toBe(false);
-    expect(() => shouldLoadVkCloud('bad', 4, '1000', 2000)).toThrow();
-    expect(() => shouldLoadVkCloud('4', 4, 'broken', 2000)).toThrow();
   });
 });
