@@ -14,7 +14,8 @@
     "test:e2e": "playwright test",
     "test:resume": "playwright test --grep @resume",
     "qa:tutorial": "npm run typecheck && vite build --outDir .qa/web && node e2e/build-vk.mjs && npm run test:e2e",
-    "test:smoke": "playwright test --grep-invert @resume"
+    "test:smoke": "playwright test --grep-invert @resume",
+    "test:vk": "playwright test vk.e2e.mjs"
   },
   "repository": {
     "type": "git",
