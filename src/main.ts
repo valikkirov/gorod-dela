@@ -286,9 +286,10 @@ const coachCtx = {
   },
   openDrawer: () => drawer.open(),
   collapseDrawer: () => drawer.collapse(),
-  showResident: () => {
+  residentId: () => hud.lessonResidentId,
+  showResident: (id?: number) => {
     const people = city.main.residents;
-    const person = people.find(r => r.walking) ?? people[0];
+    const person = id === undefined ? people.find(r => r.walking) ?? people[0] : people.find(r => r.id === id);
     if (person) {
       hud.show(city.main);
       hud.select(person);

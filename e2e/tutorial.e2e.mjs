@@ -43,12 +43,13 @@ async function start(page, lang) {
 for (const [venue, lang, width, height, resumeStock] of [
   ['cafe', 'ru', 390, 844],
   ['kiosk', 'en', 1440, 900],
-  ['cafe', 'ru', 390, 844, true],
+  ['cafe', 'ru', 390, 844, 'target'],
+  ['cafe', 'ru', 390, 844, 'batch'],
 ]) {
   test.describe(venue, () => {
     test.use({ viewport: { width, height }, hasTouch: width < 600 });
     test(
-      resumeStock ? '@resume stock confirmation after reload' : 'from resident to day report · ' + lang,
+      resumeStock ? '@resume stock confirmation after reload · ' + resumeStock : 'from resident to day report · ' + lang,
       async ({ page }) => {
         const { bubble, step, coach, action } = controls(page);
         const cafe = venue === 'cafe';
@@ -94,7 +95,11 @@ for (const [venue, lang, width, height, resumeStock] of [
         await step('memory');
         await coach('ok');
         await step('stock');
-        if (resumeStock) {
+        if (resumeStock === 'batch') {
+          await coach('batch');
+          await action('order', 'beans');
+          expect(await page.evaluate(() => window.sim.cafe.stock.pending.beans)).toBe(20);
+        } else if (resumeStock) {
           await coach('target');
           const initial = await page.evaluate(() => window.sim.cafe.stock.keep.beans);
           await action('keep-down', 'beans');
@@ -102,11 +107,21 @@ for (const [venue, lang, width, height, resumeStock] of [
         } else await coach('leave');
         await step('stockResult');
         if (resumeStock) {
-          const before = await page.evaluate(() => window.sim.cafe.stock.keep.beans);
+          const receipt = await bubble.locator('p').innerText();
+          expect(receipt).toContain('Кофейное зерно');
+          const snapshot = () => page.evaluate(() => {
+            const stock = window.sim.cafe.stock;
+            return [stock.keep.beans, stock.pending.beans ?? 0, window.sim.cash];
+          });
+          const before = await snapshot();
           await page.reload();
           await expect(bubble).toBeVisible();
-          expect(await page.evaluate(() => window.sim.cafe.stock.keep.beans)).toBe(before);
+          expect(await snapshot()).toEqual(before);
           await step('stockResult');
+          await expect(bubble.locator('p')).toHaveText(receipt);
+          await expect(page.locator('#panel [data-action="keep-up"][data-item="beans"]').first()).toBeVisible();
+          await coach('ok');
+          await step('plan');
           return;
         }
         await coach('ok');
@@ -155,8 +170,14 @@ test.describe('mobile', () => {
   test('@resume a resident card after reload', async ({ page }) => {
     const { step } = controls(page);
     await start(page, 'ru');
+    const title = page.locator('#panel .card-head b').first();
+    const name = await title.innerText();
+    expect(name.trim()).not.toBe('');
     await page.reload();
-
     await step('card');
+    await expect(title).toHaveText(name);
+    await expect(title).toBeInViewport();
+    await controls(page).coach('drink');
+    await step('guess');
   });
 });

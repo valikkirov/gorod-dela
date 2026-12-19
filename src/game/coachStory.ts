@@ -1,3 +1,4 @@
+import type { IngredientId } from '../sim/stock';
 import type { DayReport } from '../sim/cafe';
 import { L } from '../sim/i18n';
 import { MARINA, ZINAIDA, LESHA } from '../sim/regulars';
@@ -28,7 +29,13 @@ export function nextIdea(r: Pick<DayReport, 'missed' | 'guests' | 'profit'>): st
     : L('Какое блюдо покупали чаще? Проверь, хватит ли продуктов на завтра.');
 }
 
+export type StockDecision =
+  | { kind: 'leave' }
+  | { kind: 'order' | 'weekday' | 'weekend'; id: IngredientId; old: number; value: number };
+
 export interface LessonState {
+  residentId?: number;
+  decision?: StockDecision;
   guess?: 'drink' | 'snack';
   replay?: boolean;
   step: string;
@@ -36,9 +43,12 @@ export interface LessonState {
   day: number;
 }
 
-/** Карточки жителей и раскрытые позиции меню при загрузке не восстанавливаются. */
+/** Возвращаем точный шаг только для той же игры и смены. */
 export function resumeLesson(saved: LessonState | null, seed: number, day: number, opened: boolean): string | null {
-  if (!opened) return 'resident';
+  if (!opened) {
+    return saved?.step === 'card' && saved.seed === seed && saved.day === day && !saved.replay &&
+      Number.isInteger(saved.residentId) && saved.residentId! >= 0 ? 'card' : 'resident';
+  }
   if (!saved || saved.seed !== seed || !Number.isInteger(saved.day) || saved.day > day) return null;
   if (saved.replay) return 'topics';
   if (saved.day < day) return 'report';
@@ -57,8 +67,9 @@ export function resumeLesson(saved: LessonState | null, seed: number, day: numbe
       return 'speed';
     case 'first':
     case 'stock':
-    case 'stockResult':
       return 'stock';
+    case 'stockResult':
+      return saved.decision ? 'stockResult' : 'stock';
     case 'plan':
     case 'wait':
     case 'report':
