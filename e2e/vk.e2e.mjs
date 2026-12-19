@@ -125,7 +125,12 @@ test('VK QA · confirmed reset survives reload and starts the tutorial', async (
   const cloud = new Map();
   const phone = await device(context, cloud);
   await prepareOld(phone);
+  const previousId = await phone.evaluate(() => window.city.serialize().runId);
+  expect(previousId).toBeTruthy();
   await restart(phone);
+  const freshId = await phone.evaluate(() => window.city.serialize().runId);
+  expect(freshId).toBeTruthy();
+  expect(freshId).not.toBe(previousId);
   expect(['0', '1']).toContain(cloud.get('gdqa_day'));
   expect([null, newGame]).toContainEqual(cloudState(cloud));
   await sync(phone).tap();
@@ -133,6 +138,7 @@ test('VK QA · confirmed reset survives reload and starts the tutorial', async (
   expect(cloud.get('gdqa_day')).toBe('1');
   await phone.reload();
   await play(phone).tap();
+  expect(await phone.evaluate(() => window.city.serialize().runId)).toBe(freshId);
   await expect(phone.locator('[data-step=resident]')).toBeVisible();
   expect(await state(phone)).toEqual(newGame);
 });
@@ -194,6 +200,7 @@ for (const choice of ['download', 'keep', 'offline']) {
       expect(cloud).toEqual(fresh);
       await sync(pc).tap();
       const box = pc.locator('.vk-sync');
+      await expect(box).toContainText('разные партии');
       await expect(box).toContainText(/день 1, 06:41.*день 20, 06:21/);
       await box.getByText('Отмена').tap();
       expect(cloud).toEqual(fresh);
@@ -218,3 +225,25 @@ for (const choice of ['download', 'keep', 'offline']) {
     }
   });
 }
+
+test('VK QA · offline device cannot refill an empty reset before the first save', async ({ context, browser }) => {
+  const phone = await device(context, new Map());
+  await prepareOld(phone);
+  const desktop = await browser.newContext({
+    hasTouch: true, serviceWorkers: 'block', storageState: await context.storageState(),
+  });
+  try {
+    const reset = new Map([['gdqa_n', '0'], ['gdqa_day', '0'], ['gdqa_at', '500']]);
+    const before = new Map(reset);
+    const pc = await device(desktop, reset);
+    await status(pc, 'конфликт');
+    await pc.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await sync(pc).tap();
+    await expect(pc.locator('.vk-sync')).toContainText('После сброса в облаке пока нет новой игры');
+    expect(await state(pc)).toEqual(oldGame);
+    expect(reset).toEqual(before);
+    await status(pc, 'конфликт');
+  } finally {
+    await desktop.close();
+  }
+});
