@@ -3,7 +3,8 @@ import { City } from '../sim/city';
 import { dayNumber, formatClock } from '../sim/clock';
 import { vkProgress } from './vkProgress';
 import { VkResetAwaitingSave, keepVkLocal, lastVkSync, vkDelayed, VK_CONFLICT_KEY, readVkConflict, uploadVkSnapshot, vkStatus } from './platform';
-import { SAVE_KEY, STORAGE_NS } from './vkQa';
+import { appendVkDiagnostics, recordVkFailure } from './vkDiagnostics';
+import { IS_VK_QA, SAVE_KEY, STORAGE_NS } from './vkQa';
 import { canWriteVkCloud } from './vkCloudSafety';
 
 type Snapshot = Awaited<ReturnType<typeof readVkConflict>>;
@@ -68,14 +69,22 @@ export function vkSyncMenu(city: City, open: () => void) {
     button.textContent = conflict ? preview ? 'Загрузить и перезапустить' : 'Проверить облачную копию' : 'Сохранить в облако';
     button.onclick = () => void act();
     if (vkDelayed() && !busy && !conflict) note.textContent = 'Запись отложена. Перед сменой устройства дождись подтверждения.';
-    box.replaceChildren(label, note, button);
+    // Обновление статуса не должно закрывать отчёт или сбрасывать выделение.
+    let controls = box;
+    if (IS_VK_QA) {
+      controls = box.querySelector<HTMLElement>('[data-sync-controls]') ?? document.createElement('div');
+      controls.dataset.syncControls = '';
+      controls.style.display = 'contents';
+      if (!controls.parentNode) box.prepend(controls);
+    }
+    controls.replaceChildren(label, note, button);
     const last = lastVkSync();
     if (last && !conflict) {
       const info = document.createElement('small');
       const clock = new Date(last.at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
       info.textContent = 'Последняя синхронизация ' + clock + ' · день ' + last.day + ', ' +
         formatClock(last.time) + ' · ' + snapshotCash(last.cash);
-      box.append(info);
+      controls.append(info);
     }
     if (preview && !busy) {
       const cloud = vkProgress(preview.json);
@@ -85,14 +94,15 @@ export function vkSyncMenu(city: City, open: () => void) {
         keep.className = 'secondary';
         keep.textContent = 'Заменить облачную копию местной';
         keep.onclick = () => void act(true);
-        box.append(keep);
+        controls.append(keep);
       }
       const cancel = document.createElement('button');
       cancel.className = 'link';
       cancel.textContent = 'Отмена';
       cancel.onclick = () => { preview = undefined; message = ''; refresh(); };
-      box.append(cancel);
+      controls.append(cancel);
     }
+    if (IS_VK_QA) appendVkDiagnostics(box);
   };
 
   async function act(keepLocal = false) {
@@ -140,6 +150,7 @@ export function vkSyncMenu(city: City, open: () => void) {
         message = 'После сброса в облаке пока нет новой игры. Сохрани её на устройстве, где начал заново, и проверь копию ещё раз.';
         return;
       }
+      if (IS_VK_QA) recordVkFailure(conflict ? 'compare' : 'manual', error);
       message = conflict ? 'Копию загрузить не удалось. Игра остаётся на этом устройстве.' : 'Запись не подтверждена. Проверь связь и статус облака.';
     } finally {
       busy = false;

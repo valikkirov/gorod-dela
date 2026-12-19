@@ -11,7 +11,7 @@ async function device(context, cloud, fault = {}) {
   );
   await context.exposeFunction('storage', (method, params) => {
     if (method === 'VKWebAppStorageGet') {
-      if (fault.read) return { error_type: 'client_error' };
+      if (fault.read) return { error_type: 'client_error', error_data: { error_code: 23, error_reason: 'PRIVATE_PAYLOAD' } };
       return { keys: params.keys.map((key) => ({ key, value: cloud.get(key) ?? '' })) };
     }
     if (method === 'VKWebAppStorageSet') {
@@ -73,6 +73,16 @@ test('VK QA · failed read blocks cloud overwrite', async ({ context }) => {
   await phone.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   expect(await phone.evaluate(() => !!localStorage.getItem('gorod-dela:vkqa:save'))).toBe(true);
   expect(cloud.size).toBe(0);
+  await phone.locator('.vk-sync summary').tap();
+  const report = phone.getByLabel('Отчёт VK QA');
+  await expect(report).toHaveValue(/Чтение при запуске · Ошибка клиента VK №23/);
+  expect(await report.inputValue()).not.toContain('PRIVATE_PAYLOAD');
+  await expect(report).toBeInViewport();
+  await phone.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async value => { window.copied = value; } } });
+  });
+  await phone.getByText('Скопировать отчёт').tap();
+  expect(await phone.evaluate(() => window.copied)).toBe(await report.inputValue());
   expect(await phone.pageErrors()).toEqual([]);
 });
 
@@ -155,6 +165,7 @@ test('VK QA · rejected reset preserves the local and remote city', async ({ con
   expect(await state(phone)).toEqual(oldGame);
   expect(await phone.evaluate(k => JSON.parse(localStorage.getItem(k)).main.day, key)).toBe(20);
   expect(cloud).toEqual(original);
+  await expect(phone.getByLabel('Отчёт VK QA')).toHaveValue(/Сброс · Ошибка клиента VK/);
 });
 
 test('VK QA · acknowledged but missing header fails readback', async ({ context }) => {
@@ -164,6 +175,7 @@ test('VK QA · acknowledged but missing header fails readback', async ({ context
   await status(phone, 'ошибка');
   expect(cloud.has('gdqa_0')).toBe(true);
   expect(cloud.has('gdqa_n')).toBe(false);
+  await expect(phone.getByLabel('Отчёт VK QA')).toHaveValue(/Проверка записи · Неполный заголовок/);
   await expect(sync(phone)).toBeDisabled();
   expect(await phone.evaluate(k => JSON.parse(localStorage.getItem(k)).main.cash, key)).toBe(350000);
 });
@@ -246,4 +258,28 @@ test('VK QA · offline device cannot refill an empty reset before the first save
   } finally {
     await desktop.close();
   }
+});
+
+test('VK QA · diagnostic survives a failed write and reload without clipboard access', async ({ context }) => {
+  const fault = { write: true };
+  const phone = await device(context, new Map(), fault);
+  await sync(phone).tap();
+  await status(phone, 'ошибка');
+  const report = phone.getByLabel('Отчёт VK QA');
+  await expect(report).toHaveValue(/Запись · Ошибка клиента VK/);
+  const original = await report.inputValue();
+  fault.write = false;
+  await phone.reload();
+  await expect(play(phone)).toBeVisible();
+  await phone.locator('.vk-sync summary').tap();
+  await expect(report).toHaveValue(original);
+  await phone.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined });
+    window.dispatchEvent(new Event('vk-cloud-change'));
+  });
+  await expect(report).toBeVisible();
+  await phone.getByText('Скопировать отчёт').tap();
+  await expect(phone.getByText('Скопируй выделенный текст')).toBeVisible();
+  expect(await report.evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd))).toBe(original);
+  expect(await phone.pageErrors()).toEqual([]);
 });
