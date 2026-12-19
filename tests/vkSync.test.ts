@@ -214,7 +214,8 @@ describe('VK · подтверждённый перезапуск', () => {
     const next = await import('../src/game/platform');
     await next.initPlatform();
     expect(next.takeCloudSave()).toBeNull();
-    expect(await next.uploadVkSnapshot(json, 1)).toBe(true);
+    const fresh = JSON.stringify({ ...JSON.parse(json), runId: next.newVkRunId() });
+    expect(await next.uploadVkSnapshot(fresh, 1)).toBe(true);
   });
 
   it('сохраняет локальную игру при конфликте с другим устройством', async () => {
@@ -256,5 +257,59 @@ describe('VK · подтверждённый перезапуск', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('VK · разные партии одного города', () => {
+  const key = 'gorod-dela:vkqa:save';
+  const withId = (runId: string) => JSON.stringify({ ...JSON.parse(json), runId });
+  function emptyReset() {
+    remote.set('gdqa_n', '0');
+    remote.set('gdqa_day', '0');
+    remote.set('gdqa_at', '500');
+  }
+
+  it('сохраняет метку при загрузке, не добавляет её старому городу', () => {
+    expect(City.restore(JSON.parse(withId('vk_0_first')))?.serialize().runId).toBe('vk_0_first');
+    expect(City.restore(JSON.parse(json))?.serialize()).not.toHaveProperty('runId');
+  });
+
+  it.each([json, withId('vk_0_old'), withId('vk_499_old')])('защищает пустое облако сразу после сброса %#', async old => {
+    emptyReset();
+    local.set(key, old);
+    const p = await import('../src/game/platform');
+    await p.initPlatform();
+    expect(p.vkStatus()).toBe('conflict');
+    expect(await p.uploadVkSnapshot(old, 1)).toBe(false);
+    expect(local.get(key)).toBe(old);
+    expect(bridge.send.mock.calls.some(([op]) => op === 'VKWebAppStorageSet')).toBe(false);
+  });
+
+  it('позволяет продолжить новую партию до первой успешной записи', async () => {
+    emptyReset();
+    const fresh = withId('vk_500_new');
+    local.set(key, fresh);
+    const p = await import('../src/game/platform');
+    await p.initPlatform();
+    expect(await p.uploadVkSnapshot(fresh, 1)).toBe(true);
+    expect(remote.get('gdqa_day')).toBe('1');
+  });
+
+  it('повторно проверяет партию перед записью из меню', async () => {
+    seedCloud();
+    const p = await import('../src/game/platform');
+    await p.initPlatform();
+    expect(await p.uploadVkSnapshot(withId('other'), 1)).toBe(false);
+    expect(p.vkStatus()).toBe('conflict');
+    expect(bridge.send.mock.calls.some(([op]) => op === 'VKWebAppStorageSet')).toBe(false);
+  });
+
+  it('на пустом снимке после сброса не принимает устаревшую запись из очереди', async () => {
+    emptyReset();
+    const p = await import('../src/game/platform');
+    await p.initPlatform();
+    expect(await p.uploadVkSnapshot(json, 1)).toBe(false);
+    expect(p.vkStatus()).toBe('conflict');
+    expect(remote.get('gdqa_n')).toBe('0');
   });
 });

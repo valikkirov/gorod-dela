@@ -1,6 +1,7 @@
 import { dayNumber } from '../sim/clock';
 
 export interface VkProgress {
+  runId?: string;
   day: number;
   time: number;
   cash: number;
@@ -15,7 +16,11 @@ export function vkProgress(json: string, expectedDay?: number): VkProgress {
       !Number.isFinite(cash) || !Number.isSafeInteger(seed) || (expectedDay !== undefined && day !== expectedDay)) {
     throw new Error('Invalid VK progress');
   }
-  return { day, time, cash, seed };
+  const { runId } = data;
+  if (runId !== undefined && (typeof runId !== 'string' || !/^[a-zA-Z0-9_-]{1,96}$/.test(runId))) {
+    throw new Error('Invalid VK run ID');
+  }
+  return { day, time, cash, seed, runId };
 }
 
 export function chooseVkSave(local: string | null, remote: string, day: number) {
@@ -24,7 +29,7 @@ export function chooseVkSave(local: string | null, remote: string, day: number) 
   if (local === remote) return 'same';
   const here = vkProgress(local);
   // При равном времени могли измениться цена, склад или персонал.
-  if (here.seed !== cloud.seed || here.time === cloud.time) return 'conflict';
+  if (here.runId !== cloud.runId || here.seed !== cloud.seed || here.time === cloud.time) return 'conflict';
   return here.time > cloud.time ? 'local' : 'cloud';
 }
 

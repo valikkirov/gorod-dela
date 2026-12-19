@@ -32,7 +32,7 @@ import { initSoundPanel } from './game/soundPanel';
 import logoRu from './game/art/logo-ru.webp';
 import logoEn from './game/art/logo-en.webp';
 import { getLang } from './sim/i18n';
-import { gameReady, initPlatform, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying } from './game/platform';
+import { gameReady, initPlatform, newVkRunId, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying } from './game/platform';
 import { IS_VK_QA } from './game/vkQa';
 
 // Маркер изолированной тестовой VK-сборки: её нельзя путать с действующей игрой.
@@ -68,9 +68,10 @@ const params = new URLSearchParams(location.search);
 // ?seed=N — новый город с этим seed (без загрузки сохранения); ?challenge — испытание недели
 const challenge = isChallenge();
 const saveKey = saveKeyFor(challenge);
-const city =
-  (params.has('seed') ? null : loadGame(saveKey)) ??
+const restored = params.has('seed') ? null : loadGame(saveKey);
+const city = restored ??
   new City(new Simulation(challenge ? CHALLENGE.seed : Number(params.get('seed') ?? 1)));
+if (PLATFORM === 'vk' && !restored && !challenge && !params.has('seed')) city.runId = newVkRunId();
 // Новогодний сезон — по календарю игрока; ?season=ny|eve|newyear|off — посмотреть без ожидания
 {
   const now = new Date();

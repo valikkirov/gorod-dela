@@ -48,7 +48,7 @@ declare global {
 /** Общий вид облака площадки: прочитать и записать сохранение */
 interface Cloud {
   read(): Promise<{ count?: number; save?: unknown; savedAt?: unknown; day?: unknown }>;
-  write(save: string | null, savedAt: number, urgent: boolean, day?: number): void;
+  write(save: string | null, savedAt: number, urgent: boolean, day?: number, reviewed?: string): void;
 }
 
 let ya: YaSdk | null = null;
@@ -137,6 +137,17 @@ function backupVk(key: string, json: string) {
 
 let vkWriteQueue: Promise<void> = Promise.resolve();
 let knownVkAt = 0;
+// n=0 с меткой времени — подтверждённый сброс до первой записи нового города.
+let resetAt = 0;
+export function newVkRunId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return `vk_${resetAt}_` + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function matchesReset(progress: VkProgress): boolean {
+  return !resetAt || !!progress.runId?.startsWith(`vk_${resetAt}_`);
+}
+
 let vkResetPending = false;
 let vkResetExpired = false;
 export const VK_CONFLICT_KEY = STORAGE_NS + ':vkConflict';
@@ -187,7 +198,7 @@ async function initVk(): Promise<void> {
       if (Object.keys(head).some(key => head[key] !== after[key])) throw new Error('VK save changed during read');
       return { count: n, save, savedAt: head[VK_KEYS.at], day: head[VK_KEYS.day] };
     },
-    write: (save, savedAt, urgent, day) => {
+    write: (save, savedAt, urgent, day, reviewed) => {
       if (!canWriteVkCloud(vkCloudReadState)) return;
       // Каждая запись дождётся предыдущей, чтобы короткий pagehide не смешал
       // разные версии одной игры с конкурирующими StorageSet.
@@ -204,9 +215,15 @@ async function initVk(): Promise<void> {
         }
         const json = save === null ? null : decompressFromBase64(save);
         const progress = json === null ? null : vkProgress(json, day);
+        if (!previous && progress && !matchesReset(progress)) {
+          updateVkCloudStatus('conflict');
+          return;
+        }
         if (previous && progress) {
           const prior = vkProgress(decompressFromBase64(previous), Number(current.day));
-          if (progress.time < prior.time || prior.seed !== progress.seed) {
+          // Исключение действует только для одной записи после сравнения именно этой копии.
+          const differentRun = prior.runId !== progress.runId && reviewed !== previous;
+          if (differentRun || progress.time < prior.time || prior.seed !== progress.seed) {
             updateVkCloudStatus('conflict');
             return;
           }
@@ -228,7 +245,7 @@ async function initVk(): Promise<void> {
             return;
           }
         }
-        if (previous && progress && knownVkAt && savedAt <= knownVkAt) savedAt = knownVkAt + 1;
+        if (savedAt <= knownVkAt) savedAt = knownVkAt + 1;
         await commitVkChunks(
           (key, value) => bridge.send('VKWebAppStorageSet', { key, value }),
           VK_KEYS,
@@ -342,6 +359,13 @@ export async function initPlatform(): Promise<void> {
       // Если пустое облако подтвердилось при новом запуске, нечего загружать.
       if (typeof data.save !== 'string') {
         knownVkAt = Number(data.savedAt || 0);
+        if (!Number.isSafeInteger(knownVkAt) || knownVkAt < 0) throw new Error('Invalid VK reset marker');
+        resetAt = knownVkAt;
+        const local = localStorage.getItem(SAVE_KEY);
+        if (resetAt && local && !matchesReset(vkProgress(local))) {
+          updateVkCloudStatus('conflict');
+          return;
+        }
         localStorage.removeItem(VK_CONFLICT_KEY);
       }
       updateVkCloudStatus('ready');
@@ -475,12 +499,17 @@ export async function uploadVkSnapshot(json: string, day: number): Promise<boole
   return vkStatus() === 'synced' && verifiedJson === json;
 }
 
-/** Конфликт не снимается до нового запуска, в том числе при ошибке чтения. */
+export class VkResetAwaitingSave extends Error {}
+
+/** Ошибка чтения не снимает блокировку записи. */
 export async function readVkConflict() {
   if (PLATFORM !== 'vk' || !cloud || vkStatus() !== 'conflict') throw new Error('No VK conflict');
   const data = await cloud.read();
   const day = Number(data.day);
   const at = Number(data.savedAt);
+  if (data.count === 0 && day === 0 && Number.isSafeInteger(at) && at > 0) {
+    throw new VkResetAwaitingSave();
+  }
   const json = typeof data.save === 'string' && decompressFromBase64(data.save);
   if (!json || !Number.isSafeInteger(day) || day < 1 || !Number.isSafeInteger(at) || at <= 0) {
     throw new Error('Invalid VK snapshot');
@@ -490,6 +519,7 @@ export async function readVkConflict() {
 
 /** Явный выбор локальной версии после сравнения. Старший облачный город не замещаем. */
 export async function keepVkLocal(expected: Awaited<ReturnType<typeof readVkConflict>>, json: string) {
+  if (!cloud || vkResetPending) return false;
   const current = await readVkConflict();
   if (current.at !== expected.at || current.day !== expected.day || current.json !== expected.json) return false;
   const local = vkProgress(json);
@@ -500,7 +530,11 @@ export async function keepVkLocal(expected: Awaited<ReturnType<typeof readVkConf
   knownSave = compressToBase64(current.json);
   knownVkAt = current.at;
   updateVkCloudStatus('ready');
-  const ok = await uploadVkSnapshot(json, local.day);
+  // Снимок и разрешение на его замену идут в очередь вместе. Обычный автосейв
+  // никогда не получает это разрешение. Перед записью очередь повторно читает облако.
+  cloud.write(compressToBase64(json), Date.now(), true, local.day, knownSave);
+  await vkWriteQueue;
+  const ok = vkStatus() === 'synced' && verifiedJson === json;
   if (ok) localStorage.removeItem(VK_CONFLICT_KEY);
   else updateVkCloudStatus('conflict');
   return ok;

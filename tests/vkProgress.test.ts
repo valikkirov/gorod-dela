@@ -38,3 +38,28 @@ describe('VK-06 · игровое время', () => {
     expect(budget.reserve(3600001, 174, true)).toBe(true);
   });
 });
+
+describe('VK · время сравнимо только внутри партии', () => {
+  const old = sample(20, 381, 339824);
+  const fresh = sample(1, 401, 350000);
+  const tag = (src: string, runId: unknown) => JSON.stringify({ ...JSON.parse(src), runId });
+
+  it('отделяет новый день 1 от дня 20 с тем же seed в обоих направлениях', () => {
+    expect(chooseVkSave(tag(old, 'a'), tag(fresh, 'b'), 1)).toBe('conflict');
+    expect(chooseVkSave(tag(fresh, 'b'), tag(old, 'a'), 20)).toBe('conflict');
+    expect(chooseVkSave(old, tag(fresh, 'b'), 1)).toBe('conflict');
+    expect(chooseVkSave(tag(fresh, 'b'), old, 20)).toBe('conflict');
+  });
+
+  it('сохраняет обычное сравнение внутри одной партии', () => {
+    expect(chooseVkSave(tag(old, 'a'), tag(fresh, 'a'), 1)).toBe('local');
+    expect(chooseVkSave(tag(fresh, 'a'), tag(old, 'a'), 20)).toBe('cloud');
+    expect(chooseVkSave(null, tag(old, 'a'), 20)).toBe('cloud');
+  });
+
+  it('отклоняет повреждённую метку', () => {
+    for (const id of ['', null, 42, {}, 'a'.repeat(97)]) {
+      expect(() => chooseVkSave(null, tag(old, id), 20)).toThrow();
+    }
+  });
+});

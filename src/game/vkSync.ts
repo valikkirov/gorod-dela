@@ -2,7 +2,7 @@ import { formatMoney } from '../sim/economy';
 import { City } from '../sim/city';
 import { dayNumber, formatClock } from '../sim/clock';
 import { vkProgress } from './vkProgress';
-import { keepVkLocal, lastVkSync, vkDelayed, VK_CONFLICT_KEY, readVkConflict, uploadVkSnapshot, vkStatus } from './platform';
+import { VkResetAwaitingSave, keepVkLocal, lastVkSync, vkDelayed, VK_CONFLICT_KEY, readVkConflict, uploadVkSnapshot, vkStatus } from './platform';
 import { SAVE_KEY, STORAGE_NS } from './vkQa';
 import { canWriteVkCloud } from './vkCloudSafety';
 
@@ -119,7 +119,9 @@ export function vkSyncMenu(city: City, open: () => void) {
         }
         original = JSON.stringify(city.serialize());
         preview = copy;
-        message = 'В облаке день ' + copy.day + ', ' + time + '. Здесь день ' + city.main.today +
+        const warning = vkProgress(original).runId !== vkProgress(copy.json).runId
+          ? 'Это могут быть разные партии. Сравни обе копии. ' : '';
+        message = warning + 'В облаке день ' + copy.day + ', ' + time + '. Здесь день ' + city.main.today +
           ', ' + formatClock(city.main.time) + ' · ' + snapshotCash(city.main.cash) + '. Загрузка заменит местную игру. Сначала сохраним её резервную копию на устройстве.';
       } else {
         const json = JSON.stringify(city.serialize());
@@ -132,8 +134,12 @@ export function vkSyncMenu(city: City, open: () => void) {
           setTimeout(refresh, 15050);
         } else message = '';
       }
-    } catch {
+    } catch (error) {
       preview = undefined;
+      if (error instanceof VkResetAwaitingSave) {
+        message = 'После сброса в облаке пока нет новой игры. Сохрани её на устройстве, где начал заново, и проверь копию ещё раз.';
+        return;
+      }
       message = conflict ? 'Копию загрузить не удалось. Игра остаётся на этом устройстве.' : 'Запись не подтверждена. Проверь связь и статус облака.';
     } finally {
       busy = false;
