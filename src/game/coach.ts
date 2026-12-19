@@ -17,7 +17,7 @@ import { placeCoachBubble } from './coachLayout';
 import { escapeCoachHtml as esc } from './coachFirstSale';
 import { STORAGE_NS } from './vkQa';
 import { namedIcon } from './icons';
-import { mentor, resumeLesson, type LessonState } from './coachStory';
+import { mentor, resumeLesson, type LessonState, type StockDecision } from './coachStory';
 
 const CHECKPOINT = `${STORAGE_NS}:coach-story-v1`;
 const KEY = `${STORAGE_NS}:coach-done`;
@@ -75,7 +75,8 @@ interface Ctx {
   openDrawer: () => void;
   collapseDrawer: () => void;
   setPace: (pace: CoachPace) => void;
-  showResident: () => void;
+  residentId: () => number | undefined;
+  showResident: (id?: number) => void;
   showStock: () => void;
   showOverview: () => void;
   showReport: () => void;
@@ -97,7 +98,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     /* локальная подсказка необязательна */
   }
   const sim = c.city.main;
-  const start = opts.replay
+  let start = opts.replay
     ? opened(c)
       ? 'topics'
       : 'resident'
@@ -194,13 +195,42 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     goal(skip ? 'tutorial_skip' : 'tutorial_done', { step });
     goalOnce('game_start', { tutorial: skip ? 'skip' : 'coach' });
   }
+  let decision: StockDecision | undefined;
+
+  // Восстанавливаем только текст по данным склада, не повторяя покупку или настройку.
+  function confirmation(d?: StockDecision): string {
+    if (!d) return '';
+    if (d.kind === 'leave') return L('Оставляем прежний запас. Проверим, хватит ли его.');
+    const { id, old, value, kind } = d;
+    if (!ingredient(id) || !Number.isFinite(old) || !Number.isFinite(value) || old < 0 || value < 0) return '';
+    const prefix = ingredient(id).name + '. ';
+    if (kind === 'order') {
+      if (stock.pending[id] !== value || value <= old) return '';
+      return prefix + tr`Добавлено в заказ ${value - old}. Поставка в 06:00.`;
+    }
+    if (kind !== 'weekday' && kind !== 'weekend') return '';
+    const off = kind === 'weekend';
+    if ((off ? stock.keepWeekend : stock.keep)[id] !== value) return '';
+    return prefix + (off ? L('Выходные') : L('Будни')) +
+      ` · ${old} → ${value}. ` + L('Ближайшая цель') + ' · ' +
+      nextTarget(sim.today, (day) => !!cafe.hoursOn(day), stock.keep[id], stock.keepWeekend[id]);
+  }
+
   function go(id: string) {
     step = id;
     compact = false;
     scrolledFor = '';
     if (step === 'report' && !report()) step = 'plan';
+    if (step === 'stockResult') {
+      message = confirmation(decision);
+      if (!message) step = 'stock';
+    }
     try {
-      localStorage.setItem(CHECKPOINT, JSON.stringify({ step, seed: sim.seed, day: sim.today, guess, replay }));
+      localStorage.setItem(CHECKPOINT, JSON.stringify({
+        step, seed: sim.seed, day: sim.today, guess, replay,
+        residentId: step === 'card' ? c.residentId() : undefined,
+        decision: step === 'stockResult' ? decision : undefined,
+      }));
     } catch {
       /* The lesson also works without storage. */
     }
@@ -454,7 +484,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         if (stockMode !== 'keep') button('target', L('Настроить запас'), () => focus('keep'));
         if (stockMode !== 'orders') button('batch', L('Заказать партию'), () => focus('orders'));
         button('leave', L('Оставить как есть'), () => {
-          message = L('Оставляем прежний запас. Проверим, хватит ли его.');
+          decision = { kind: 'leave' };
           go('stockResult');
         });
         break;
@@ -562,16 +592,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         bubble.querySelector('p')!.textContent = L('Без изменений. Проверь доступные средства и лимиты.');
         return;
       }
-      message =
-        ingredient(id).name +
-        '. ' +
-        (action === 'order'
-          ? tr`Добавлено в заказ ${value - old}. Поставка в 06:00.`
-          : (off ? L('Выходные') : L('Будни')) +
-            ` · ${old} → ${value}. ` +
-            L('Ближайшая цель') +
-            ' · ' +
-            nextTarget(sim.today, (d) => !!cafe.hoursOn(d), stock.keep[id], stock.keepWeekend[id]));
+      decision = { kind: action === 'order' ? 'order' : off ? 'weekend' : 'weekday', id, old, value };
       go('stockResult');
     }, 0);
   }
@@ -714,6 +735,14 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     }
   };
 
+  if (start === 'card') {
+    c.showResident(saved?.residentId);
+    if (c.residentId() !== saved?.residentId) start = 'resident';
+  }
+  if (start === 'stockResult') {
+    decision = saved?.decision;
+    c.showStock();
+  }
   go(start);
   frame();
 }

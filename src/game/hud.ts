@@ -622,6 +622,7 @@ export class Hud {
     return this.sim;
   }
 
+  get lessonResidentId() { return this.selected?.id; }
   get lessonWant() { return this.selected?.decision?.want; }
 
   lessonTab(tab: CafeTab): void {
