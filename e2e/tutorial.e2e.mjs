@@ -1,0 +1,162 @@
+import { test, expect } from '@playwright/test';
+
+test.beforeEach(async ({ context, baseURL, page }) => {
+  await context.route('**/*', (route) =>
+    new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort(),
+  );
+  page.on('pageerror', (error) => console.error(error.message));
+});
+test.afterEach(async ({ page }) => {
+  expect((await page.pageErrors()).map((e) => e.message)).toEqual([]);
+});
+
+function controls(page) {
+  const bubble = page.locator('.coach-bubble');
+  const step = async (id) => {
+    await expect(bubble).toHaveAttribute('data-step', id);
+    await expect(bubble).toBeInViewport({ ratio: 0.99 });
+    if (['card', 'open', 'price', 'first', 'stock', 'report', 'detail'].includes(id)) {
+      await test.info().attach(id, { body: await page.screenshot(), contentType: 'image/png' });
+    }
+  };
+  const click = async (loc) => {
+    if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await loc.tap();
+    else await loc.click();
+  };
+  const coach = (id) => click(bubble.locator('[data-c="' + id + '"]'));
+  const action = (id, item) =>
+    click(page.locator('#panel [data-action="' + id + '"][data-item="' + item + '"]').first());
+  return { bubble, step, click, coach, action };
+}
+
+async function start(page, lang) {
+  await page.goto('/?season=off&lang=' + lang);
+  const { step, coach } = controls(page);
+  await step('resident');
+  await expect(page.locator('[data-c=resident]')).toHaveText(
+    lang === 'ru' ? 'Показать жителя' : 'Show a resident',
+  );
+  await coach('resident');
+  await step('card');
+}
+
+for (const [venue, lang, width, height, resumeStock] of [
+  ['cafe', 'ru', 390, 844],
+  ['kiosk', 'en', 1440, 900],
+  ['cafe', 'ru', 390, 844, true],
+]) {
+  test.describe(venue, () => {
+    test.use({ viewport: { width, height }, hasTouch: width < 600 });
+    test(
+      resumeStock ? '@resume stock confirmation after reload' : 'from resident to day report · ' + lang,
+      async ({ page }) => {
+        const { bubble, step, coach, action } = controls(page);
+        const cafe = venue === 'cafe';
+        await start(page, lang);
+        await coach(cafe ? 'drink' : 'snack');
+        await step('guess');
+        await coach('ok');
+        await step('open');
+        await action('open-cafe', venue);
+        await step('venue');
+        expect(await page.evaluate(() => window.sim.cash)).toBe(cafe ? 270000 : 310000);
+        await coach('ok');
+        await step('menu');
+        if (cafe) {
+          await expect(page.locator('#menu-btn')).toBeInViewport({ ratio: 0.99 });
+          await page.locator('#menu-btn').tap({ trial: true });
+        }
+        await action('tab', 'menu');
+        await step('price');
+        await action('item-toggle', 'americano');
+        await action(cafe ? 'price-down' : 'price-up', 'americano');
+        const price = cafe ? 140 : 160;
+        await expect(bubble).toContainText(cafe ? '140' : '$3.20');
+        expect(await page.evaluate(() => window.sim.cafe.menu.find((i) => i.id === 'americano').price)).toBe(
+          price,
+        );
+        await coach('keep');
+        await step('reaction');
+        await expect(bubble).toContainText(cafe ? '150' : '$3.00');
+        await coach('ok');
+        await step('speed');
+        await coach(cafe ? 'fast' : 'normal');
+        await step('guest');
+        // Advance only the simulation clock between decisions. Let Phaser deliver sale events.
+        await page.evaluate(async () => {
+          for (let i = 0; i < 36 && document.querySelector('[data-step="guest"]'); i++) {
+            window.city.advance(5);
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+          }
+        });
+        await step('first');
+        await coach('ok');
+        await step('memory');
+        await coach('ok');
+        await step('stock');
+        if (resumeStock) {
+          await coach('target');
+          const initial = await page.evaluate(() => window.sim.cafe.stock.keep.beans);
+          await action('keep-down', 'beans');
+          expect(await page.evaluate(() => window.sim.cafe.stock.keep.beans)).toBeLessThan(initial);
+        } else await coach('leave');
+        await step('stockResult');
+        if (resumeStock) {
+          const before = await page.evaluate(() => window.sim.cafe.stock.keep.beans);
+          await page.reload();
+          await expect(bubble).toBeVisible();
+          expect(await page.evaluate(() => window.sim.cafe.stock.keep.beans)).toBe(before);
+          await step('stockResult');
+          return;
+        }
+        await coach('ok');
+        await step('plan');
+        await coach('ok');
+        await step('wait');
+        await page.evaluate(() => window.city.advance(1440 - window.sim.minute));
+        await step('report');
+        if (cafe) {
+          await coach('expenses');
+          await expect(page.locator('#panel .fin-details')).toHaveAttribute('open', '');
+          await coach('fold');
+        }
+        const r = await page.evaluate(() => window.sim.reports.at(-1));
+        expect(r.day).toBe(1);
+        expect(r.guests).toBeGreaterThan(0);
+        expect(r.profit).toBe(
+          r.revenue - r.food - r.wages - r.rent - r.utilities - r.tax - r.marketing - (r.other ?? 0),
+        );
+        await coach('ok');
+        await step('detail');
+        if (cafe) {
+          await coach('action');
+          await expect(page.locator('#panel .aware')).toBeVisible();
+        } else await coach('finish');
+        await expect(bubble).toHaveCount(0);
+      },
+    );
+  });
+}
+
+test.describe('mobile', () => {
+  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
+  test('skip, reload and replay from the main menu', async ({ page }) => {
+    const { bubble, step, coach, click } = controls(page);
+    await start(page, 'ru');
+    await coach('skip');
+    await expect(bubble).toHaveCount(0);
+    await page.reload();
+    await page.waitForFunction(() => !!window.sim);
+    await expect(bubble).toHaveCount(0);
+    await click(page.locator('#menu-btn'));
+    await click(page.locator('[data-menu=tutorial]'));
+    await step('resident');
+  });
+  test('@resume a resident card after reload', async ({ page }) => {
+    const { step } = controls(page);
+    await start(page, 'ru');
+    await page.reload();
+
+    await step('card');
+  });
+});
