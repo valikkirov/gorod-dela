@@ -1,3 +1,4 @@
+import { recordVkFailure, type VkStage } from './vkDiagnostics';
 // Площадка, где запущена игра. Сайт — как раньше. Сборки для площадок (npm run build:yandex / build:vk /
 // build:crazygames) подключают их SDK: «игра загружена», разметка геймплея (идёт / стоит), пауза по просьбе
 // площадки и облачное сохранение, где оно есть. На площадках нет внешних ссылок, переноса файлом и испытания.
@@ -202,6 +203,7 @@ async function initVk(): Promise<void> {
       if (!canWriteVkCloud(vkCloudReadState)) return;
       // Каждая запись дождётся предыдущей, чтобы короткий pagehide не смешал
       // разные версии одной игры с конкурирующими StorageSet.
+      let stage: VkStage = 'before';
       vkWriteQueue = vkWriteQueue.then(async () => {
         if (vkResetExpired || !canWriteVkCloud(vkCloudReadState)) return;
         // Повторно читаем содержимое, включая случай одинаковых меток двух устройств.
@@ -213,6 +215,7 @@ async function initVk(): Promise<void> {
           updateVkCloudStatus('conflict');
           return;
         }
+        stage = 'prepare';
         const json = save === null ? null : decompressFromBase64(save);
         const progress = json === null ? null : vkProgress(json, day);
         if (!previous && progress && !matchesReset(progress)) {
@@ -246,6 +249,7 @@ async function initVk(): Promise<void> {
           }
         }
         if (savedAt <= knownVkAt) savedAt = knownVkAt + 1;
+        stage = save === null ? 'reset' : 'write';
         await commitVkChunks(
           (key, value) => bridge.send('VKWebAppStorageSet', { key, value }),
           VK_KEYS,
@@ -254,6 +258,7 @@ async function initVk(): Promise<void> {
           savedAt,
           day ?? 0,
         );
+        stage = save === null ? 'resetVerify' : 'verify';
         // Подтверждение StorageSet недостаточно: VK Bridge иногда отвечает
         // до того, как все ключи доступны при следующем чтении.
         // Перечитываем только своё QA/обычное пространство ключей через Bridge.
@@ -277,7 +282,10 @@ async function initVk(): Promise<void> {
         delayed = false;
         verified = progress && { ...progress, at: Date.now() };
         updateVkCloudStatus('synced');
-      }).catch(() => updateVkCloudStatus('failed'));
+      }).catch(error => {
+        if (IS_VK_QA) recordVkFailure(stage, error);
+        updateVkCloudStatus('failed');
+      });
     },
   };
   // Приложение ВКонтакте свернули или открыли поверх другой экран — игра на паузе
@@ -312,6 +320,7 @@ export async function initPlatform(): Promise<void> {
     }
     return;
   }
+  let startup: VkStage = 'init';
   if (PLATFORM === 'vk') updateVkCloudStatus('pending');
   try {
     // SDK может не ответить (игра открыта вне площадки) — ждём не дольше 6 секунд и играем без него
@@ -322,6 +331,7 @@ export async function initPlatform(): Promise<void> {
       return;
     }
     // Новый предел ожидания нужен только VK; не меняем поведение SDK других площадок.
+    startup = 'read';
     const data = PLATFORM === 'vk'
       ? await Promise.race([
           cloud.read(),
@@ -329,6 +339,7 @@ export async function initPlatform(): Promise<void> {
         ])
       : await cloud.read();
     if (PLATFORM === 'vk') {
+      startup = 'restore';
       if (typeof data.save === 'string') {
         // Пустая/повреждённая копия — ошибка чтения. Не открываем путь перезаписи.
         const decoded = decompressFromBase64(data.save);
@@ -373,7 +384,8 @@ export async function initPlatform(): Promise<void> {
       const at = Number(data.savedAt ?? 0);
       if (typeof data.save === 'string' && at > stamp()) cloudSave = decompressFromBase64(data.save) || null;
     }
-  } catch {
+  } catch (error) {
+    if (IS_VK_QA) recordVkFailure(startup, error);
     // Чтение облака не подтверждено: локальная игра допустима, облачная запись запрещена.
     if (PLATFORM === 'vk') updateVkCloudStatus('failed');
   }
@@ -434,7 +446,8 @@ export async function clearCloud(): Promise<boolean> {
       }),
     ]);
     return vkStatus() === 'synced' && knownSave === null;
-  } catch {
+  } catch (error) {
+    if (IS_VK_QA) recordVkFailure('reset', error);
     vkResetExpired = true;
     updateVkCloudStatus('failed');
     return false;
