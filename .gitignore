@@ -15,3 +15,7 @@ gorod-dela-*.zip
 !.env.yandex
 !.env.vk
 !.env.crazygames
+
+/test-results/
+/playwright-report/
+/.qa/
