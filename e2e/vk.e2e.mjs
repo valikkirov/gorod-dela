@@ -1,19 +1,24 @@
+import lz from 'lz-string';
 import { test, expect } from '@playwright/test';
 
 const origin = 'http://127.0.0.1:4188';
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 // Only the transport is replaced. The VK QA bundle still runs its real Bridge SDK.
-async function device(context, cloud, failRead = false) {
+async function device(context, cloud, fault = {}) {
   await context.route('**/*', (route) =>
     new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
   );
   await context.exposeFunction('storage', (method, params) => {
     if (method === 'VKWebAppStorageGet') {
-      if (failRead) return { error_type: 'client_error' };
+      if (fault.read) return { error_type: 'client_error' };
       return { keys: params.keys.map((key) => ({ key, value: cloud.get(key) ?? '' })) };
     }
-    if (method === 'VKWebAppStorageSet') cloud.set(params.key, params.value);
+    if (method === 'VKWebAppStorageSet') {
+      if (!params.key.startsWith('gdqa_')) throw new Error('Unexpected VK namespace');
+      if (fault.write) return { error_type: 'client_error' };
+      if (params.key !== fault.drop) cloud.set(params.key, params.value);
+    }
     return { result: true };
   });
   await context.addInitScript(() => {
@@ -24,7 +29,7 @@ async function device(context, cloud, failRead = false) {
         const data = await window.storage(method, params);
         window.dispatchEvent(
           new CustomEvent('VKWebAppEvent', {
-            detail: { type: method + 'Result', data: { ...data, request_id: params.request_id } },
+            detail: { type: method + (data.error_type ? 'Failed' : 'Result'), data: { ...data, request_id: params.request_id } },
           }),
         );
       };
@@ -62,7 +67,7 @@ test('VK QA · write and read on a second device', async ({ context, browser }) 
 
 test('VK QA · failed read blocks cloud overwrite', async ({ context }) => {
   const cloud = new Map();
-  const phone = await device(context, cloud, true);
+  const phone = await device(context, cloud, { read: true });
   await expect(phone.locator('body')).toHaveAttribute('data-vk-cloud-status', 'ошибка');
   await expect(phone.locator('.vk-sync button').first()).toBeDisabled();
   await phone.evaluate(() => window.dispatchEvent(new Event('pagehide')));
@@ -70,3 +75,146 @@ test('VK QA · failed read blocks cloud overwrite', async ({ context }) => {
   expect(cloud.size).toBe(0);
   expect(await phone.pageErrors()).toEqual([]);
 });
+
+const key = 'gorod-dela:vkqa:save';
+const status = (page, value) => expect(page.locator('body')).toHaveAttribute('data-vk-cloud-status', value);
+const play = (page) => page.locator('[data-menu=play]');
+const sync = (page) => page.locator('.vk-sync button').first();
+const state = (page) => page.evaluate(() => [window.sim.today, window.sim.cash, window.sim.cafe.opened]);
+const oldGame = [20, 339824, true];
+const newGame = [1, 350000, false];
+
+function cloudState(cloud) {
+  const count = Number(cloud.get('gdqa_n'));
+  if (!count) return null;
+  const encoded = Array.from({ length: count }, (_, i) => cloud.get('gdqa_' + i)).join('');
+  const { day, cash, cafe } = JSON.parse(lz.decompressFromBase64(encoded)).main;
+  return [day, cash, cafe.opened];
+}
+
+// Synthetic checkpoint matching the observed day, minute and cash. No player data.
+async function prepareOld(page) {
+  await page.evaluate(() => {
+    const sim = window.sim;
+    if (!sim.openCafe('kiosk')) throw new Error('Cannot create test kiosk');
+    sim.day = 20;
+    sim.time = 19 * 1440 + 381;
+    sim.cash = 339824;
+  });
+  await sync(page).tap();
+  await status(page, 'запись проверена');
+  expect(await state(page)).toEqual(oldGame);
+}
+
+async function restart(page, success = true) {
+  await page.locator('.main-menu [data-action=restart-ask]').tap();
+  const confirm = page.locator('.main-menu [data-action=restart]');
+  await expect(confirm).toBeVisible();
+  await expect(confirm).toHaveText('Да, начать заново');
+  if (!success) {
+    await confirm.tap();
+    await expect(page.locator('.restart-status')).toContainText('Сброс не подтверждён');
+    return;
+  }
+  await Promise.all([page.waitForEvent('framenavigated', f => f === page.mainFrame()), confirm.tap()]);
+  await expect(play(page)).toBeVisible();
+  expect(await state(page)).toEqual(newGame);
+}
+
+test('VK QA · confirmed reset survives reload and starts the tutorial', async ({ context }) => {
+  const cloud = new Map();
+  const phone = await device(context, cloud);
+  await prepareOld(phone);
+  await restart(phone);
+  expect(['0', '1']).toContain(cloud.get('gdqa_day'));
+  expect([null, newGame]).toContainEqual(cloudState(cloud));
+  await sync(phone).tap();
+  await status(phone, 'запись проверена');
+  expect(cloud.get('gdqa_day')).toBe('1');
+  await phone.reload();
+  await play(phone).tap();
+  await expect(phone.locator('[data-step=resident]')).toBeVisible();
+  expect(await state(phone)).toEqual(newGame);
+});
+
+test('VK QA · rejected reset preserves the local and remote city', async ({ context }) => {
+  const cloud = new Map();
+  const fault = {};
+  const phone = await device(context, cloud, fault);
+  await prepareOld(phone);
+  const original = new Map(cloud);
+  fault.write = true;
+  await restart(phone, false);
+  await status(phone, 'ошибка');
+  expect(await state(phone)).toEqual(oldGame);
+  expect(await phone.evaluate(k => JSON.parse(localStorage.getItem(k)).main.day, key)).toBe(20);
+  expect(cloud).toEqual(original);
+});
+
+test('VK QA · acknowledged but missing header fails readback', async ({ context }) => {
+  const cloud = new Map();
+  const phone = await device(context, cloud, { drop: 'gdqa_n' });
+  await sync(phone).tap();
+  await status(phone, 'ошибка');
+  expect(cloud.has('gdqa_0')).toBe(true);
+  expect(cloud.has('gdqa_n')).toBe(false);
+  await expect(sync(phone)).toBeDisabled();
+  expect(await phone.evaluate(k => JSON.parse(localStorage.getItem(k)).main.cash, key)).toBe(350000);
+});
+
+async function saveNew(phone, cloud) {
+  await restart(phone);
+  await phone.evaluate(() => { window.sim.time = 401; });
+  await sync(phone).tap();
+  await status(phone, 'запись проверена');
+  expect(cloud.get('gdqa_day')).toBe('1');
+}
+
+for (const choice of ['download', 'keep', 'offline']) {
+  test('VK QA · day 20 vs reset day 1 · ' + choice, async ({ context, browser }) => {
+    const cloud = new Map();
+    const phone = await device(context, cloud);
+    await prepareOld(phone);
+    expect(cloudState(cloud)).toEqual(oldGame);
+    const desktop = await browser.newContext({
+      hasTouch: true, serviceWorkers: 'block', storageState: await context.storageState(),
+    });
+    try {
+      // The offline profile starts only AFTER the reset and never saw a conflict flag.
+      const online = choice === 'offline' ? null : await device(desktop, cloud);
+      await saveNew(phone, cloud);
+      expect(cloudState(cloud)).toEqual(newGame);
+      const fresh = new Map(cloud);
+      const pc = online ?? await device(desktop, cloud);
+      expect(await state(pc)).toEqual(oldGame);
+      await pc.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+      await expect(pc.locator('body')).toHaveAttribute('data-vk-cloud-status', /^(конфликт|запись проверена|ошибка)$/);
+      const result = await pc.locator('body').getAttribute('data-vk-cloud-status');
+      expect({ result, copy: cloudState(cloud) }).toEqual({ result: 'конфликт', copy: newGame });
+      expect(cloud).toEqual(fresh);
+      await sync(pc).tap();
+      const box = pc.locator('.vk-sync');
+      await expect(box).toContainText(/день 1, 06:41.*день 20, 06:21/);
+      await box.getByText('Отмена').tap();
+      expect(cloud).toEqual(fresh);
+      expect(await state(pc)).toEqual(oldGame);
+      await sync(pc).tap();
+      await expect(box).toContainText('Загрузить и перезапустить');
+      if (choice === 'keep') {
+        await box.getByText('Заменить облачную копию местной').tap();
+        await status(pc, 'запись проверена');
+        expect(cloudState(cloud)).toEqual(oldGame);
+        expect(await pc.evaluate(k => JSON.parse(localStorage.getItem(k)).main.day, key + ':before-vk-upload')).toBe(1);
+      } else {
+        await Promise.all([pc.waitForEvent('framenavigated', f => f === pc.mainFrame()), sync(pc).tap()]);
+        await expect(play(pc)).toBeVisible();
+        expect(await state(pc)).toEqual(newGame);
+        expect(await pc.evaluate(k => JSON.parse(localStorage.getItem(k)).main.day, key + ':before-vk-load')).toBe(20);
+        expect(cloudState(cloud)).toEqual(newGame);
+      }
+      expect(await pc.pageErrors()).toEqual([]);
+    } finally {
+      await desktop.close();
+    }
+  });
+}
