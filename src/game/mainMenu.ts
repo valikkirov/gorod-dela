@@ -73,6 +73,8 @@ function render(): void {
     <div class="chips">${onOff('fx', settings.weatherFx)}</div>
     ${PLATFORM === 'vk' && !hooks.sync ? tr`<small>Игра сохраняется и\u00a0в\u00a0облако ВКонтакте: продолжишь с\u00a0телефона или компьютера.</small>` : ''}
   </div>`;
+  root.querySelector('[data-menu="fx"]')?.parentElement?.insertAdjacentHTML('afterend',
+    `<small>${L('Реплики героев в обзоре')}</small><div class="chips">${onOff('neighbors', settings.neighborNotes)}</div>`);
   if (started) root.querySelector<HTMLElement>('[data-menu="tutorial"]')!.textContent = L('Повторить подсказки');
   if (hooks.sync) {
     const box = document.createElement('section');
@@ -133,6 +135,9 @@ export function openMenu(): void {
       render();
     } else if (what === 'sound') {
       if ((el.dataset.value === 'on') !== sound.enabled) sound.toggle();
+      render();
+    } else if (what === 'neighbors') {
+      settings.setNeighborNotes(el.dataset.value === 'on');
       render();
     } else if (what === 'fx') {
       settings.setWeatherFx(el.dataset.value === 'on');

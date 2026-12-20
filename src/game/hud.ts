@@ -61,7 +61,9 @@ import { accountName, accountsOn, loginWithTelegram, logout, siteLoginOn } from 
 import { isTelegram } from './telegram';
 import { openFeedback } from './feedback';
 import { IS_PORTAL, PLATFORM } from './platform';
-import { resetCoach } from './coach';
+import { settings } from './settings';
+import { neighborNote } from './neighbors';
+import { coachDone, resetCoach } from './coach';
 import { friendOpened, invitesOn, sendInvite } from './invite';
 import { FRIENDS } from '../sim/interior';
 
@@ -1863,7 +1865,13 @@ export class Hud {
     let body = '';
     if (this.tab === 'overview') {
       this.live['stock-warn'] = this.stockWarning();
-      body = this.firstStepsCard() + this.openingMemory() + this.holidayNote() + this.chronicleCard() + tr`
+      const note = settings.neighborNotes && this.sim === this.city.main && !this.challenge &&
+        coachDone() && !document.querySelector('.coach-bubble') && neighborNote(this.sim.reports, this.sim.today);
+      const greeting = note
+        ? `<aside class="neighbor-note">${namedIcon('reg-' + note.id, 'neighbor-face')}<div><b>${note.name}</b>
+          <div>${bindShort(escapeHtml(note.line))}</div></div></aside>`
+        : '';
+      body = greeting + this.firstStepsCard() + this.openingMemory() + this.holidayNote() + this.chronicleCard() + tr`
       ${this.cashWarning()}
       ${this.eventBanner()}
       ${this.insightBlock()}

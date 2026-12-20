@@ -4688,3 +4688,11 @@ body:has(.coach-bubble[data-step="card"]:not(.folded)) #panel .lesson-route + .s
 @keyframes lesson-curtain { to { transform:translateX(-101%) } }
 @keyframes lesson-right { to { transform:translateX(101%) } }
 @media (max-height:720px) { .lesson-opening { display:none } }
+
+.neighbor-note {
+  display:flex; align-items:flex-start; gap:10px; margin:10px 0;
+  padding:12px; color:#4c3220; background:#fff4df; border:1px solid #dcc6a2;
+  border-radius:16px; font-size:14px; line-height:1.35; overflow-wrap:anywhere;
+}
+.neighbor-note b { display:block; margin-bottom:3px; font-size:15px }
+.neighbor-face { flex:none; width:44px; height:44px; background:#f2dfbf; border-radius:50% }

@@ -1,5 +1,11 @@
 // Английский перевод: ключ — русский текст из кода (src/sim/i18n.ts). Собран scripts/i18n/build.mjs
 export const EN: Record<string, string> = {
+ "Вчера о вас узнали от знакомых. Вот так, за чашкой чая, и расходятся новости!": "Word got around yesterday. A cup of tea and a bit of news go so well together!",
+ "Вчера из-за очереди ушли гости. У нас между парами десять минут, а кофе хочется горячим!": "Some people skipped the queue yesterday. Ten minutes between classes, and I still want my coffee hot!",
+ "Вчера мест в зале не хватило. Кто-то взял заказ с собой, а хотел посидеть. Куда бы поставить ещё столик?": "Some guests took their orders to go yesterday because every seat was taken. Where could we fit another table?",
+ "После убытка вышли в плюс. Вчера заработали {0}.": "Back in the black after a loss. Yesterday’s profit was {0}.",
+ "Вчера списали продуктов на {0}. Что осталось к закрытию?": "Yesterday’s food waste cost {0}. What was left at closing time?",
+ "Реплики героев в обзоре": "Character comments in Overview",
  "Первый шаг": "First step",
  "Первый покупатель": "First customer",
  "В полночь сверим цифры. А пока город в вашем распоряжении!": "We’ll check the numbers at midnight. Until then, explore the city!",
