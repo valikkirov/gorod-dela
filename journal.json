@@ -99,6 +99,12 @@
       "result": [
         51
       ]
+    },
+    "gd-2026-12-21-lesha-first-business:vk": {
+      "status": "intent",
+      "digest": "a9952240ef68c17979f16ed4fa99da17703dd15b27448378bb3b045d368f0565",
+      "attempt": "04869c6e-44af-4d19-9089-59e97a71dc1a",
+      "at": "2026-12-20T00:11:15.248Z"
     }
   }
 }
