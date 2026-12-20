@@ -424,7 +424,15 @@ export interface Markdown {
 /** Уценка по умолчанию при открытии пекарни */
 export const MARKDOWN_DEFAULT: Markdown = { from: 19 * 60, off: 0.3 };
 
+/** Absent for legacy venues: never attribute their next sale to a first guest. */
+export interface OpeningStory {
+  day: number;
+  first?: { day: number; residentId: number; itemId: string; price: number };
+  result?: { title: string; revenue: number; profit: number };
+}
+
 export interface CafeSave {
+  openingStory?: OpeningStory;
   opened: boolean;
   /** Вечерняя уценка своей выпечки (пекарня) */
   markdown?: Markdown | null;
@@ -469,6 +477,7 @@ export const DISH_NAME_MAX = 32;
 
 /** Состояние кафе игрока */
 export class Cafe {
+  openingStory?: OpeningStory;
   opened = false;
   /** Где игрок открылся: формат начинается с помещения */
   premisesId: PremisesId = 'cafe';
@@ -527,6 +536,7 @@ export class Cafe {
 
   toJSON(): CafeSave {
     return {
+      openingStory: this.openingStory,
       opened: this.opened,
       premisesId: this.premisesId,
       menu: this.menu,
@@ -557,6 +567,7 @@ export class Cafe {
   }
 
   load(d: CafeSave): void {
+    this.openingStory = d.openingStory;
     this.opened = d.opened;
     this.premisesId = d.premisesId ?? 'cafe';
     this.menu = d.menu;

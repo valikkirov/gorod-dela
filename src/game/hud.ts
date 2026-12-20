@@ -627,6 +627,7 @@ export class Hud {
 
   lessonTab(tab: CafeTab): void {
     this.show(this.city.main);
+    if (tab === 'menu') this.openItem = this.sim.cafe.menu[0]?.id ?? null;
     this.tab = tab;
     this.panel.scrollTop = 0;
     this.render(true);
@@ -1862,7 +1863,7 @@ export class Hud {
     let body = '';
     if (this.tab === 'overview') {
       this.live['stock-warn'] = this.stockWarning();
-      body = this.firstStepsCard() + this.holidayNote() + this.chronicleCard() + tr`
+      body = this.firstStepsCard() + this.openingMemory() + this.holidayNote() + this.chronicleCard() + tr`
       ${this.cashWarning()}
       ${this.eventBanner()}
       ${this.insightBlock()}
@@ -2653,6 +2654,21 @@ export class Hud {
   }
 
   /** Первые два дня новой недели на обзоре — свежий выпуск хроники, пока не прочитан */
+  private openingMemory(residentId?: number): string {
+    const story = this.sim.cafe.openingStory;
+    if (!story) return '';
+    const { first, result } = story;
+    const sale = first && this.sim.residents[first.residentId];
+    const item = first && [...CATALOG, ...this.sim.cafe.own].find(m => m.id === first.itemId);
+    const note = first && sale
+      ? `<p>🏅 ${L('Первый покупатель')} · ${escapeHtml(sale.name)}<br>${L('День')} ${first.day} · ${escapeHtml(item?.name ?? first.itemId)} · ${money(first.price)}</p>`
+      : '';
+    if (residentId !== undefined) return first?.residentId === residentId ? note : '';
+    if (!result) return '';
+    return `<details class="first-week"><summary>🏅 ${L('Первый шаг')} · ${escapeHtml(result.title)}</summary>
+      ${L('День')} ${story.day} · ${L('Выручка')} ${money(result.revenue)} · ${L('Итог дня')} ${money(result.profit)}${note}</details>`;
+  }
+
   private chronicleCard(): string {
     const last = this.sim.reports.at(-1);
     if (!last) return '';
@@ -3770,11 +3786,11 @@ export class Hud {
         <button data-action="back" aria-label="Закрыть">✕</button>
       </div>
       <div class="status">${status}</div>
-      ${
+      ${this.openingMemory(r.id) + (
         r.honorary
           ? `<p class="hero-says honorary">${bindShort(IS_PORTAL ? L('Почётный житель «Города дела»: помогает игре расти. Спасибо!') : L('Почётный житель «Города дела»: поддерживает игру на Boosty. Спасибо!'))}</p>`
           : ''
-      }
+      )}
       ${reg ? this.faceCard(reg, r) : ''}
       ${decision}
       <div class="facts"><div>${home}</div>${work}<div>${r.aware ? tr`Знает о твоём кафе` : tr`<b class="oos">Не знает о твоём кафе</b>`}</div>${this.hallTaste(r)}${this.groupLine(r)}<div>${f ? L('Готова') : L('Готов')} платить: ${budget}</div></div>

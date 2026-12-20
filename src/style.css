@@ -4662,3 +4662,6 @@ body:has(.menu-overlay) :is(.coach-bubble, .coach-ring) { visibility: hidden; }
   .coach-bubble .coach-actions .link {flex-basis:100%}
   body:has(.coach-bubble[data-step="stock"]) .stock li .goes {display:none}
 }
+
+/* Краткий выбор запаса. Полный склад доступен через «Настроить запас». */
+body:has(.coach-bubble.stock-brief:not(.folded)) .stock li :is(.orders, .keep, .goes) { display: none; }

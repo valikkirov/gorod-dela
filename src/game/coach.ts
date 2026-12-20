@@ -4,8 +4,8 @@
 // VK SDK и ручная пауза игрока имеют приоритет над темпом обучения.
 // Старые карточки «Как играть» остались справкой — по кнопке внизу панели.
 import { advice, nextTarget, type Destination } from './lessonAdvice';
-import { formatMoney as money } from '../sim/economy';
-import { formatClock } from '../sim/clock';
+import { formatMoney as money, PREMISES } from '../sim/economy';
+import { formatClock, isWeekend, weekday } from '../sim/clock';
 import { CATALOG, REJECT_LABEL, type ItemKind, type RejectReason } from '../sim/cafe';
 import { ingredient, recipeOf, type IngredientId } from '../sim/stock';
 import type { City } from '../sim/city';
@@ -120,20 +120,21 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     raf = 0,
     compact = false;
   let guess = saved?.seed === sim.seed && !opts.replay ? saved.guess : undefined;
-  let saleId = '',
+  let pending: 'cafe' | 'kiosk' | undefined;
+  let paying = false;
+  let saleId = cafe.openingStory?.first?.itemId ?? '',
     stockId: IngredientId | undefined;
-  let stockMode = '',
-    priceId = '';
+  let stockMode = '';
   let prices = new Map<string, number>();
   let began = sim.time,
     activeMinutes = 0,
     day = sim.today;
-  let lastNotice = '',
-    notice = '';
+  const shown = new Set<string>();
+  let notice = '', noticeUntil = 0, nextNotice = 0;
   const report = () => sim.reports.at(-1);
   const recommendation = () => advice(report()!, cafe.premises.kinds, cafe.equipment);
   const group = (kind?: ItemKind) =>
-    kind === 'coffee' || kind === 'tea' ? 'drink' : kind === 'snack' ? 'snack' : undefined;
+    kind === 'coffee' || kind === 'tea' ? 'drink' : kind === 'snack' ? 'snack' : kind === 'lunch' ? 'lunch' : undefined;
   const menuButton = () => q('#panel .subtabs button[data-item="menu"]') ?? q('#panel .tabs button:nth-child(2)');
   const stockRow = () => q(`#panel [data-action="keep-up"][data-item="${stockId}"]`)?.closest('li') ?? null;
   const selectedPrice = () => q('#panel [data-action="price-up"]')?.dataset.item;
@@ -218,6 +219,16 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
 
   function go(id: string) {
     step = id;
+    if (step === 'open') pending = undefined;
+    if (step === 'wait') {
+      notice = L('В полночь сверим цифры. А пока город в вашем распоряжении!');
+      noticeUntil = sim.time + 35;
+      c.showOverview();
+    }
+    if (step === 'menu' && !replay) {
+      c.tab('menu');
+      step = 'price';
+    }
     compact = false;
     scrolledFor = '';
     if (step === 'report' && !report()) step = 'plan';
@@ -250,7 +261,6 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         break;
       case 'price':
         prices = new Map(cafe.menu.map((m) => [m.id, m.price]));
-        priceId = '';
         break;
       case 'speed':
       case 'guest':
@@ -258,7 +268,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         c.collapseDrawer();
         began = sim.time;
         day = sim.today;
-        lastNotice = JSON.stringify(reasons());
+        nextNotice = sim.time + 15;
         break;
       case 'stock': {
         stockMode = '';
@@ -285,7 +295,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
 
   const actions = new Map<string, () => void>();
   function render() {
-    const speaker = mentor(step);
+    const speaker = mentor(step === 'venue' || (step === 'first' && guess) ? 'memory' : step);
     const chapter = ['resident', 'card', 'guess'].includes(step)
       ? 1
       : ['open', 'venue'].includes(step)
@@ -320,46 +330,77 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         break;
       case 'resident':
         text = L(
-          'Сорок лет смотрю из этого окна. Все спешат к метро, а я жду тишины. Тогда и чай вкуснее. За чем сюда зайдут?',
+          'Доброе утро! Я Зинаида Петровна. Сорок лет живу на Кленовой. Открываете кафе? Приглядитесь к нашим соседям.',
         );
         button('resident', L('Показать жителя'), c.showResident, true);
         button('direct', L('Сразу к выбору места'), () => go('open'));
         break;
       case 'card': {
-        text = L('Посмотрите, куда идёт наш сосед и сколько готов потратить. Что предложим?');
-        const choose = (pick: LessonState['guess']) => {
-          guess = pick;
-          const want = c.want();
-          message =
-            !guess || !want
-              ? L('По одному прохожему всю улицу не узнаешь. Запомним вашу догадку.')
-              : group(want) === guess
-                ? L('И я об этом подумала. Теперь бы ещё в цену попасть.')
-                : L('В прошлый раз хотелось другого. Посмотрим, что выберут сегодня.');
-          go('guess');
+        const person = sim.residents[c.residentId() ?? -1];
+        text = L('Что предложим соседу? Посмотрите на маршрут и бюджет.');
+        const other = sim.residents.find(r => r.walking && r.kind !== person?.kind)
+          ?? sim.residents.find(r => r.kind !== person?.kind);
+        const offer = (id: string, kind: 'coffee' | 'snack', key: string) => {
+          const item = cafe.menu.find(m => m.id === id);
+          if (!item || !person) return;
+          button(key, esc(item.name) + ' · ' + money(item.price), () => {
+            const limit = person.budget[kind];
+            message = item.price > limit
+              ? tr`Дороговато. Бюджет — ${money(limit)}.`
+              : L('По карману! А что будут брать чаще за весь день?');
+            if (item.price > limit) message += ' ' + L('А что будут брать чаще за весь день?');
+            go('guess');
+          });
         };
+        offer('americano', 'coffee', 'drink');
+        offer('croissant', 'snack', 'snack');
+        offer('cappuccino', 'coffee', 'milk');
+        if (other) button('other', L('Другой житель'), () => { c.showResident(other.id); go('card'); });
+        button('look', L('Пока присмотрюсь'), () => {
+          message = L('А что будут брать чаще за весь день?');
+          go('guess');
+        });
+        break;
+      }
+      case 'guess': {
+        const choose = (pick: LessonState['guess']) => { guess = pick; go('open'); };
         button('drink', L('Напиток'), () => choose('drink'));
         button('snack', L('Перекус'), () => choose('snack'));
+        button('lunch', L('Обеды'), () => choose('lunch'));
         button('look', L('Пока присмотрюсь'), () => choose(undefined));
         break;
       }
-      case 'guess':
-        forward('open', L('Сравнить места'));
-        break;
-      case 'open':
-        text = L(
-          'Когда я чертил эту улицу, думал, как люди пойдут от метро. А ты посмотри, где им захочется остановиться. Сравни аренду и выбери место.',
-        );
+      case 'open': {
+        const id = pending;
+        if (id) {
+          const pr = PREMISES[id];
+          text = esc(pr.name) + ' · ' + tr`Аренда в день ${money(pr.rentPerDay)}. Останется ${money(sim.cash - pr.openingCost)}.`;
+          button('buy', tr`Открыть за ${money(pr.openingCost)}`, () => {
+            const btn = q<HTMLButtonElement>(`#panel [data-action="open-cafe"][data-item="${id}"]`);
+            if (!btn || btn.disabled || opened(c)) return go('open');
+            paying = true;
+            try { btn.click(); } finally { paying = false; }
+            go(opened(c) ? 'venue' : 'open');
+          }, true);
+          button('back', L('К сравнению'), () => go('open'));
+          break;
+        }
+        text = guess === 'lunch'
+          ? L('Для обедов нужны кафе, плита и вытяжка. В киоске кухни нет.')
+          : L('У метро берут с собой. В кафе можно присесть и заказать ещё. Где откроемся?');
         if (!q('#panel [data-action="open-cafe"]')) button('places', L('К выбору места'), () => go('open'));
         break;
+      }
       case 'venue':
-        text =
-          cafe.premisesId === 'kiosk'
-            ? L(
-                'Всё через окошко, с собой. Кофе, чай, перекус. Если спросят обед, запомни это место для будущего бистро.',
-              )
-            : L('Здесь можно присесть и заказать ещё. Посмотри, что кухня уже умеет.');
-        forward('menu');
+        text = L('С открытием!') + ' ' + esc(cafe.title) + '<br>' +
+          (cafe.premises.seats ? L('Столик у окна я уже присмотрела!') : L('Теперь за чаем далеко ходить не придётся!'));
+        button('ok', L('Посмотреть меню'), () => go('menu'), true);
+        if (q('#panel [data-action="rename-input"]')) {
+          text = L('Введите название и нажмите «Готово».');
+          buttons = '';
+        } else if (q('#panel [data-action="rename"]')) {
+          button('rename', L('Переименовать'), () => q('#panel [data-action="rename"]')?.click());
+        }
         break;
       case 'menu':
         text = L(
@@ -370,36 +411,21 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
       case 'price': {
         const m = cafe.menu.find((m) => m.id === selectedPrice());
         text = m
-          ? tr`${esc(m.name)} за ${money(m.price)}. Попробуй «−» или «+», потом нажми «Готово».`
+          ? tr`${esc(m.name)} за ${money(m.price)}. А мне ещё на круассан хватит?` +
+            (m.price < m.cost ? ' ' + tr`Ниже себестоимости на ${money(m.cost - m.price)}.` : '')
           : cafe.menu.length
             ? L('Нажми на позицию, чтобы проверить цену. Можно оставить всё как есть.')
             : L('Пока пусто. Выбери позицию через «Добавить» или продолжай без неё.');
         if (!q('#panel .menu-head')) button('return', L('К меню заведения'), () => c.tab('menu'));
         button(
           'keep',
-          priceId ? L('Готово') : L('Оставить как есть'),
+          m ? (m.price === prices.get(m.id) ? tr`Оставить ${money(m.price)}` : tr`Установить ${money(m.price)}`) : L('Оставить как есть'),
           () => {
-            const item = cafe.menu.find((x) => x.id === priceId) ?? m;
-            const before = item && prices.get(item.id);
-            message =
-              !item || before === undefined || before === item.price
-                ? L('Ладно, оставим так. Посмотрим, что будут брать.')
-                : money(before) +
-                  ' → ' +
-                  money(item.price) +
-                  '. ' +
-                  (item.price < before
-                    ? L('У меня останется на перекус. А сколько останется тебе?')
-                    : L('Я бы ещё посмотрел, что есть подешевле. А остальные?'));
-            if (item)
-              message +=
-                ' ' +
-                L('Себестоимость') +
-                ' ' +
-                money(item.cost) +
-                '. ' +
-                (item.price < item.cost ? tr`Ниже себестоимости на ${money(item.cost - item.price)}.` : '');
-            go('reaction');
+            const before = m && prices.get(m.id);
+            message = !m || before === undefined || before === m.price
+              ? L('Ага, понял. Сейчас мелочь пересчитаю.')
+              : m.price < before ? L('О, тогда ещё раз гляну на выпечку!') : L('Хм… А чай у вас почём?');
+            go(replay ? 'reaction' : 'speed');
           },
           true,
         );
@@ -410,10 +436,10 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         if (replay) {
           again();
           exit();
-        } else forward(step === 'reaction' ? 'speed' : 'plan');
+        } else forward(step === 'reaction' ? 'speed' : 'wait', L('Наблюдать'));
         break;
       case 'speed':
-        text = L('С улицы всё видно лучше. Посмотрим, кто остановится у твоей двери?');
+        text = (message ? '<b>' + mentor('price').name + '</b> · ' + message + '<br>' : '') + L('Кто зайдёт первым?');
         button('normal', L('В обычном темпе'), () => run(1));
         button('fast', L('Ускорить до ×2'), () => run(2), true);
         break;
@@ -439,7 +465,9 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         break;
       }
       case 'first':
-        forward(guess ? 'memory' : 'stock', guess ? L('А наша догадка?') : L('Проверить запасы'));
+        if (guess) text += '<br>' + (guess === group(cafe.menu.find(m => m.id === saleId)?.kind)
+          ? L('Вы угадали! Посмотрим, что будет к вечеру.') : L('А начали с другого. День только начинается!'));
+        forward('stock', L('Проверить запасы'));
         break;
       case 'memory':
         text =
@@ -464,6 +492,18 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
           break;
         }
         text = ingredient(id).name + ' · ' + tr`остаток ${stock.qty(id)}` + '. ';
+        if (!stockMode && !replay) {
+          const days = Array.from({length: 7}, (_, i) => sim.today + i + 1);
+          const day = days.find(d => cafe.hoursOn(weekday(d)));
+          const value = day && (isWeekend(day) ? stock.keepWeekend : stock.keep)[id];
+          text += day ? L('Ночью учтём остаток и заказы в пути.') + ' ' +
+            nextTarget(sim.today, d => !!cafe.hoursOn(d), stock.keep[id], stock.keepWeekend[id])
+            : L('Нет рабочих дней в графике.');
+          button('leave', value !== undefined ? tr`Оставить ${value}` : L('Наблюдать'), () => go('wait'), true);
+          if (day) button('target', L('Настроить запас'), () => { stockMode = 'keep'; render(); });
+          else button('hours', L('Часы работы'), () => c.tab('hours'));
+          break;
+        }
         if (!stockMode)
           text +=
             id === 'beans'
@@ -485,7 +525,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         if (stockMode !== 'orders') button('batch', L('Заказать партию'), () => focus('orders'));
         button('leave', L('Оставить как есть'), () => {
           decision = { kind: 'leave' };
-          go('stockResult');
+          go(replay ? 'stockResult' : 'wait');
         });
         break;
       }
@@ -504,6 +544,27 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         const r = report()!,
           a = recommendation();
         const title = tr`День ${r.day} · гостей ${r.guests} · выручка ${money(r.revenue)}`;
+        if (step === 'report' && !replay) {
+          text = title + '. ' + a.result;
+          if (guess && r.guests) {
+            const n = [...CATALOG, ...cafe.own].filter(x => group(x.kind) === guess)
+              .reduce((sum, item) => sum + (r.sold[item.id] ?? 0), 0);
+            const label = guess === 'drink' ? L('Напиток') : guess === 'lunch' ? L('Обеды') : L('Перекус');
+            text += '<br><b>' + mentor('memory').name + '</b> · ' +
+              (guess === 'lunch' && !n && r.missingKinds.lunch
+                ? tr`Спрашивали обеды · ${r.missingKinds.lunch}.`
+                : tr`Помните ваш выбор «${label}»? За день продано ${n}.`);
+          }
+          if (a.cause || !r.guests) text += '<br>' + a.detail;
+          if (cafe.openingStory?.result && cafe.openingStory.day === r.day)
+            text = '🏅 ' + L('Первый шаг') + ' · ' + text;
+          if (a.to && a.label && (a.cause || !r.guests)) button('action', a.label, () => {
+            finish();
+            c.tab(a.to!);
+          });
+          exit();
+          break;
+        }
         if (step === 'report') {
           text = title + '. ' + a.result + ' ' + (a.cause ? REJECT_LABEL[a.cause] + ' · ' + a.n + '.' : a.detail);
           if (!r.guests && a.cause) text += ' ' + L('Сегодня без заказов.');
@@ -552,6 +613,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
       ? L('Подсказки')
       : `${chapter}/6 · ${[L('По соседству'), L('Выбор места'), L('Цена'), L('Открываемся'), L('Запасы'), L('Итоги дня')][chapter - 1]}`;
     bubble.dataset.step = step;
+    bubble.classList.toggle('stock-brief', !replay && step === 'stock' && !stockMode);
     bubble.classList.toggle('folded', compact);
     bubble.classList.toggle('watch', small);
     bubble.innerHTML = `<div class="coach-speaker">${namedIcon('reg-' + speaker.id, 'coach-face')}
@@ -577,7 +639,15 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
       return;
     }
     if (!action || !item || !el.closest('#panel')) return;
-    if (step === 'price' && ['price-up', 'price-down'].includes(action)) priceId = item;
+    if (!paying && !opened(c) && action === 'open-cafe' && (item === 'kiosk' || item === 'cafe')) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (step !== 'open') go('open');
+      pending = item;
+      compact = false;
+      render();
+      return;
+    }
     if (step !== 'stock' || !['keep-up', 'keep-down', 'order'].includes(action)) return;
     const id = item as IngredientId,
       off = weekend === 'true';
@@ -600,11 +670,9 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     if (step !== 'guest') return;
     const item = cafe.menu.find((m) => m.id === sale.itemId);
     saleId = sale.itemId;
-    message =
-      sim.residents[sale.residentId]?.name === mentor('first').name
-        ? L('Это мне! Спасибо.')
-        : L('Есть первый заказ!');
-    if (item) message += ' ' + esc(item.name) + ' · ' + money(sale.price);
+    const who = sim.residents[sale.residentId];
+    message = '<b>' + L('Первая продажа!') + '</b> ' +
+      (who ? esc(who.name) + ' · ' : '') + (item ? esc(item.name) + ' · ' : '') + money(sale.price);
     go('first');
   }
   function onSignal(name: string) {
@@ -631,16 +699,29 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
             L('Пока тихо. Проверим, всё ли готово?') + (top ? ' ' + REJECT_LABEL[top[0]] + ' · ' + top[1] : '');
           return go('quiet');
         }
-      } else if (!notice && lastNotice !== JSON.stringify(reasons())) {
-        const before = new Map<RejectReason, number>(JSON.parse(lastNotice));
-        const hit = reasons().find(([k, n]) => n > (before.get(k) ?? 0));
-        if (hit) notice = REJECT_LABEL[hit[0]] + ' · ' + hit[1] + '. ' + L('Итоги в полночь.');
+      } else {
+        if (notice && sim.time >= noticeUntil) notice = '';
+        if (!notice && sim.time >= nextNotice && shown.size < 3) {
+          const offer = (id: string, line: string) => {
+            if (notice || shown.has(id)) return;
+            shown.add(id);
+            notice = line;
+            noticeUntil = sim.time + 55;
+          };
+          if (cafe.queue.length >= 3) offer('queue', L('Лёша · Ого, какая очередь! Я так на пару опоздаю.'));
+          if (stock.qty('milk') === 3) offer('milk', L('Марина · Молока осталось всего на три порции.'));
+          if (cafe.today.missed.unaware) offer('unaware', L('Зинаида · О вас ещё не все соседи знают!'));
+          nextNotice = sim.time + (notice ? 180 : 5);
+        }
       }
     }
     const key = [
       step,
       selectedPrice(),
-      priceId,
+      !!q('#panel [data-action="rename-input"]'),
+      !!q('#panel [data-action="rename"]'),
+      cafe.title,
+      c.residentId(),
       c.speed(),
       notice,
       !!stockRow(),
@@ -735,6 +816,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     }
   };
 
+  if (start === 'speed') message = '';
   if (start === 'card') {
     c.showResident(saved?.residentId);
     if (c.residentId() !== saved?.residentId) start = 'resident';

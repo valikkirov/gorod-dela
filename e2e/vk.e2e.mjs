@@ -47,6 +47,7 @@ test('VK QA · write and read on a second device', async ({ context, browser }) 
   await phone.locator('[data-menu=play]').tap();
   await phone.locator('[data-c=direct]').tap();
   await phone.locator('[data-action=open-cafe][data-item=cafe]').tap();
+  await phone.locator('[data-c=buy]').tap();
   await expect(phone.locator('[data-step=venue]')).toBeVisible();
   await phone.locator('#menu-btn').tap();
   await phone.locator('.vk-sync button').first().tap();
