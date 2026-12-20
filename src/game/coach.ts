@@ -3,6 +3,8 @@
 // Пока игрок наблюдает, город движется медленно; чтение и первые решения защищены паузой.
 // VK SDK и ручная пауза игрока имеют приоритет над темпом обучения.
 // Старые карточки «Как играть» остались справкой — по кнопке внизу панели.
+import kioskFront from './art/cards/card-kiosk.webp';
+import cafeFront from './art/cards/card-cafe.webp';
 import { advice, nextTarget, type Destination } from './lessonAdvice';
 import { formatMoney as money, PREMISES } from '../sim/economy';
 import { formatClock, isWeekend, weekday } from '../sim/clock';
@@ -343,7 +345,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         const offer = (id: string, kind: 'coffee' | 'snack', key: string) => {
           const item = cafe.menu.find(m => m.id === id);
           if (!item || !person) return;
-          button(key, esc(item.name) + ' · ' + money(item.price), () => {
+          button(key, esc(item.name) + '<br>' + money(item.price), () => {
             const limit = person.budget[kind];
             message = item.price > limit
               ? tr`Дороговато. Бюджет — ${money(limit)}.`
@@ -616,10 +618,13 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     bubble.classList.toggle('stock-brief', !replay && step === 'stock' && !stockMode);
     bubble.classList.toggle('folded', compact);
     bubble.classList.toggle('watch', small);
+    const opening = step === 'venue' && !replay && !compact && !q('#panel [data-action="rename-input"]')
+      ? `<div class="lesson-opening" aria-hidden="true"><img src="${cafe.premisesId === 'kiosk' ? kioskFront : cafeFront}" alt=""></div>`
+      : '';
     bubble.innerHTML = `<div class="coach-speaker">${namedIcon('reg-' + speaker.id, 'coach-face')}
       <div><b>${speaker.name}</b><small>${title}${paceForCoachStep(step) === 'inspect' ? ' · ' + L('Пауза обучения') : ''}</small></div>
       ${canFold ? `<button class="secondary fold" data-c="fold" aria-expanded="${!compact}">${compact ? L('Открыть') : L('Свернуть')}</button>` : ''}</div>
-      <p>${bindShort(text)}</p><div class="coach-actions">${buttons}
+      ${opening}<p>${bindShort(text)}</p><div class="coach-actions">${buttons}
       ${final ? '' : `<button class="link" data-c="skip">${replay ? L('Закрыть подсказки') : L('Пропустить обучение')}</button>`}</div>`;
     bubble.scrollTop = 0;
   }
@@ -769,15 +774,18 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     const rightEdge = desktop && drawer ? drawer.getBoundingClientRect().left - 4 : vw;
     const available = vh - safeTop - 16;
     const reserve = panelStep && !desktop ? Math.min(step === 'stock' ? 235 : 175, available * 0.55) : 0;
-    bubble.style.width = `${Math.min(340, (rightEdge - 24) / scale)}px`;
+    bubble.style.width = `${Math.min(desktop ? 340 : 410, (rightEdge - 24) / scale)}px`;
     bubble.style.maxHeight = `${Math.max(60, available - reserve) / scale}px`;
     const rect = bubble.getBoundingClientRect();
     const bw = rect.width;
     const bh = rect.height;
     if (drawer && panelStep && !desktop) {
+      // Let the route show above the question without pushing the budget off a short screen.
+      const walking = step === 'card' && !compact && sim.residents[c.residentId() ?? -1]?.walking;
+      const street = walking ? Math.min(150, Math.max(0, available - bh - 255 * scale)) : 0;
       drawer.style.setProperty(
         '--coach-limit',
-        `${Math.floor((available - bh) / (Number.parseFloat(getComputedStyle(drawer).zoom) || 1))}px`,
+        `${Math.floor((available - bh - street) / (Number.parseFloat(getComputedStyle(drawer).zoom) || 1))}px`,
       );
     } else drawer?.style.removeProperty('--coach-limit');
     const big = !!r && r.height > vh * 0.4;
@@ -805,7 +813,10 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
           },
     );
     bubble.style.left = `${placement.left / scale}px`;
-    bubble.style.top = `${placement.top / scale}px`;
+    // Keep the street visible above the sheet on tall phones.
+    const dock = panelStep && drawer && !desktop && !compact;
+    const top = dock ? Math.max(safeTop, drawer.getBoundingClientRect().top - bh - 10) : placement.top;
+    bubble.style.top = `${top / scale}px`;
     const arrow = bubble.querySelector<HTMLElement>('.coach-arrow');
     if (arrow) {
       arrow.hidden = !placement.arrow;

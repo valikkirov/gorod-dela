@@ -4665,3 +4665,26 @@ body:has(.menu-overlay) :is(.coach-bubble, .coach-ring) { visibility: hidden; }
 
 /* Краткий выбор запаса. Полный склад доступен через «Настроить запас». */
 body:has(.coach-bubble.stock-brief:not(.folded)) .stock li :is(.orders, .keep, .goes) { display: none; }
+
+.lesson-route { display:none }
+body:has(.coach-bubble[data-step="card"]:not(.folded)) #panel .lesson-route {
+  display:flex; gap:8px; align-items:center; justify-content:space-between;
+  margin:10px 0; padding:10px; background:#fbecd8; color:#60331e;
+  border-radius:12px; font-size:14px; overflow-wrap:anywhere;
+}
+.lesson-route span { color:#a64022; font-size:20px }
+.lesson-route b:last-child { text-align:right }
+body:has(.coach-bubble[data-step="card"]:not(.folded)) #panel .lesson-route + .status { display:none }
+.lesson-opening { position:relative; overflow:hidden; border-radius:12px; margin:8px 0 }
+.lesson-opening img { width:100%; display:block; aspect-ratio:3; object-fit:cover }
+@media (prefers-reduced-motion:no-preference) {
+  .lesson-opening::after,.lesson-opening::before {
+    content:""; position:absolute; inset:0 49% 0 0;
+    background:repeating-linear-gradient(90deg,#a83e24 0 18px,#bc5131 18px 36px);
+    animation:lesson-curtain .55s ease-out forwards;
+  }
+  .lesson-opening::after { inset:0 0 0 49%; animation-name:lesson-right }
+}
+@keyframes lesson-curtain { to { transform:translateX(-101%) } }
+@keyframes lesson-right { to { transform:translateX(101%) } }
+@media (max-height:720px) { .lesson-opening { display:none } }

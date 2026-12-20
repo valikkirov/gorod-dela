@@ -3773,6 +3773,11 @@ export class Hud {
 
     const reg = this.sim.regularOf(r.id);
     const character = this.characterBlock(r);
+    // A planned departure, never an estimated arrival or a simulated purchase.
+    const next = r.schedule.find(s => s.start > minute && s.placeId !== now.placeId);
+    const route = !r.visit && next && !r.walking
+      ? `<div class="lesson-route"><b>${where}</b><span>→</span><b>${fmtMinute(next.start)} · ${this.sim.at(next.placeId).name}</b></div>`
+      : '';
     const rows = r.schedule
       .map(
         (s) =>
@@ -3785,7 +3790,7 @@ export class Hud {
         <div><b>${r.name}</b><small>${r.name === ARCHITECT ? L('Архитектор') : r.honorary ? L('Почётный житель') : KIND_LABEL[r.kind]}</small></div>
         <button data-action="back" aria-label="Закрыть">✕</button>
       </div>
-      <div class="status">${status}</div>
+      ${route}<div class="status">${status}</div>
       ${this.openingMemory(r.id) + (
         r.honorary
           ? `<p class="hero-says honorary">${bindShort(IS_PORTAL ? L('Почётный житель «Города дела»: помогает игре расти. Спасибо!') : L('Почётный житель «Города дела»: поддерживает игру на Boosty. Спасибо!'))}</p>`

@@ -15,7 +15,7 @@ function controls(page) {
   const step = async (id) => {
     await expect(bubble).toHaveAttribute('data-step', id);
     await expect(bubble).toBeInViewport({ ratio: 0.99 });
-    if (['card', 'open', 'price', 'first', 'stock', 'report', 'detail'].includes(id)) {
+    if (['card', 'open', 'venue', 'price', 'first', 'stock', 'report', 'detail'].includes(id)) {
       await test.info().attach(id, { body: await page.screenshot(), contentType: 'image/png' });
     }
   };
@@ -64,6 +64,10 @@ for (const [venue, lang, width, height, resumeStock] of [
         expect(await page.evaluate(() => window.sim.cafe.opened)).toBe(false);
         await action('open-cafe', venue);
         await coach('buy');
+        await expect(bubble.locator('.lesson-opening img')).toHaveJSProperty('complete', true);
+        await expect(bubble.locator('.lesson-opening img')).toHaveAttribute('src', /card-(kiosk|cafe)/);
+        await page.waitForFunction(() => document.querySelector('.lesson-opening img')?.naturalWidth > 0);
+        await page.evaluate(() => Promise.all(document.querySelector('.lesson-opening').getAnimations({subtree:true}).map(a => a.finished)));
         await step('venue');
         expect(await page.evaluate(() => window.sim.cash)).toBe(cafe ? 270000 : 310000);
         await coach('ok');
