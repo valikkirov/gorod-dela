@@ -92,10 +92,13 @@
       "result": "https://vk.ru/wall-243038382_11"
     },
     "gd-2026-12-21-lesha-first-business:tg": {
-      "status": "intent",
+      "status": "published",
       "digest": "dd9b6ef705d1a3590b29593c5d0ca7a214b0a89e6caafd82ec925d947f52dbb6",
       "attempt": "99052fdd-119f-4499-ad63-9798622fdd50",
-      "at": "2026-12-20T00:08:25.731Z"
+      "at": "2026-12-20T00:08:30.558Z",
+      "result": [
+        51
+      ]
     }
   }
 }
