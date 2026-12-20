@@ -15,7 +15,7 @@ function controls(page) {
   const step = async (id) => {
     await expect(bubble).toHaveAttribute('data-step', id);
     await expect(bubble).toBeInViewport({ ratio: 0.99 });
-    if (['card', 'open', 'price', 'first', 'stock', 'report', 'detail'].includes(id)) {
+    if (['card', 'open', 'venue', 'price', 'first', 'stock', 'report', 'detail'].includes(id)) {
       await test.info().attach(id, { body: await page.screenshot(), contentType: 'image/png' });
     }
   };
@@ -56,20 +56,23 @@ for (const [venue, lang, width, height, resumeStock] of [
         await start(page, lang);
         await coach(cafe ? 'drink' : 'snack');
         await step('guess');
-        await coach('ok');
+        await coach(cafe ? 'drink' : 'snack');
         await step('open');
         await action('open-cafe', venue);
+        expect(await page.evaluate(() => window.sim.cash)).toBe(350000);
+        await coach('back');
+        expect(await page.evaluate(() => window.sim.cafe.opened)).toBe(false);
+        await action('open-cafe', venue);
+        await coach('buy');
+        await expect(bubble.locator('.lesson-opening img')).toHaveJSProperty('complete', true);
+        await expect(bubble.locator('.lesson-opening img')).toHaveAttribute('src', /card-(kiosk|cafe)/);
+        await page.waitForFunction(() => document.querySelector('.lesson-opening img')?.naturalWidth > 0);
+        await page.evaluate(() => Promise.all(document.querySelector('.lesson-opening').getAnimations({subtree:true}).map(a => a.finished)));
         await step('venue');
         expect(await page.evaluate(() => window.sim.cash)).toBe(cafe ? 270000 : 310000);
         await coach('ok');
-        await step('menu');
-        if (cafe) {
-          await expect(page.locator('#menu-btn')).toBeInViewport({ ratio: 0.99 });
-          await page.locator('#menu-btn').tap({ trial: true });
-        }
-        await action('tab', 'menu');
         await step('price');
-        await action('item-toggle', 'americano');
+        await expect(page.locator('#panel .price-row').first()).toBeInViewport();
         await action(cafe ? 'price-down' : 'price-up', 'americano');
         const price = cafe ? 140 : 160;
         await expect(bubble).toContainText(cafe ? '140' : '$3.20');
@@ -77,9 +80,6 @@ for (const [venue, lang, width, height, resumeStock] of [
           price,
         );
         await coach('keep');
-        await step('reaction');
-        await expect(bubble).toContainText(cafe ? '150' : '$3.00');
-        await coach('ok');
         await step('speed');
         await coach(cafe ? 'fast' : 'normal');
         await step('guest');
@@ -92,10 +92,9 @@ for (const [venue, lang, width, height, resumeStock] of [
         });
         await step('first');
         await coach('ok');
-        await step('memory');
-        await coach('ok');
         await step('stock');
         if (resumeStock === 'batch') {
+          await coach('target');
           await coach('batch');
           await action('order', 'beans');
           expect(await page.evaluate(() => window.sim.cafe.stock.pending.beans)).toBe(20);
@@ -105,8 +104,8 @@ for (const [venue, lang, width, height, resumeStock] of [
           await action('keep-down', 'beans');
           expect(await page.evaluate(() => window.sim.cafe.stock.keep.beans)).toBeLessThan(initial);
         } else await coach('leave');
-        await step('stockResult');
         if (resumeStock) {
+          await step('stockResult');
           const receipt = await bubble.locator('p').innerText();
           expect(receipt).toContain('Кофейное зерно');
           const snapshot = () => page.evaluate(() => {
@@ -121,28 +120,22 @@ for (const [venue, lang, width, height, resumeStock] of [
           await expect(bubble.locator('p')).toHaveText(receipt);
           await expect(page.locator('#panel [data-action="keep-up"][data-item="beans"]').first()).toBeVisible();
           await coach('ok');
-          await step('plan');
+          await step('wait');
           return;
         }
-        await coach('ok');
-        await step('plan');
-        await coach('ok');
         await step('wait');
         await page.evaluate(() => window.city.advance(1440 - window.sim.minute));
         await step('report');
-        if (cafe) {
-          await coach('expenses');
-          await expect(page.locator('#panel .fin-details')).toHaveAttribute('open', '');
-          await coach('fold');
-        }
+        await expect(bubble.locator('[data-c=finish]')).toBeInViewport({ratio:0.99});
+        const story = await page.evaluate(() => window.sim.cafe.openingStory);
+        expect(story.first.price).toBeGreaterThan(0);
         const r = await page.evaluate(() => window.sim.reports.at(-1));
         expect(r.day).toBe(1);
         expect(r.guests).toBeGreaterThan(0);
         expect(r.profit).toBe(
           r.revenue - r.food - r.wages - r.rent - r.utilities - r.tax - r.marketing - (r.other ?? 0),
         );
-        await coach('ok');
-        await step('detail');
+        expect(story.result.profit).toBe(r.profit);
         if (cafe) {
           await coach('action');
           await expect(page.locator('#panel .aware')).toBeVisible();
@@ -179,5 +172,34 @@ test.describe('mobile', () => {
     await expect(title).toBeInViewport();
     await controls(page).coach('drink');
     await step('guess');
+  });
+});
+
+test.describe('one screen at midnight', () => {
+  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
+  test('late opening · no sale · no invented guest · finish once', async ({page}) => {
+    const {step, coach, action, bubble} = controls(page);
+    await page.goto('/?season=off&lang=ru');
+    await step('resident');
+    await coach('direct');
+    await step('open');
+    await page.evaluate(() => window.city.advance(1430 - window.sim.minute));
+    await action('open-cafe', 'kiosk');
+    await coach('buy');
+    await step('venue');
+    await coach('ok');
+    await step('price');
+    await coach('keep');
+    await step('speed');
+    await coach('fast');
+    await page.evaluate(() => window.city.advance(12));
+    await step('report');
+    await expect(bubble).toContainText('Первый шаг');
+    expect(await page.evaluate(() => window.sim.cafe.openingStory.first)).toBeUndefined();
+    await expect(bubble.locator('[data-c=finish]')).toBeInViewport({ratio:0.99});
+    await coach('finish');
+    await page.reload();
+    await page.waitForFunction(() => !!window.sim);
+    await expect(bubble).toHaveCount(0);
   });
 });

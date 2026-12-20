@@ -36,7 +36,7 @@ export type StockDecision =
 export interface LessonState {
   residentId?: number;
   decision?: StockDecision;
-  guess?: 'drink' | 'snack';
+  guess?: 'drink' | 'snack' | 'lunch';
   replay?: boolean;
   step: string;
   seed: number;
@@ -65,6 +65,8 @@ export function resumeLesson(saved: LessonState | null, seed: number, day: numbe
     case 'speed':
     case 'guest':
       return 'speed';
+    case 'quiet':
+    case 'memory':
     case 'first':
     case 'stock':
       return 'stock';

@@ -680,6 +680,7 @@ export class Simulation {
     this.cash -= pr.openingCost;
     this.cafe.premisesId = premisesId;
     this.cafe.opened = true;
+    if (!this.main) this.cafe.openingStory = { day: this.today };
     this.lease = newLease(pr.rentPerDay, this.day);
     this.cafe.leaseRent = this.lease.rent;
     // Два столика входят в открытие кафе; у киоска зала нет
@@ -1434,6 +1435,8 @@ export class Simulation {
 
   private onSale(residentId: number, price: number, itemId: string): void {
     const r = this.residents[residentId];
+    const story = this.cafe.openingStory;
+    if (story && !story.first) story.first = { day: this.today, residentId, itemId, price };
     this.cash += price; // продукты уже оплачены при закупке
     const card = this.marketing.loyaltyCard;
     const hall = this.cafe.premises.seats ? this.cafe.interior : null;
@@ -2065,6 +2068,10 @@ export class Simulation {
     this.cash -= report.rent + report.utilities + report.wages + report.tax;
     if (!this.main) this.payLoan(report);
     report.cashAfter = this.cash;
+    const story = this.cafe.openingStory;
+    if (story && !story.result && report.opened && report.day === story.day) {
+      story.result = { title: this.cafe.title, revenue: report.revenue, profit: report.profit };
+    }
     this.reports.push(report);
     if (report.opened && report.revenue >= STEP_REVENUE) this.markStep('revenue');
     const reached = this.checkMilestones(report.day);

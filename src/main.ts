@@ -152,6 +152,7 @@ const hooksFor = (sim: Simulation, host?: StreetScene): SceneHooks => ({
     const point = city.point(district);
     if (point && hud.current.district !== district) hud.show(point);
   },
+  lessonWalker: () => sim === city.main && coachPace === 'inspect' ? hud.lessonResidentId : undefined,
   getSpeed: () => effectiveGameSpeed(hud.speed, coachPace, platformPaused),
   onSelect: (r) => {
     // Снятие выбора (крестик, «К управлению кафе») приходит от обеих сцен — панель не переключаем

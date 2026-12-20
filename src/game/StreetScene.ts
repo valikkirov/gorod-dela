@@ -31,6 +31,7 @@ export interface SceneHooks {
   /** Весь город: время идёт у всех точек */
   city: City;
   getSpeed: () => number;
+  lessonWalker?: () => number | undefined;
   onSelect: (resident: Resident | null) => void;
   /** Нажали на здание (или на пустое место — null) */
   onPlace: (place: Place | null) => void;
@@ -1517,15 +1518,26 @@ export class StreetScene extends Phaser.Scene {
     // Выбранный житель: кольцо у ног и маршрут
     const g = this.marks;
     g.clear();
-    const sel = this.selected;
+    const lessonId = this.hooks.lessonWalker?.();
+    const sel = lessonId === undefined ? this.selected : this.hooks.sim.residents[lessonId];
     if (!sel?.visible) return;
     g.setDepth(sel.pos.y - 0.1);
     if (sel.walking && sel.path.length > 0) {
-      g.lineStyle(3, COLORS.path, 0.35);
-      g.beginPath();
-      g.moveTo(sel.pos.x, sel.pos.y);
-      for (const p of sel.path) g.lineTo(p.x, p.y);
-      g.strokePath();
+      const trace = (width: number, color: number, alpha: number) => {
+        g.lineStyle(width, color, alpha);
+        g.beginPath();
+        g.moveTo(sel.pos.x, sel.pos.y);
+        for (const p of sel.path) g.lineTo(p.x, p.y);
+        g.strokePath();
+      };
+      if (lessonId === undefined) trace(3, COLORS.path, 0.35);
+      else {
+        trace(8, 0xfff4da, 0.95);
+        trace(4, 0xb04a27, 1);
+        const end = sel.path[sel.path.length - 1];
+        g.fillStyle(0xfff4da).fillCircle(end.x, end.y, 9);
+        g.fillStyle(0xb04a27).fillCircle(end.x, end.y, 6);
+      }
     }
     g.lineStyle(3, 0xffffff, 1);
     g.strokeEllipse(sel.pos.x, sel.pos.y, 34, 14);

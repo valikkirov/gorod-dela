@@ -61,7 +61,9 @@ import { accountName, accountsOn, loginWithTelegram, logout, siteLoginOn } from 
 import { isTelegram } from './telegram';
 import { openFeedback } from './feedback';
 import { IS_PORTAL, PLATFORM } from './platform';
-import { resetCoach } from './coach';
+import { settings } from './settings';
+import { neighborNote } from './neighbors';
+import { coachDone, resetCoach } from './coach';
 import { friendOpened, invitesOn, sendInvite } from './invite';
 import { FRIENDS } from '../sim/interior';
 
@@ -627,6 +629,7 @@ export class Hud {
 
   lessonTab(tab: CafeTab): void {
     this.show(this.city.main);
+    if (tab === 'menu') this.openItem = this.sim.cafe.menu[0]?.id ?? null;
     this.tab = tab;
     this.panel.scrollTop = 0;
     this.render(true);
@@ -1862,7 +1865,13 @@ export class Hud {
     let body = '';
     if (this.tab === 'overview') {
       this.live['stock-warn'] = this.stockWarning();
-      body = this.firstStepsCard() + this.holidayNote() + this.chronicleCard() + tr`
+      const note = settings.neighborNotes && this.sim === this.city.main && !this.challenge &&
+        coachDone() && !document.querySelector('.coach-bubble') && neighborNote(this.sim.reports, this.sim.today);
+      const greeting = note
+        ? `<aside class="neighbor-note">${namedIcon('reg-' + note.id, 'neighbor-face')}<div><b>${note.name}</b>
+          <div>${bindShort(escapeHtml(note.line))}</div></div></aside>`
+        : '';
+      body = greeting + this.firstStepsCard() + this.openingMemory() + this.holidayNote() + this.chronicleCard() + tr`
       ${this.cashWarning()}
       ${this.eventBanner()}
       ${this.insightBlock()}
@@ -2653,6 +2662,21 @@ export class Hud {
   }
 
   /** Первые два дня новой недели на обзоре — свежий выпуск хроники, пока не прочитан */
+  private openingMemory(residentId?: number): string {
+    const story = this.sim.cafe.openingStory;
+    if (!story) return '';
+    const { first, result } = story;
+    const sale = first && this.sim.residents[first.residentId];
+    const item = first && [...CATALOG, ...this.sim.cafe.own].find(m => m.id === first.itemId);
+    const note = first && sale
+      ? `<p>🏅 ${L('Первый покупатель')} · ${escapeHtml(sale.name)}<br>${L('День')} ${first.day} · ${escapeHtml(item?.name ?? first.itemId)} · ${money(first.price)}</p>`
+      : '';
+    if (residentId !== undefined) return first?.residentId === residentId ? note : '';
+    if (!result) return '';
+    return `<details class="first-week"><summary>🏅 ${L('Первый шаг')} · ${escapeHtml(result.title)}</summary>
+      ${L('День')} ${story.day} · ${L('Выручка')} ${money(result.revenue)} · ${L('Итог дня')} ${money(result.profit)}${note}</details>`;
+  }
+
   private chronicleCard(): string {
     const last = this.sim.reports.at(-1);
     if (!last) return '';
@@ -3757,6 +3781,11 @@ export class Hud {
 
     const reg = this.sim.regularOf(r.id);
     const character = this.characterBlock(r);
+    // A planned departure, never an estimated arrival or a simulated purchase.
+    const next = r.schedule.find(s => s.start > minute && s.placeId !== now.placeId);
+    const route = !r.visit && next && !r.walking
+      ? `<div class="lesson-route"><b>${where}</b><span>→</span><b>${fmtMinute(next.start)} · ${this.sim.at(next.placeId).name}</b></div>`
+      : '';
     const rows = r.schedule
       .map(
         (s) =>
@@ -3769,12 +3798,12 @@ export class Hud {
         <div><b>${r.name}</b><small>${r.name === ARCHITECT ? L('Архитектор') : r.honorary ? L('Почётный житель') : KIND_LABEL[r.kind]}</small></div>
         <button data-action="back" aria-label="Закрыть">✕</button>
       </div>
-      <div class="status">${status}</div>
-      ${
+      ${route}<div class="status">${status}</div>
+      ${this.openingMemory(r.id) + (
         r.honorary
           ? `<p class="hero-says honorary">${bindShort(IS_PORTAL ? L('Почётный житель «Города дела»: помогает игре расти. Спасибо!') : L('Почётный житель «Города дела»: поддерживает игру на Boosty. Спасибо!'))}</p>`
           : ''
-      }
+      )}
       ${reg ? this.faceCard(reg, r) : ''}
       ${decision}
       <div class="facts"><div>${home}</div>${work}<div>${r.aware ? tr`Знает о твоём кафе` : tr`<b class="oos">Не знает о твоём кафе</b>`}</div>${this.hallTaste(r)}${this.groupLine(r)}<div>${f ? L('Готова') : L('Готов')} платить: ${budget}</div></div>
