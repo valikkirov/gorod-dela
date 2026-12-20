@@ -137,10 +137,11 @@ export function createSender({ tgToken, vkToken, fetchImpl = globalThis.fetch })
     return json(parsed.href, { method: 'POST', body: fd });
   }
   function attachment(ph) {
-    if (!Number.isSafeInteger(ph?.owner_id) || !Number.isSafeInteger(ph?.id) || ph.id <= 0)
+    if (!Number.isSafeInteger(ph?.owner_id) || ph.owner_id === 0 || !Number.isSafeInteger(ph?.id) || ph.id <= 0)
       die('VK: нет ID изображения');
     if (ph.access_key && !/^[a-zA-Z0-9_-]+$/.test(ph.access_key)) die('VK: неверное вложение');
-    return 'photo' + ph.owner_id + '_' + ph.id + (ph.access_key ? '_' + ph.access_key : '');
+    return { value: 'photo' + ph.owner_id + '_' + ph.id + (ph.access_key ? '_' + ph.access_key : ''),
+      ownerId: ph.owner_id, id: ph.id };
   }
   async function vkPhoto(g, media) {
     // Preserve v1's explicit code-27 fallback, only for the upload-server lookup.
@@ -160,6 +161,34 @@ export function createSender({ tgToken, vkToken, fetchImpl = globalThis.fetch })
   }
   function requireToken(ch) {
     if (!(ch === 'tg' ? tgToken : vkToken)) die('Нет ключа для ' + ch);
+  }
+  async function verifyVkPhotoPost(groupId, postId, text, photo) {
+    const link = 'https://vk.ru/wall-' + groupId + '_' + postId;
+    // wall.post only confirms the ID. Read the stored post, not the upload response.
+    // Exactly one read; any mismatch/failure leaves the durable intent unresolved.
+    const stop = reason => die('STOP: VK ' + reason + '; запись ' + link +
+      ' — нужна ручная сверка, повторная публикация запрещена');
+    let response;
+    try {
+      response = await vk('wall.getById', { posts: '-' + groupId + '_' + postId, extended: '0' });
+    } catch (e) {
+      stop('не удалось прочитать запись' +
+        (Number.isSafeInteger(e?.vkCode) ? ' (код ' + e.vkCode + ')' : ''));
+    }
+    // API 5.199 returns items; accept a legacy array only with the same strict checks.
+    const posts = Array.isArray(response) ? response : response?.items;
+    if (!Array.isArray(posts) || posts.length !== 1 || posts[0]?.owner_id !== -groupId ||
+        posts[0]?.id !== postId || posts[0].is_deleted || posts[0].deleted)
+      stop('не подтверждены адресат и ID записи');
+    const stored = posts[0];
+    const normalize = s => s.replace(/\r\n/g, '\n').trim();
+    if (typeof stored.text !== 'string' || normalize(stored.text) !== normalize(text))
+      stop('текст не совпадает');
+    const photos = Array.isArray(stored.attachments)
+      ? stored.attachments.filter(a => a?.type === 'photo') : [];
+    if (photos.length !== 1 || photos[0]?.photo?.owner_id !== photo.ownerId ||
+        photos[0]?.photo?.id !== photo.id)
+      stop('ожидаемое фото отсутствует или не совпадает');
   }
   async function send(item) {
     requireToken(item.ch);
@@ -184,10 +213,11 @@ export function createSender({ tgToken, vkToken, fetchImpl = globalThis.fetch })
     if (!Number.isSafeInteger(g?.id) || g.id <= 0 ||
         (String(g.id) !== item.destination.group && g.screen_name?.toLowerCase() !== item.destination.group.toLowerCase()))
       die('VK: не подтверждена группа');
-    const att = item.media ? await vkPhoto(g, item.media) : '';
+    const att = item.media ? await vkPhoto(g, item.media) : null;
     const post = await vk('wall.post', { owner_id: String(-g.id), from_group: '1',
-      message: item.text, attachments: att });
+      message: item.text, attachments: att?.value ?? '' });
     if (!Number.isSafeInteger(post.post_id) || post.post_id <= 0) die('VK: отсутствует ID поста');
+    if (att) await verifyVkPhotoPost(g.id, post.post_id, item.text, att);
     return 'https://vk.ru/wall-' + g.id + '_' + post.post_id;
   }
   return { requireToken, send };

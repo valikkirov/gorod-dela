@@ -193,12 +193,127 @@ test('one-photo Telegram and VK fallback (only explicit code 27 before upload)',
     if(method==='upload') return response({photo:'synthetic',server:1,hash:'hash'});
     if(method==='photos.saveMessagesPhoto') return response({response:[{owner_id:-12,id:42}]});
     if(method==='wall.post'){assert.equal(options.body.get('attachments'),'photo-12_42');return response({response:{post_id:9}});}
+    if(method==='wall.getById'){
+      assert.equal(options.body.get('posts'),'-12_9');
+      return response({response:{items:[{owner_id:-12,id:9,text:'text',
+        attachments:[{type:'photo',photo:{owner_id:-12,id:42}}]}]}});
+    }
     assert.fail(method);
   }});
   const media={name:'pic.jpg',bytes:Buffer.from('synthetic'),type:'image/jpeg'};
   await sender.send({ch:'tg',text:'text',destination:{chat:-55,thread:7},media});
   await sender.send({ch:'vk',text:'text',destination:{group:'synthetic'},media});
-  assert.deepEqual(methods,['sendPhoto','groups.getById','photos.getWallUploadServer','photos.getMessagesUploadServer','upload','photos.saveMessagesPhoto','wall.post']);
+  assert.deepEqual(methods,['sendPhoto','groups.getById','photos.getWallUploadServer','photos.getMessagesUploadServer','upload','photos.saveMessagesPhoto','wall.post','wall.getById']);
+});
+
+function vkPhotoMock({ read = post => ({response:{items:[post]}}) } = {}) {
+  const calls = [];
+  let persisted;
+  const sender = createSender({vkToken:'dummy',fetchImpl:async (url,options)=>{
+    const method=url.split('/').at(-1); calls.push(method);
+    const response=body=>({ok:true,json:async()=>body});
+    if(method==='groups.getById') return response({response:{groups:[{id:12,screen_name:'synthetic'}]}});
+    if(method==='photos.getWallUploadServer') return response({response:{upload_url:'https://synthetic.invalid/upload'}});
+    if(method==='upload') return response({photo:'synthetic',server:1,hash:'hash'});
+    if(method==='photos.saveWallPhoto') return response({response:[{owner_id:123,id:42,access_key:'synthetic-private-key'}]});
+    if(method==='wall.post'){
+      assert.equal(options.body.get('owner_id'),'-12');
+      assert.equal(options.body.get('attachments'),'photo123_42_synthetic-private-key');
+      persisted={owner_id:-12,id:9,text:options.body.get('message'),
+        attachments:[{type:'photo',photo:{owner_id:123,id:42}}]};
+      return response({response:{post_id:9}});
+    }
+    if(method==='wall.getById'){
+      assert.equal(options.body.get('posts'),'-12_9');
+      assert.equal(options.body.get('extended'),'0');
+      return response(read(persisted));
+    }
+    assert.fail(method);
+  }});
+  return { sender,calls };
+}
+const vkMediaItem=()=>({ch:'vk',text:'Synthetic VK',destination:{group:'synthetic'},
+  media:{name:'pic.jpg',bytes:Buffer.from('synthetic'),type:'image/jpeg'}});
+const vkPhotoCalls=['groups.getById','photos.getWallUploadServer','upload','photos.saveWallPhoto','wall.post','wall.getById'];
+
+test('VK wall image: exact owner, post ID, text and photo verified once', async ()=>{
+  const {sender,calls}=vkPhotoMock();
+  assert.equal(await sender.send(vkMediaItem()),'https://vk.ru/wall-12_9');
+  assert.deepEqual(calls,vkPhotoCalls);
+});
+test('VK readback: legacy array accepted only after the same checks', async ()=>{
+  const {sender,calls}=vkPhotoMock({read:post=>({response:[post]})});
+  assert.equal(await sender.send(vkMediaItem()),'https://vk.ru/wall-12_9');
+  assert.deepEqual(calls,vkPhotoCalls);
+});
+test('VK readback: photo missing, wrong or duplicated; wrong post/text; bad response all STOP', async t=>{
+  const cases=[
+    ['missing attachments',p=>({...p,attachments:undefined})],
+    ['empty attachments',p=>({...p,attachments:[]})],
+    ['wrong owner of photo',p=>({...p,attachments:[{type:'photo',photo:{owner_id:444,id:42}}]})],
+    ['wrong photo ID',p=>({...p,attachments:[{type:'photo',photo:{owner_id:123,id:43}}]})],
+    ['wrong attachment type',p=>({...p,attachments:[{type:'link',photo:{owner_id:123,id:42}}]})],
+    ['extra photo',p=>({...p,attachments:[...p.attachments,...p.attachments]})],
+    ['wrong post owner',p=>({...p,owner_id:-13})],
+    ['wrong post ID',p=>({...p,id:10})],
+    ['wrong text',p=>({...p,text:'changed'})],
+    ['deleted post',p=>({...p,is_deleted:true})],
+    ['null post',()=>null],
+  ];
+  for(const [name,modify] of cases) await t.test(name,async ()=>{
+    const {sender,calls}=vkPhotoMock({read:p=>({response:{items:[modify(p)]}})});
+    await assert.rejects(sender.send(vkMediaItem()),e=>{
+      assert.match(e.message,/STOP: VK.*https:\/\/vk\.ru\/wall-12_9/);
+      assert.doesNotMatch(e.message,/synthetic-private-key|dummy/);
+      return true;
+    });
+    assert.deepEqual(calls,vkPhotoCalls);
+  });
+  for(const [name,read] of [
+    ['empty items',()=>({response:{items:[]}})],
+    ['unknown response shape',()=>({response:{data:[]}})],
+    ['ambiguous several posts',p=>({response:{items:[p,p]}})],
+    ['API 27 permission denial',()=>({error:{error_code:27,error_msg:'dummy synthetic-private-key'}})],
+    ['read network lost',()=>{throw Error('dummy synthetic-private-key');}]
+  ]) await t.test(name,async ()=>{
+    const {sender,calls}=vkPhotoMock({read});
+    await assert.rejects(sender.send(vkMediaItem()),e=>{
+      assert.match(e.message,/STOP: VK.*https:\/\/vk\.ru\/wall-12_9/);
+      assert.doesNotMatch(e.message,/synthetic-private-key|dummy/);
+      return true;
+    });
+    assert.deepEqual(calls,vkPhotoCalls);
+  });
+});
+test('VK image missing after post ID: durable intent remains and blocks all reruns', async t=>{
+  const f=fixture(t,{images:'pic.jpg'});
+  fs.writeFileSync(path.join(f.root,'social/img/pic.jpg'),'synthetic');
+  const {sender,calls}=vkPhotoMock({read:p=>({response:{items:[{...p,attachments:[]}]}})});
+  await assert.rejects(f.run({sender,postId:'demo',channel:'vk'}),/ожидаемое фото отсутствует/);
+  const pending=f.journal.read();
+  assert.equal(pending.state.entries['demo:vk'].status,'intent');
+  assert.equal(pending.state.entries['demo:tg'],undefined);
+  assert.equal(await f.run({sender,postId:'demo',channel:'vk'}),1);
+  assert.equal(await f.run({sender,postId:'demo',channel:'tg'}),1);
+  assert.equal(await f.run({sender}),1);
+  assert.deepEqual(f.journal.read(),pending);
+  assert.deepEqual(calls,vkPhotoCalls);
+  // Operator adds the picture manually and confirms the EXISTING post, never confirmed-absent.
+  f.journal.resolve('demo','vk',pending.state.entries['demo:vk'].attempt,'published','https://vk.ru/wall-12_9');
+  assert.equal(await f.run({sender,postId:'demo',channel:'vk'}),0);
+  assert.deepEqual(calls,vkPhotoCalls);
+});
+test('VK verified readback: journal confirms only once and no subsequent send', async t=>{
+  const f=fixture(t,{images:'pic.jpg'});
+  fs.writeFileSync(path.join(f.root,'social/img/pic.jpg'),'synthetic');
+  const {sender,calls}=vkPhotoMock();
+  assert.equal(await f.run({sender,postId:'demo',channel:'vk'}),0);
+  const published=f.journal.read();
+  assert.equal(published.state.entries['demo:vk'].status,'published');
+  assert.equal(published.state.entries['demo:vk'].result,'https://vk.ru/wall-12_9');
+  assert.equal(await f.run({sender,postId:'demo',channel:'vk'}),0);
+  assert.deepEqual(f.journal.read(),published);
+  assert.deepEqual(calls,vkPhotoCalls);
 });
 
 test('CLI: empty manual selector, disabled/pilot schedule and non-main publish never reach Git/API', () => {
