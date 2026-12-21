@@ -1,0 +1,29 @@
+name: VK retry QA
+on:
+  push:
+    branches: [qa/vk-retry-26-1dae8bf]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 1dae8bf1eabcda61c7a74a17cb6f01765c84e694
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/art-src/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build -- --outDir .qa/web
+      - run: npx vite build --mode vk --outDir dist/vk
+      - run: node e2e/build-vk.mjs
+      - run: npx playwright install chromium --only-shell
+      - run: npm run test:vk -- --reporter=list
+      - run: npm test
