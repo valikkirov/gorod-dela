@@ -3628,61 +3628,6 @@ button.small.danger {
   color: #2f6b3f;
 }
 
-/* Хроника района: еженедельная газета из событий симуляции */
-.chronicle {
-  margin: 10px 0;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fffdf7;
-  box-shadow: inset 0 3px 0 #2b2f3a;
-}
-.chronicle-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  padding-bottom: 6px;
-  margin-bottom: 6px;
-  border-bottom: 1px dashed var(--line);
-}
-.chronicle-head b {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 17px;
-  letter-spacing: 0.01em;
-}
-.chronicle-head small {
-  color: var(--muted);
-  white-space: nowrap;
-}
-.chronicle ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-.chronicle li {
-  display: grid;
-  grid-template-columns: 22px 1fr;
-  gap: 6px;
-  align-items: start;
-}
-.chronicle li b {
-  display: block;
-  font-size: 14px;
-}
-.chronicle li small {
-  display: block;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.35;
-}
-.chronicle.teaser p {
-  margin: 0 0 8px;
-  font-weight: 600;
-}
-
 /* Пекарня: печь, уценка, хлеб в магазин, поставки в свои точки */
 .bakery-block .row {
   display: flex;
@@ -4688,3 +4633,67 @@ body:has(.coach-bubble[data-step="card"]:not(.folded)) #panel .lesson-route + .s
 }
 .neighbor-note b { display:block; margin-bottom:3px; font-size:15px }
 .neighbor-face { flex:none; width:44px; height:44px; background:#f2dfbf; border-radius:50% }
+
+/* Управление заведением и главное меню */
+.district-info, .main-menu > details, .main-menu .menu-game {
+  border:1px solid var(--line); background:#faf5eb; border-radius:13px;
+  padding:0 12px; margin:4px 0; overflow-wrap:anywhere;
+}
+.district-info summary, .main-menu summary {
+  cursor:pointer; padding:12px 0; font:700 16px var(--font-head); min-height:44px;
+}
+.main-menu details[open], .district-info[open] {padding-bottom:12px}
+.main-menu details[open] summary, .district-info[open] summary {border-bottom:1px solid var(--line); margin-bottom:10px}
+.main-menu details .chips {margin:6px 0 10px;flex-wrap:wrap}
+.main-menu .menu-game {padding:10px}
+.main-menu .menu-game .links, .main-menu .hire {flex-wrap:wrap}
+.main-menu .menu-game [data-action="restart-ask"] {color:var(--bad)}
+.main-menu .restart button.danger {background:#a3322b;color:white;min-height:44px}
+.main-menu .menu-row {flex-wrap:wrap}
+.main-menu .sound-row input {min-width:40px}
+.main-menu button {white-space:normal;overflow-wrap:anywhere}
+.main-menu .tagline {margin-bottom:4px}
+.biz {padding-bottom:6px;border-bottom:1px solid var(--line)}
+@media(max-width:899px) {
+  #panel .biz .eyebrow {display:none}
+  .biz-name b {font-size:19px}
+  .biz-name {min-width:0}
+  .biz {grid-template-columns:minmax(0,1fr)}
+  #drawer[data-size=peek] .biz {border:0;gap:2px;min-height:104px;align-content:center}
+  #drawer[data-size=peek] .biz:has(.biz-name) {
+    grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  }
+  #drawer[data-size=peek] .biz-name .icon {display:none}
+  #drawer[data-size=peek] .biz .only-peek {
+    grid-area:1/2/4/3; width:100px; min-height:48px; padding:4px;
+    border-radius:10px; background:var(--wood-dark);color:var(--inverse);
+    text-decoration:none; text-align:center; font-size:13px; white-space:normal;
+  }
+  #drawer[data-size=peek] .biz-line {font-size:13px}
+  #drawer[data-size=peek]:has(.biz-name) #panel {zoom:1}
+}
+@media(max-width:899px) and (min-height:481px) {
+  #app:has(#drawer .biz-name) {--peek:128px}
+}
+.paper-link.secondary {font:700 17px Georgia,serif; margin:6px 0; min-height:44px}
+dialog.paper {
+  width:min(94vw,740px); max-height:88dvh; padding:0 18px 20px;
+  color:#29231b; background:linear-gradient(105deg,#f4ead3,#fff9e9 55%,#eee2c8);
+  font:17px/1.42 Georgia,'Times New Roman',serif; border:1px solid #8e7959;
+  box-shadow:0 4px #ded0b4,0 6px #8e7959,0 18px 50px #0005; overflow-wrap:anywhere;
+}
+.paper::backdrop {background:#20170e99}
+.paper form {position:sticky;top:0;display:flex;justify-content:flex-end;padding:6px 0;background:#f6edd9}
+.paper form button {width:auto;min-height:44px;padding:6px 14px}
+.paper .edition {border-block:1px solid;text-align:center;font:600 13px/2 var(--font-head)}
+.paper h1 {font:900 clamp(26px,7vw,48px)/1.05 Georgia,serif;text-align:center;border-bottom:5px double;margin:0;padding:12px 0}
+.paper article {break-inside:avoid;padding:12px 0;border-bottom:1px solid #998b75}
+.paper h2 {font:700 21px/1.08 Georgia,serif;margin:0 0 6px}
+.paper article:first-child h2 {font-size:27px}
+.paper p {margin:0}
+@media(min-width:680px) {
+  .paper section {columns:2;column-rule:1px solid #998b75;column-gap:32px}
+  .paper article:first-child {column-span:all}
+}
+details.first-steps summary {font-weight:700;cursor:pointer;line-height:26px}
+.main-menu .menu-extras .foot-tile {margin-top:8px;width:100%}

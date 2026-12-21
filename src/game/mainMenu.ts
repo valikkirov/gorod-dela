@@ -38,6 +38,10 @@ const scaleLabel = (v: UiScale) => (v === 'auto' ? L('Авто') : `${Math.round
 
 function render(): void {
   if (!root) return;
+  const extrasOpen = !!root.querySelector('.menu-extras[open]');
+  const soundOpen = root.querySelector('.menu-sound[open]');
+  const screenOpen = root.querySelector('.menu-screen[open]');
+  const scroll = root.querySelector('.main-menu')?.scrollTop ?? 0;
   const started = hooks.started();
   const soundRows = (Object.keys(BUS_LABEL) as Bus[])
     .map((bus) => {
@@ -55,22 +59,24 @@ function render(): void {
     PLATFORM === 'vk'
       ? ''
       : tr`<div class="menu-row"><span class="grow">Язык</span><button class="chip${getLang() === 'ru' ? ' on' : ''}" data-menu="lang" data-value="ru">Русский</button><button class="chip${getLang() === 'en' ? ' on' : ''}" data-menu="lang" data-value="en">English</button></div>`;
-  root.innerHTML = tr`<div class="main-menu" role="dialog" aria-label="Главное меню">
-    <h2>Город дела</h2>
-    <small class="tagline">Маленькое дело. Живая улица.</small>
+  root.innerHTML = `<div class="main-menu" role="dialog" aria-label="${L('Главное меню')}">
+    <h2>${L('Город дела')}</h2>
+    <small class="tagline">${L('Маленькое дело. Живая улица.')}</small>
     <button class="primary big" data-menu="play">${started ? L('Продолжить') : L('Играть')}</button>
-    <button class="secondary" data-menu="tutorial">Обучение с\u00a0начала</button>
+    <button class="secondary" data-menu="tutorial">${L('Обучение с\u00a0начала')}</button>
     ${canInviteFriends() ? tr`<button class="secondary" data-menu="friends">👋 Позвать друзей</button>` : ''}
     <div class="menu-game">${hooks.extra()}</div>
-    <h4>Звук</h4>
+    <details class="menu-sound"><summary>${L('Звук')}</summary>
     <div class="chips">${onOff('sound', sound.enabled)}</div>
     ${soundRows}
-    <h4>Экран</h4>
+    </details>
+    <details class="menu-screen"><summary>${L('Экран')}</summary>
     ${lang}
-    <small>Размер кнопок и\u00a0текста</small>
+    <small>${L('Размер кнопок и\u00a0текста')}</small>
     <div class="chips">${scales}</div>
-    <small>Дождь, снег и\u00a0облака над картой</small>
+    <small>${L('Дождь, снег и\u00a0облака над картой')}</small>
     <div class="chips">${onOff('fx', settings.weatherFx)}</div>
+    </details>
     ${PLATFORM === 'vk' && !hooks.sync ? tr`<small>Игра сохраняется и\u00a0в\u00a0облако ВКонтакте: продолжишь с\u00a0телефона или компьютера.</small>` : ''}
   </div>`;
   root.querySelector('[data-menu="fx"]')?.parentElement?.insertAdjacentHTML('afterend',
@@ -83,6 +89,19 @@ function render(): void {
     root.querySelector('.menu-game')?.before(box);
     hooks.sync();
   }
+  const tiles = root.querySelectorAll('.menu-game .foot-tile');
+  if (tiles.length) {
+    const extras = document.createElement('details');
+    extras.className = 'menu-extras';
+    extras.open = extrasOpen;
+    const heading = document.createElement('summary');
+    heading.textContent = tiles.length === 1 ? L('Друзья') : L('Друзья, испытания и поддержка');
+    extras.append(heading, ...tiles);
+    root.querySelector('.main-menu')!.append(extras);
+  }
+  if (screenOpen) root.querySelector('.menu-screen')?.setAttribute('open', '');
+  if (soundOpen) root.querySelector('.menu-sound')?.setAttribute('open', '');
+  root.querySelector('.main-menu')!.scrollTop = scroll;
 }
 
 function close(): void {
