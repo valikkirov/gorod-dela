@@ -153,7 +153,16 @@ let vkResetPending = false;
 let vkResetExpired = false;
 export const VK_CONFLICT_KEY = STORAGE_NS + ':vkConflict';
 let vkCloudReadState: VkCloudReadState = 'pending';
+let retryStage: VkStage | undefined;
+export function vkRetryNote(): string {
+  if (vkCloudReadState !== 'failed' || !retryStage || vkResetPending || vkResetExpired) return '';
+  if (retryStage === 'before') return 'Не удалось прочитать облачную копию перед записью.';
+  if (retryStage === 'verify') return 'VK не подтвердил сохранение при повторном чтении.';
+  return 'Не удалось завершить запись в облако VK.';
+}
+
 function updateVkCloudStatus(status: VkCloudReadState): void {
+  if (status !== 'failed') retryStage = undefined;
   vkCloudReadState = status;
   if (status === 'conflict') {
     try { localStorage.setItem(VK_CONFLICT_KEY, '1'); } catch { /* сеанс всё равно заблокирован */ }
@@ -283,6 +292,7 @@ async function initVk(): Promise<void> {
         verified = progress && { ...progress, at: Date.now() };
         updateVkCloudStatus('synced');
       }).catch(error => {
+        retryStage = save !== null && !reviewed ? stage : undefined;
         if (IS_VK_QA) recordVkFailure(stage, error);
         updateVkCloudStatus('failed');
       });
@@ -504,7 +514,15 @@ export function vkStatus(): VkCloudReadState {
   return vkCloudReadState;
 }
 
-/** Дождаться именно очереди, куда попал снимок из меню. */
+/** Повтор после успешного старта. Очередь сверяет копию перед записью. */
+export async function retryVkSnapshot(json: string, day: number): Promise<boolean> {
+  if (!vkRetryNote() || !cloud || PLATFORM !== 'vk') return false;
+  await vkWriteQueue;
+  if (!vkRetryNote()) return false;
+  updateVkCloudStatus('ready');
+  return uploadVkSnapshot(json, day);
+}
+
 export async function uploadVkSnapshot(json: string, day: number): Promise<boolean> {
   if (vkResetPending || PLATFORM !== 'vk' || !cloud || !canWriteVkCloud(vkCloudReadState)) return false;
   savedLocally(json, true, day, true);
