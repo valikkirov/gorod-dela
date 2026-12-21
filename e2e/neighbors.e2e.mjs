@@ -25,12 +25,14 @@ for (const lang of ['ru','en']) {
     await page.screenshot({path:test.info().outputPath('overview.png')});
     await test.info().attach('overview',{path:test.info().outputPath('overview.png'),contentType:'image/png'});
     await page.locator('#menu-btn').tap();
+    await page.locator('.menu-screen summary').tap();
     const off = page.locator('[data-menu=neighbors][data-value=off]');
     await off.tap();
     await page.locator('[data-menu=play]').tap();
     await expect(note).toHaveCount(0);
     await page.reload();
     await page.locator('#menu-btn').tap();
+    await page.locator('.menu-screen summary').tap();
     await expect(off).toHaveClass(/\bon\b/);
     expect(await page.pageErrors()).toEqual([]);
   });

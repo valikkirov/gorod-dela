@@ -370,7 +370,7 @@ export class Hud {
   /** Чей отчёт: 'all' — весь бизнес, иначе ключ точки «район:помещение» */
   private reportOwner = 'all';
   /** Последний прочитанный выпуск хроники (только в интерфейсе) */
-  private chronicleRead = 0;
+  private chronicleRead = new Map<string, number>();
   /** Сколько хочет взять в кредит — по источнику */
   private loanAmount: Partial<Record<LoanSource, number>> = {};
   /** Конструктор своего блюда: null — закрыт */
@@ -721,7 +721,7 @@ export class Hud {
         : '';
       return `<li class="${ok ? 'ok' : ''}"><span class="mark">${ok ? '✓' : ''}</span><div><b>${s.title}</b>${ok ? '' : `<small>${s.hint}</small>`}${stockLink}</div></li>`;
     }).join('');
-    return `<div class="first-steps"><h4>${tr`Первые шаги · ${done} из ${FIRST_STEPS.length}`}</h4><ul>${items}</ul></div>`;
+    return `<details class="first-steps"><summary>${tr`Первые шаги · ${done} из ${FIRST_STEPS.length}`}</summary><ul>${items}</ul></details>`;
   }
 
   /** Финал обучения: открыть фактический отчёт, даже если игрок изучал карточку жителя. */
@@ -1230,16 +1230,9 @@ export class Hud {
         this.hoursByDay = false;
         break;
       }
-      case 'chronicle': {
-        const week = Number(item);
-        this.chronicleRead = Math.max(this.chronicleRead, week);
-        this.reportOwner = this.pointKey(sim);
-        this.view = 'report';
-        this.reportPeriod = 'week';
-        this.reportAt = week;
-        this.panel.scrollTop = 0;
-        break;
-      }
+      case 'chronicle':
+        this.openPaper(Number(item));
+        return;
       case 'report-owner':
         this.reportOwner = item ?? 'all';
         this.reportAt = null;
@@ -1292,6 +1285,12 @@ export class Hud {
           saveGame(this.city, saveKeyFor(this.challenge), true);
           location.reload();
           return;
+        }
+        if (this.view === 'report' && !this.challenge && !document.querySelector('.coach-bubble')) {
+          const day = this.sim.reports.at(-1)?.day;
+          if (day && day % 7 === 0 && day / 7 > (this.chronicleRead.get(this.pointKey(sim)) ?? 0)) {
+            this.openPaper(day / 7);
+          }
         }
         this.view = 'cafe';
         this.selectedPlace = null;
@@ -1488,7 +1487,9 @@ export class Hud {
       this.lastHtml = html;
       // Пересборка во время ввода названия (конец дня, событие) не должна выбивать из поля
       const typing = document.activeElement instanceof HTMLInputElement && document.activeElement.dataset.action === 'rename-input';
+      const expanded = [...this.panel.querySelectorAll('details.district-info[open], details.first-steps[open]')].map(el => el.className);
       this.panel.innerHTML = html;
+      for (const name of expanded) this.panel.querySelector('details.' + name)?.setAttribute('open', '');
       if (typing && this.renaming) this.focusRename();
       const viewKey = this.sim.bankrupt ? 'bankrupt' : `${this.sim.cafe.opened}:${this.view}:${this.selected?.id ?? ''}:${this.selectedPlace?.id ?? ''}`;
       if (viewKey !== this.lastView) this.panel.scrollTop = 0;
@@ -1871,23 +1872,26 @@ export class Hud {
         ? `<aside class="neighbor-note">${namedIcon('reg-' + note.id, 'neighbor-face')}<div><b>${note.name}</b>
           <div>${bindShort(escapeHtml(note.line))}</div></div></aside>`
         : '';
-      body = greeting + this.firstStepsCard() + this.openingMemory() + this.holidayNote() + this.chronicleCard() + tr`
+      body = greeting + this.firstStepsCard() + this.openingMemory() + this.holidayNote() + `
       ${this.cashWarning()}
       ${this.eventBanner()}
       ${this.insightBlock()}
       <div class="kpis">
-        <div><small>Гостей сегодня</small><b data-live="guests"></b></div>
-        <div><small>Выручка</small><b data-live="revenue"></b></div>
-        <div><small>Внутри сейчас</small><b data-live="queue"></b></div>
+        <div><small>${L('Гостей сегодня')}</small><b data-live="guests"></b></div>
+        <div><small>${L('Выручка')}</small><b data-live="revenue"></b></div>
+        <div><small>${L('Внутри сейчас')}</small><b data-live="queue"></b></div>
       </div>
       <p class="hint-line" data-live="stock-warn"></p>
+      ${this.chronicleCard()}
+      <details class="district-info"><summary>${L('Район и конкуренты')}</summary>
       ${this.sim.rivals.map((r, i) => this.rivalCard(r, i)).join('')}
       ${this.slotLine()}
       ${this.moveLine()}
       ${this.civicBlock()}
+      ${this.orgsBlock()}
+      </details>
       ${this.contractLine()}
       ${this.leaseLine()}
-      ${this.orgsBlock()}
       ${this.laterLine()}
       ${this.bakeryBlock()}
       ${this.otherPoints()}
@@ -2654,14 +2658,29 @@ export class Hud {
     });
   }
 
-  private chronicleBlock(week: number): string {
+  private openPaper(week: number): void {
     const c = this.chronicleOf(week);
-    if (!c) return '';
-    const stories = c.stories.map((st) => `<li><span>${st.icon}</span><div><b>${st.title}</b><small>${st.text}</small></div></li>`).join('');
-    return tr`<div class="chronicle"><div class="chronicle-head"><b>${c.title}</b><small>неделя ${c.week}</small></div><ul>${stories}</ul></div>`;
+    if (!c || document.querySelector('dialog.paper')) return;
+    const key = this.pointKey(this.sim);
+    this.chronicleRead.set(key, Math.max(week, this.chronicleRead.get(key) ?? 0));
+    const paper = document.createElement('dialog');
+    paper.className = 'paper';
+    paper.setAttribute('aria-labelledby', 'paper-title');
+    paper.innerHTML = `<form method="dialog"><button class="secondary">${L('Свернуть')}</button></form>
+      <div class="edition">№ ${c.week} · ${escapeHtml(this.sim.cafe.title)}</div>
+      <h1 id="paper-title">${escapeHtml(c.title)}</h1>
+      <section>${c.stories.map(st => `<article><h2>${escapeHtml(st.title)}</h2><p>${escapeHtml(st.text)}</p></article>`).join('')}</section>`;
+    const speed = this.speed;
+    this.setSpeed(0);
+    paper.addEventListener('close', () => {
+      paper.remove();
+      this.setSpeed(speed);
+      this.panel.querySelector<HTMLButtonElement>('[data-action=chronicle]')?.focus({ preventScroll: true });
+    }, { once: true });
+    document.body.append(paper);
+    paper.showModal();
   }
 
-  /** Первые два дня новой недели на обзоре — свежий выпуск хроники, пока не прочитан */
   private openingMemory(residentId?: number): string {
     const story = this.sim.cafe.openingStory;
     if (!story) return '';
@@ -2677,16 +2696,9 @@ export class Hud {
       ${L('День')} ${story.day} · ${L('Выручка')} ${money(result.revenue)} · ${L('Итог дня')} ${money(result.profit)}${note}</details>`;
   }
 
-  private chronicleCard(): string {
-    const last = this.sim.reports.at(-1);
-    if (!last) return '';
-    const week = periodOf('week', last.day).index - (last.day % 7 === 0 ? 0 : 1);
-    if (week < 1 || week <= this.chronicleRead || this.sim.today - week * 7 > 2) return '';
-    const c = this.chronicleOf(week);
-    if (!c) return '';
-    return tr`<div class="chronicle teaser"><div class="chronicle-head"><b>📰 ${c.title}</b><small>вышел свежий номер</small></div>
-        <p>${c.stories[0].icon} ${c.stories[0].title}</p>
-        <button class="secondary small" data-action="chronicle" data-item="${week}">Читать</button></div>`;
+  private chronicleCard(week = Math.floor((this.sim.reports.at(-1)?.day ?? 0) / 7)): string {
+    if (week < 1 || !this.chronicleOf(week)) return '';
+    return `<button class="paper-link secondary" data-action="chronicle" data-item="${week}">📰 ${L('Газета района')} · № ${week}</button>`;
   }
 
   /** 31 декабря и 1 января — особые дни: подсказка на обзоре */
@@ -3603,7 +3615,7 @@ export class Hud {
       ${this.resultBlock(p.kind === 'week' ? L('Итог недели') : L('Итог месяца'), s.profit, compareLine(s, prev))}
       ${kpis}
       ${notes.length ? tr`<h4>Главное</h4><ul class="observations">${notes.slice(0, 2).map((n) => `<li>${n}</li>`).join('')}</ul>` : ''}
-      ${p.kind === 'week' ? this.chronicleBlock(p.index) : ''}
+      ${p.kind === 'week' ? this.chronicleCard(p.index) : ''}
       <h3 class="report-section">Посетители</h3>
       <h4>Гости: от желания до покупки</h4><ul class="funnel">${funnelHtml}</ul>
       ${reasonsHtml ? tr`<h4>Почему не зашли</h4><ul class="reason-bars">${reasonsHtml}</ul>` : ''}

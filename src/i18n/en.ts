@@ -1,5 +1,17 @@
 // Английский перевод: ключ — русский текст из кода (src/sim/i18n.ts). Собран scripts/i18n/build.mjs
 export const EN: Record<string, string> = {
+ "Район и конкуренты": "District and competitors",
+ "Маленькое дело. Живая улица.": "A small business. A living street.",
+ "Обучение с начала": "Replay the tutorial",
+ "Размер кнопок и текста": "Button and text size",
+ "Дождь, снег и облака над картой": "Rain, snow and clouds over the map",
+ "Гостей сегодня": "Guests today",
+ "Внутри сейчас": "Inside now",
+ "Друзья": "Friends",
+ "Друзья, испытания и поддержка": "Friends, challenges and support",
+ "Газета района": "District newspaper",
+ "Звук": "Sound",
+ "Экран": "Display",
  "Карта и звук": "Map and sound",
  "Вчера о вас узнали от знакомых. Вот так, за чашкой чая, и расходятся новости!": "Word got around yesterday. A cup of tea and a bit of news go so well together!",
  "Вчера из-за очереди ушли гости. У нас между парами десять минут, а кофе хочется горячим!": "Some people skipped the queue yesterday. Ten minutes between classes, and I still want my coffee hot!",
