@@ -21,6 +21,12 @@ for (const [lang,width,height] of [['ru',390,844],['en',320,640]]) {
     await expect(el('.district-info')).toHaveAttribute('open','');
     await snap('overview');
     await el('#menu-btn').tap();
+    const centered = async locator => {
+      const box = await locator.boundingBox();
+      expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(1);
+      expect(Math.abs(box.y + box.height / 2 - height / 2)).toBeLessThan(1);
+    };
+    await centered(el('.main-menu'));
     await snap('menu');
     await el('.menu-screen summary').tap();
     await el('[data-menu=neighbors][data-value=off]').tap();
@@ -35,6 +41,10 @@ for (const [lang,width,height] of [['ru',390,844],['en',320,640]]) {
     await expect(paper).toBeVisible();
     await expect(paper.locator('article').first()).toBeVisible();
     expect(await paper.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
+    await centered(paper);
+    await expect(paper.locator('.paper-clip')).toHaveCount(2);
+    await expect.poll(() => paper.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    expect(await paper.locator('.paper-page').evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
     await snap('paper');
     await paper.locator('button').tap();
     await expect(paper).toHaveCount(0);

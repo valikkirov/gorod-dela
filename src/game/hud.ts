@@ -2666,10 +2666,14 @@ export class Hud {
     const paper = document.createElement('dialog');
     paper.className = 'paper';
     paper.setAttribute('aria-labelledby', 'paper-title');
-    paper.innerHTML = `<form method="dialog"><button class="secondary">${L('Свернуть')}</button></form>
+    paper.innerHTML = `<i class="paper-clip" aria-hidden="true"></i><i class="paper-clip" aria-hidden="true"></i>
+      <div class="paper-page"><form method="dialog">
       <div class="edition">№ ${c.week} · ${escapeHtml(this.sim.cafe.title)}</div>
+      <button class="secondary">${L('Свернуть')}</button></form>
       <h1 id="paper-title">${escapeHtml(c.title)}</h1>
-      <section>${c.stories.map(st => `<article><h2>${escapeHtml(st.title)}</h2><p>${escapeHtml(st.text)}</p></article>`).join('')}</section>`;
+      <section>${c.stories.map((st, i) => `<article>
+        ${i === 0 ? `<img src="${PREMISES_PIC[this.sim.cafe.premisesId]}" alt="">` : ''}
+        <h2>${escapeHtml(st.title)}</h2><p>${escapeHtml(st.text)}</p></article>`).join('')}</section></div>`;
     const speed = this.speed;
     this.setSpeed(0);
     paper.addEventListener('close', () => {
