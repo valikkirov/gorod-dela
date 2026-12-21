@@ -284,3 +284,22 @@ test('VK QA · diagnostic survives a failed write and reload without clipboard a
   expect(await report.evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd))).toBe(original);
   expect(await phone.pageErrors()).toEqual([]);
 });
+
+test('VK QA · mobile toolbar survives rotation under the QA banner', async ({ context }) => {
+  const phone = await device(context, new Map());
+  await phone.locator('[data-menu=play]').tap();
+  await phone.locator('[data-c=skip]').tap();
+  const toggle = phone.locator('#map-tools');
+  await toggle.tap();
+  await expect(phone.locator('#topbar #zoom')).toBeVisible();
+  await phone.setViewportSize({ width: 932, height: 430 });
+  await expect(phone.locator('#game #zoom')).toBeVisible();
+  await expect(phone.locator('#menu-top')).toBeVisible();
+  await phone.setViewportSize({ width: 430, height: 932 });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect((await phone.locator('#topbar').boundingBox()).y).toBeGreaterThanOrEqual(22);
+  await phone.locator('[data-role=pause]').tap();
+  await phone.locator('#menu-btn').tap();
+  await expect(phone.locator('[data-menu=play]')).toBeVisible();
+  expect(await phone.pageErrors()).toEqual([]);
+});
