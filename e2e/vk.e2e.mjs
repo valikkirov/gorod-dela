@@ -264,7 +264,8 @@ test('VK QA · offline device cannot refill an empty reset before the first save
 test('VK QA · diagnostic survives a failed write and reload without clipboard access', async ({ context }) => {
   const fault = { write: true };
   const phone = await device(context, new Map(), fault);
-  await sync(phone).tap();
+  // Trigger the write via the lifecycle hook so autosave cannot replace the button mid-tap.
+  await phone.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   await status(phone, 'ошибка');
   const report = phone.getByLabel('Отчёт VK QA');
   await expect(report).toHaveValue(/Запись · Ошибка клиента VK/);
