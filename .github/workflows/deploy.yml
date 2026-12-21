@@ -47,13 +47,14 @@ jobs:
           node-version: 22
           cache: npm
 
+      - run: python3 scripts/test-publish-static.py
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       # Сборка для ВКонтакте (VK Bridge, без внешних ссылок) — в папку /vk/: её адрес стоит в настройках приложения ВК
       - run: npx vite build --mode vk --outDir dist/vk
 
       # Яндекс. Файлы в assets/ с хешем в имени — кешируем надолго; index.html и прочее — без кеша.
-      # --delete убирает старые сборки (папку превью не трогаем).
+      # Сначала ресурсы обеих сборок, затем HTML. Старые ресурсы остаются доступны.
       - name: Выкладка в Яндекс
         id: yandex
         continue-on-error: true
@@ -63,11 +64,7 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.YC_SECRET_ACCESS_KEY }}
           ENDPOINT: https://storage.yandexcloud.net
         run: |
-          aws s3 sync dist/assets "s3://$BUCKET/assets" --endpoint-url "$ENDPOINT" \
-            --cache-control "public, max-age=31536000, immutable"
-          aws s3 sync dist "s3://$BUCKET" --endpoint-url "$ENDPOINT" \
-            --cache-control "no-cache" --exclude "assets/*" --exclude "preview/*" --delete
-          aws s3 sync dist/assets "s3://$BUCKET/assets" --endpoint-url "$ENDPOINT" --delete
+          bash scripts/publish-static.sh
           echo "Яндекс → https://$BUCKET.website.yandexcloud.net" >> "$GITHUB_STEP_SUMMARY"
 
       # Selectel (основной адрес www.gorod-dela.ru). Выкладывается, даже если Яндекс упал.
@@ -84,18 +81,7 @@ jobs:
           # Selectel подписан корнем GlobalSign R6: его нет во встроенном списке aws cli, но есть в системном
           AWS_CA_BUNDLE: /etc/ssl/certs/ca-certificates.crt
         run: |
-          run() {
-            if ! out=$("$@" 2>&1); then
-              echo "$out"
-              echo "::error title=Selectel::$(echo "$out" | tail -n 3 | tr '\n' ' ')"
-              exit 1
-            fi
-          }
-          run aws s3 sync dist/assets "s3://$BUCKET/assets" --endpoint-url "$ENDPOINT" \
-            --cache-control "public, max-age=31536000, immutable"
-          run aws s3 sync dist "s3://$BUCKET" --endpoint-url "$ENDPOINT" \
-            --cache-control "no-cache" --exclude "assets/*" --exclude "preview/*" --delete
-          run aws s3 sync dist/assets "s3://$BUCKET/assets" --endpoint-url "$ENDPOINT" --delete
+          bash scripts/publish-static.sh
           echo "Selectel → бакет $BUCKET выложен" >> "$GITHUB_STEP_SUMMARY"
 
       # Запуск красный, если не удалась хоть одна выкладка
