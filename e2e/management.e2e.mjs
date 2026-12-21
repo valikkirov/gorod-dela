@@ -1,0 +1,50 @@
+import { test, expect } from '@playwright/test';
+
+test.use({ hasTouch: true });
+for (const [lang,width,height] of [['ru',390,844],['en',320,640]]) {
+  test('management and weekly edition · '+lang, async ({page,baseURL}) => {
+    await page.route('**/*', r => new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort());
+    await page.setViewportSize({width,height});
+    const snap = async name => test.info().attach(name, {body:await page.screenshot({path:test.info().outputPath(name+'.png')}),contentType:'image/png'});
+    await page.goto('/?seed=42&season=ny&lang='+lang);
+    const el = s => page.locator(s);
+    await el('[data-role=pause]').tap();
+    await page.evaluate(()=>{window.sim.openCafe('cafe');window.city.advance(100)});
+    await expect(el('.biz-name')).toBeVisible();
+    await expect(el('.only-peek')).toBeInViewport({ratio:0.99});
+    await snap('peek');
+    await el('[data-action=expand]').tap();
+    await el('.first-steps summary').tap();
+    await expect(el('.first-steps li').first()).toBeVisible();
+    await el('.first-steps summary').tap();
+    await el('.district-info summary').tap();
+    await expect(el('.district-info')).toHaveAttribute('open','');
+    await snap('overview');
+    await el('#menu-btn').tap();
+    await snap('menu');
+    await el('.menu-screen summary').tap();
+    await el('[data-menu=neighbors][data-value=off]').tap();
+    await expect(el('.menu-screen')).toHaveAttribute('open','');
+    await el('[data-menu=play]').tap();
+    await page.evaluate(()=>window.city.advance(7*1440));
+    const back = el('#panel [data-action=back]').first();
+    await expect(el('[data-action=chronicle]').or(back).first()).toBeAttached();
+    if (!await back.count()) await el('[data-action=report]').tap();
+    await back.tap();
+    const paper = el('dialog.paper');
+    await expect(paper).toBeVisible();
+    await expect(paper.locator('article').first()).toBeVisible();
+    expect(await paper.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
+    await snap('paper');
+    await paper.locator('button').tap();
+    await expect(paper).toHaveCount(0);
+    await el('[data-action=chronicle]').tap();
+    await expect(paper).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(paper).toHaveCount(0);
+    await el('[data-action=report]').tap();
+    await back.tap();
+    await expect(paper).toHaveCount(0);
+    expect(await page.pageErrors()).toEqual([]);
+  });
+}

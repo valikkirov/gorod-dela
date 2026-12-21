@@ -48,7 +48,7 @@ export class Drawer {
       const stops: [DrawerSize, number][] = [
         ['peek', peek],
         ['half', parent * 0.52],
-        ['full', parent - 64],
+        ['full', parent - (parseFloat(getComputedStyle(this.el.parentElement!).getPropertyValue('--bar-end')) || 64)],
       ];
       stops.sort((a, b) => Math.abs(a[1] - h) - Math.abs(b[1] - h));
       this.set(stops[0][0]);

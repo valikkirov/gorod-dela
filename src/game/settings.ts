@@ -11,9 +11,10 @@ interface Settings {
   ui: UiScale;
   /** Дождь, снег, листья и облака над картой */
   weatherFx: boolean;
+  neighborNotes: boolean;
 }
 
-let state: Settings = { ui: 'auto', weatherFx: true };
+let state: Settings = { ui: 'auto', weatherFx: true, neighborNotes: true };
 try {
   state = { ...state, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>) };
 } catch {
@@ -29,6 +30,11 @@ function store(): void {
 }
 
 export const settings = {
+  get neighborNotes(): boolean { return state.neighborNotes; },
+  setNeighborNotes(on: boolean): void {
+    state.neighborNotes = on;
+    store();
+  },
   get ui(): UiScale {
     return state.ui;
   },

@@ -9,6 +9,7 @@ import { FEEDBACK_URL } from './feedback';
 import { goal } from './metrika';
 
 import { L, tr } from '../sim/i18n';
+import { SAVE_KEY, SAVE_NS } from './vkQa';
 export interface Challenge {
   id: number;
   seed: number;
@@ -20,13 +21,13 @@ export interface Challenge {
 export const CHALLENGE: Challenge = { id: 2, seed: 20261015, days: 14, title: L('Испытание недели №2') };
 
 /** Превью веток лежат в папке preview/ того же сайта: их игры хранятся отдельно и не трогают настоящую */
-export const SAVE_NS = typeof location !== 'undefined' && location.pathname.includes('/preview/') ? 'gorod-dela:preview' : 'gorod-dela';
+// Основной ключ, метки времени и облако обязаны использовать один namespace.
 const RESULT_KEY = `${SAVE_NS}:challenge-${CHALLENGE.id}-result`;
 
 export const isChallenge = (): boolean => new URLSearchParams(location.search).has('challenge');
 export const challengeUrl = (): string => `${location.pathname}?challenge`;
 export const saveKeyFor = (challenge: boolean): string =>
-  challenge ? `${SAVE_NS}:challenge-${CHALLENGE.id}` : `${SAVE_NS}:save`;
+  challenge ? `${SAVE_NS}:challenge-${CHALLENGE.id}` : SAVE_KEY;
 
 export interface ChallengeResult {
   cash: number;

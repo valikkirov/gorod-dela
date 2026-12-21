@@ -1,10 +1,11 @@
 import { City, type CitySave } from '../sim/city';
 import type { SaveData } from '../sim/simulation';
 import { clearCloud, IS_PORTAL, savedLocally, takeCloudSave } from './platform';
+import { SAVE_KEY } from './vkQa';
 
 import { L } from '../sim/i18n';
 // Сохранение в браузере игрока. Каждый браузер и устройство — своя игра.
-const KEY = `${location.pathname.includes('/preview/') ? 'gorod-dela:preview' : 'gorod-dela'}:save`;
+export const KEY = SAVE_KEY;
 // Испытание недели хранится под своим ключом — обычная игра не затирается
 
 export function loadGame(key = KEY): City | null {
@@ -29,13 +30,16 @@ export function saveGame(city: City, key = KEY, urgent = false): void {
   }
 }
 
-export function clearSave(key = KEY): void {
-  if (key === KEY) clearCloud();
+export async function clearSave(key = KEY): Promise<boolean> {
+  if (key === KEY && !(await clearCloud())) return false;
   try {
     localStorage.removeItem(key);
+    if (localStorage.getItem(key) !== null) return false;
   } catch {
-    /* нечего чистить */
+    return false;
   }
+  window.dispatchEvent(new Event('gorod-dela:reset'));
+  return true;
 }
 
 /** Просим браузер не стирать данные сайта сам (Safari через неделю без визитов, Chrome при нехватке места).
@@ -48,7 +52,7 @@ function keepData(city: City): void {
 }
 
 /** Автосохранение: каждые 5 секунд и когда вкладку сворачивают или закрывают */
-export function autosave(city: City, key = KEY): void {
+export function autosave(city: City, key = KEY): () => void {
   let stopped = false;
   const save = (urgent = false) => {
     if (stopped) return;
@@ -64,6 +68,7 @@ export function autosave(city: City, key = KEY): void {
   window.addEventListener('gorod-dela:reset', () => {
     stopped = true;
   });
+  return () => save(true);
 }
 
 // ——— Перенос игры файлом: на другое устройство или на новый адрес игры ———
