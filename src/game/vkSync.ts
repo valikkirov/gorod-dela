@@ -2,7 +2,7 @@ import { formatMoney } from '../sim/economy';
 import { City } from '../sim/city';
 import { dayNumber, formatClock } from '../sim/clock';
 import { vkProgress } from './vkProgress';
-import { VkResetAwaitingSave, keepVkLocal, lastVkSync, vkDelayed, VK_CONFLICT_KEY, readVkConflict, uploadVkSnapshot, vkStatus } from './platform';
+import { retryVkSnapshot, vkRetryNote, VkResetAwaitingSave, keepVkLocal, lastVkSync, vkDelayed, VK_CONFLICT_KEY, readVkConflict, uploadVkSnapshot, vkStatus } from './platform';
 import { appendVkDiagnostics, recordVkFailure } from './vkDiagnostics';
 import { IS_VK_QA, SAVE_KEY, STORAGE_NS } from './vkQa';
 import { canWriteVkCloud } from './vkCloudSafety';
@@ -63,12 +63,15 @@ export function vkSyncMenu(city: City, open: () => void) {
     note.textContent = message || (conflict
       ? 'Облако изменилось. Автозапись в него остановлена. Можно продолжить только на этом устройстве.'
       : canWriteVkCloud(vkStatus()) ? 'Сохрани игру перед сменой устройства.' : 'Облако недоступно. Проверь связь и открой игру заново.');
+    const retry = vkRetryNote();
+    if (retry && !busy && !message) note.textContent = retry + ' Повтори попытку перед сменой устройства.';
     const button = document.createElement('button');
     button.className = 'secondary';
-    button.disabled = busy || (!conflict && (!canWriteVkCloud(vkStatus()) || Date.now() < nextSave));
-    button.textContent = conflict ? preview ? 'Загрузить и перезапустить' : 'Проверить облачную копию' : 'Сохранить в облако';
+    button.disabled = busy || (!retry && !conflict && (!canWriteVkCloud(vkStatus()) || Date.now() < nextSave));
+    if (button.disabled) button.style.opacity = '0.55';
+    button.textContent = busy ? 'Проверяем…' : retry ? 'Повторить сохранение' : conflict ? preview ? 'Загрузить и перезапустить' : 'Проверить облачную копию' : 'Сохранить в облако';
     button.onclick = () => void act();
-    if (vkDelayed() && !busy && !conflict) note.textContent = 'Запись отложена. Перед сменой устройства дождись подтверждения.';
+    if (!retry && vkDelayed() && !busy && !conflict) note.textContent = 'Запись отложена. Перед сменой устройства дождись подтверждения.';
     // Обновление статуса не должно закрывать отчёт или сбрасывать выделение.
     let controls = box;
     if (IS_VK_QA) {
@@ -108,7 +111,7 @@ export function vkSyncMenu(city: City, open: () => void) {
   async function act(keepLocal = false) {
     if (busy) return;
     const conflict = vkStatus() === 'conflict';
-    if (!conflict && Date.now() < nextSave) return;
+    if (!vkRetryNote() && !conflict && Date.now() < nextSave) return;
     busy = true;
     message = conflict ? 'Проверяем копию…' : 'Сохраняем и проверяем запись…';
     refresh();
@@ -138,7 +141,8 @@ export function vkSyncMenu(city: City, open: () => void) {
         try { localStorage.setItem(SAVE_KEY, json); } catch { /* облако доступно и без localStorage */ }
         const day = city.main.today;
         const time = formatClock(city.main.time) + ' · ' + snapshotCash(city.main.cash);
-        if (await timed(uploadVkSnapshot(json, day))) {
+        const save = vkRetryNote() ? retryVkSnapshot : uploadVkSnapshot;
+        if (await timed(save(json, day))) {
           message = 'Запись проверена · день ' + day + ', ' + time;
           nextSave = Date.now() + 15000;
           setTimeout(refresh, 15050);

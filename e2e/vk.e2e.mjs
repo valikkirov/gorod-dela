@@ -177,7 +177,11 @@ test('VK QA · acknowledged but missing header fails readback', async ({ context
   expect(cloud.has('gdqa_0')).toBe(true);
   expect(cloud.has('gdqa_n')).toBe(false);
   await expect(phone.getByLabel('Отчёт VK QA')).toHaveValue(/Проверка записи · Неполный заголовок/);
-  await expect(sync(phone)).toBeDisabled();
+  await expect(sync(phone)).toHaveText('Повторить сохранение');
+  const before = new Map(cloud);
+  await sync(phone).tap();
+  await expect(sync(phone)).toBeEnabled();
+  expect(cloud).toEqual(before);
   expect(await phone.evaluate(k => JSON.parse(localStorage.getItem(k)).main.cash, key)).toBe(350000);
 });
 
@@ -304,3 +308,24 @@ test('VK QA · mobile toolbar survives rotation under the QA banner', async ({ c
   await expect(phone.locator('[data-menu=play]')).toBeVisible();
   expect(await phone.pageErrors()).toEqual([]);
 });
+
+for (const changed of [false, true]) {
+  test('VK QA · manual retry after failure, remote changed=' + changed, async ({ context }) => {
+    const cloud = new Map();
+    const fault = { write: true };
+    const phone = await device(context, cloud, fault);
+    await phone.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await status(phone, 'ошибка');
+    fault.write = false;
+    if (changed) {
+      cloud.set('gdqa_at', String(Date.now()));
+      cloud.set('gdqa_day', '0');
+      cloud.set('gdqa_n', '0');
+    }
+    const before = new Map(cloud);
+    await phone.getByRole('button', { name: 'Повторить сохранение' }).tap();
+    await status(phone, changed ? 'конфликт' : 'запись проверена');
+    if (changed) expect(cloud).toEqual(before);
+    else expect(cloud.get('gdqa_day')).toBe('1');
+  });
+}
