@@ -18,6 +18,7 @@ export const UNLOCK = {
 } as const;
 
 export interface CitySave {
+  runId?: string;
   city: 1;
   main: SaveData;
   branch: SaveData | null;
@@ -40,6 +41,8 @@ export interface UnlockProgress {
 }
 
 export class City {
+  /** Метка партии назначается площадкой вне симуляции. У старых городов её нет. */
+  runId?: string;
   private carry = 0;
   /** Квартал открыт — флаг не сбрасывается, даже если прибыль потом упала */
   unlocked = false;
@@ -190,6 +193,7 @@ export class City {
   serialize(): CitySave {
     return {
       city: 1,
+      ...(this.runId ? { runId: this.runId } : {}),
       main: this.main.serialize(),
       branch: this.branch?.serialize() ?? null,
       unlocked: this.unlocked,
@@ -209,6 +213,7 @@ export class City {
     if (!main) return null;
     const branch = d.branch && d.branch.version === SAVE_VERSION ? Simulation.restore(d.branch) : null;
     const city = new City(main, branch);
+    city.runId = d.runId;
     city.unlocked = d.unlocked || branch !== null;
     city.carry = d.carry ?? 0;
     for (const e of d.extras ?? []) {

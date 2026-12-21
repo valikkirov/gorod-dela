@@ -14,8 +14,10 @@ import { Hud } from './game/hud';
 import { StreetScene, type SceneHooks } from './game/StreetScene';
 import { SkyScene } from './game/sky';
 import { autosave, loadGame } from './game/save';
-import { coachDone, coachSignal, resetCoach, startCoach } from './game/coach';
-import { initMenu, onMenuClosed } from './game/mainMenu';
+import { coachDone, coachSale, coachSignal, resetCoach, startCoach } from './game/coach';
+import { effectiveGameSpeed, type CoachPace } from './game/coachPace';
+import { vkSyncMenu } from './game/vkSync';
+import { initMenu, openMenu, onMenuClosed } from './game/mainMenu';
 import { switchLang } from './game/lang';
 import { Simulation } from './sim/simulation';
 import { City } from './sim/city';
@@ -25,11 +27,16 @@ import { initTelegram } from './game/telegram';
 import { CHALLENGE, isChallenge, saveKeyFor } from './game/challenge';
 import { Drawer, isWide } from './game/drawer';
 import { sound } from './game/sound';
+import { initMobileControls } from './game/mobileControls';
 import { initSoundPanel } from './game/soundPanel';
 import logoRu from './game/art/logo-ru.webp';
 import logoEn from './game/art/logo-en.webp';
 import { getLang } from './sim/i18n';
-import { gameReady, initPlatform, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying } from './game/platform';
+import { gameReady, initPlatform, newVkRunId, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying } from './game/platform';
+import { IS_VK_QA } from './game/vkQa';
+
+// Маркер изолированной тестовой VK-сборки: её нельзя путать с действующей игрой.
+if (IS_VK_QA) document.documentElement.classList.add('vk-qa');
 
 // Метрика — на сайте и на российских площадках (Яндекс Игры сами советуют её ставить в код игры).
 // На CrazyGames без неё: там игроки из ЕС, а окна согласия на сбор данных у нас нет
@@ -61,9 +68,10 @@ const params = new URLSearchParams(location.search);
 // ?seed=N — новый город с этим seed (без загрузки сохранения); ?challenge — испытание недели
 const challenge = isChallenge();
 const saveKey = saveKeyFor(challenge);
-const city =
-  (params.has('seed') ? null : loadGame(saveKey)) ??
+const restored = params.has('seed') ? null : loadGame(saveKey);
+const city = restored ??
   new City(new Simulation(challenge ? CHALLENGE.seed : Number(params.get('seed') ?? 1)));
+if (PLATFORM === 'vk' && !restored && !challenge && !params.has('seed')) city.runId = newVkRunId();
 // Новогодний сезон — по календарю игрока; ?season=ny|eve|newyear|off — посмотреть без ожидания
 {
   const now = new Date();
@@ -77,7 +85,7 @@ const city =
 }
 // ?delovoy — сразу открыть деловой квартал (для проверки)
 if (params.has('delovoy')) city.openDistrict();
-autosave(city, saveKey);
+const saveOnPause = autosave(city, saveKey);
 // Город — одна карта: Кленовая (главная сцена) и, когда откроется, деловой квартал восточнее,
 // за общей железной дорогой (своя сцена поверх, камера общая)
 const scene = new StreetScene();
@@ -87,6 +95,8 @@ const drawer = new Drawer((css) => scene.setCovered(css));
 /** Сцена района, где точка из панели */
 const sceneOf = (sim: Simulation): StreetScene => (neighbor && sim.district === neighborSim()?.district ? neighbor : scene);
 const neighborSim = (): Simulation | null => city.branch;
+let coachPace: CoachPace = 'play';
+let platformPaused = false;
 const hud = new Hud(
   city,
   () => {
@@ -142,7 +152,8 @@ const hooksFor = (sim: Simulation, host?: StreetScene): SceneHooks => ({
     const point = city.point(district);
     if (point && hud.current.district !== district) hud.show(point);
   },
-  getSpeed: () => hud.speed,
+  lessonWalker: () => sim === city.main && coachPace === 'inspect' ? hud.lessonResidentId : undefined,
+  getSpeed: () => effectiveGameSpeed(hud.speed, coachPace, platformPaused),
   onSelect: (r) => {
     // Снятие выбора (крестик, «К управлению кафе») приходит от обеих сцен — панель не переключаем
     if (r) focus(sim);
@@ -161,6 +172,10 @@ const hooksFor = (sim: Simulation, host?: StreetScene): SceneHooks => ({
     // Квартал открылся — он появляется на той же карте, за насыпью
     if (city.branch && !neighbor) addNeighbor(city.branch);
     hud.frame();
+  },
+  onSale: (sale) => {
+    // Не повторяем первый успех на другой точке: в обучении важна первая покупка стартового бизнеса.
+    if (sim === city.main) coachSale(sale);
   },
   onDayEnd: () => {
     hud.onDayEnd();
@@ -224,11 +239,17 @@ hud.onLookAt = (district, id) => {
 };
 
 // ——— Площадка: «игра загружена», геймплей идёт или стоит, пауза по просьбе площадки ———
-let platformPaused = false;
 // CrazyGames просит не останавливать геймплей, когда игрок просто ушёл с вкладки
 const syncPlaying = () =>
-  setPlaying(hud.speed > 0 && (PLATFORM === 'crazygames' || !document.hidden) && !platformPaused);
-hud.onSpeedChange = syncPlaying;
+  setPlaying(effectiveGameSpeed(hud.speed, coachPace, platformPaused) > 0 && (PLATFORM === 'crazygames' || !document.hidden));
+let startingGame = true;
+let previousSpeed = hud.speed;
+hud.onSpeedChange = () => {
+  syncPlaying();
+  const paused = previousSpeed > 0 && hud.speed === 0;
+  previousSpeed = hud.speed;
+  if (paused && PLATFORM === 'vk' && !challenge && !params.has('seed') && !startingGame) saveOnPause();
+};
 document.addEventListener('visibilitychange', syncPlaying);
 let resumeSpeed = 1;
 onPlatformPause(
@@ -256,18 +277,61 @@ if (IS_PORTAL) {
 }
 
 // Главное меню: кнопка ☰ над картой; на площадках (ВКонтакте требует стартовое меню) — сразу при запуске
-const coachCtx = { city, speed: () => hud.speed, openDrawer: () => drawer.open(), collapseDrawer: () => drawer.collapse() };
+const coachCtx = {
+  city,
+  speed: () => hud.speed,
+  run: (speed: number) => hud.setSpeed(speed),
+  want: () => hud.lessonWant,
+  tab: (tab: import('./game/lessonAdvice').Destination) => {
+    hud.lessonTab(tab === 'map' ? 'overview' : tab);
+    if (tab === 'map') drawer.collapse();
+  },
+  openDrawer: () => drawer.open(),
+  collapseDrawer: () => drawer.collapse(),
+  residentId: () => hud.lessonResidentId,
+  showResident: (id?: number) => {
+    const people = city.main.residents;
+    const person = id === undefined ? people.find(r => r.walking) ?? people[0] : people.find(r => r.id === id);
+    if (person) {
+      hud.show(city.main);
+      hud.select(person);
+      drawer.open();
+      coachSignal('resident');
+    }
+  },
+  showStock: () => hud.showStockLesson(),
+  showOverview: () => hud.show(city.main),
+  showReport: () => {
+    // Финальная подсказка гарантированно показывает отчёт первой точки.
+    if (hud.current !== city.main) hud.show(city.main);
+    hud.showLastReport();
+  },
+  setPace: (pace: CoachPace) => {
+    coachPace = pace;
+    document.querySelectorAll<HTMLButtonElement>('#speeds [data-role]').forEach(button => {
+      button.disabled = pace === 'inspect';
+    });
+    document.documentElement.classList.toggle('coach-time-paused', pace === 'inspect');
+    // «Промотать до утра» обходит обычный тик симуляции: не даём его вызвать
+    // во время чтения карточки, выбора бизнеса или настройки цены.
+    document.querySelectorAll<HTMLButtonElement>('#speeds .skip').forEach((button) => {
+      button.disabled = pace === 'inspect';
+    });
+    syncPlaying();
+  },
+};
 initMenu(
   {
+    sync: PLATFORM === 'vk' && !challenge && !params.has('seed') ? vkSyncMenu(city, openMenu) : undefined,
     started: () => city.main.cafe.opened || city.main.today > 1,
     pause: () => {
       const was = hud.speed;
       hud.setSpeed(0);
-      return () => hud.setSpeed(was || 1);
+      return () => hud.setSpeed(was);
     },
     replayTutorial: () => {
       resetCoach();
-      startCoach(coachCtx);
+      startCoach(coachCtx, { replay: true });
     },
     extra: () => hud.menuBlock(),
     action: (ev) => hud.menuAction(ev),
@@ -275,14 +339,16 @@ initMenu(
   },
   IS_PORTAL && !params.has('seed'),
 );
+startingGame = false;
 // Первый запуск — обучение прямо в игре: подсказка ведёт по шагам (с ?seed — для отладки — не показываем)
-if (!params.has('seed') && !coachDone()) onMenuClosed(() => startCoach(coachCtx));
+if (!params.has('seed') && !coachDone()) onMenuClosed(() => { if (!coachDone() && !document.querySelector('.coach-bubble')) startCoach(coachCtx); });
 
 // Канвас подстраивается под место между верхней панелью и карточкой
 new ResizeObserver(() => game.scale.resize(Math.max(1, gameEl.clientWidth * DPR), Math.max(1, gameEl.clientHeight * DPR))).observe(gameEl);
 
 // Звук: кнопка над масштабом открывает настройки; щелчки по кнопкам интерфейса
 initSoundPanel();
+initMobileControls();
 const soundBtn = document.getElementById('sound')!;
 // Браузер разрешает звук только после жеста: включённый в прошлый раз звук стартует с первого нажатия
 window.addEventListener('pointerdown', () => sound.resumeIfEnabled(), { once: true, capture: true });

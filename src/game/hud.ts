@@ -60,7 +60,10 @@ import { clearSave, exportSave, importSave, saveGame } from './save';
 import { accountName, accountsOn, loginWithTelegram, logout, siteLoginOn } from './account';
 import { isTelegram } from './telegram';
 import { openFeedback } from './feedback';
-import { IS_PORTAL } from './platform';
+import { IS_PORTAL, PLATFORM } from './platform';
+import { settings } from './settings';
+import { neighborNote } from './neighbors';
+import { coachDone, resetCoach } from './coach';
 import { friendOpened, invitesOn, sendInvite } from './invite';
 import { FRIENDS } from '../sim/interior';
 
@@ -196,7 +199,7 @@ const fmtMinute = (m: number): string =>
 
 const money = formatMoney;
 
-const weatherShort = (w: Weather): string => `${WEATHER_ICON[w.kind]}${NB}${w.temp > 0 ? '+' : ''}${w.temp}°${w.wind === 2 ? tr` · 💨 ветрено` : ''}`;
+const weatherShort = (w: Weather): string => `${WEATHER_ICON[w.kind]}${NB}${w.temp > 0 ? '+' : ''}${w.temp}°${w.wind === 2 ? tr` · 💨 ветрено` : ''}`;
 
 const WANT_VISIT: Record<WantKind, string> = {
   coffee: tr`за кофе`,
@@ -367,7 +370,7 @@ export class Hud {
   /** Чей отчёт: 'all' — весь бизнес, иначе ключ точки «район:помещение» */
   private reportOwner = 'all';
   /** Последний прочитанный выпуск хроники (только в интерфейсе) */
-  private chronicleRead = 0;
+  private chronicleRead = new Map<string, number>();
   /** Сколько хочет взять в кредит — по источнику */
   private loanAmount: Partial<Record<LoanSource, number>> = {};
   /** Конструктор своего блюда: null — закрыт */
@@ -621,6 +624,26 @@ export class Hud {
     return this.sim;
   }
 
+  get lessonResidentId() { return this.selected?.id; }
+  get lessonWant() { return this.selected?.decision?.want; }
+
+  lessonTab(tab: CafeTab): void {
+    this.show(this.city.main);
+    if (tab === 'menu') this.openItem = this.sim.cafe.menu[0]?.id ?? null;
+    this.tab = tab;
+    this.panel.scrollTop = 0;
+    this.render(true);
+    this.onExpand();
+  }
+
+  showStockLesson(): void {
+    this.show(this.city.main);
+    this.tab = 'stock';
+    this.panel.scrollTop = 0;
+    this.render(true);
+    this.onExpand();
+  }
+
   show(sim: Simulation): void {
     this.sim = sim;
     this.selected = null;
@@ -640,7 +663,8 @@ export class Hud {
 
   select(r: Resident | null): void {
     this.selected = r;
-    if (r && this.sim.cafe.opened) this.sim.markStep('resident');
+    // Увидел жителя ещё до открытия бизнеса — это уже первый шаг игрока.
+    if (r && this.sim === this.city.main) this.sim.markStep('resident');
     if (r) this.selectedPlace = null;
     this.view = r ? 'resident' : 'cafe';
     this.render(true);
@@ -692,9 +716,22 @@ export class Hud {
     }
     const items = FIRST_STEPS.map((s) => {
       const ok = sim.steps[s.id] !== undefined;
-      return `<li class="${ok ? 'ok' : ''}"><span class="mark">${ok ? '✓' : ''}</span><div><b>${s.title}</b>${ok ? '' : `<small>${s.hint}</small>`}</div></li>`;
+      const stockLink = !ok && s.id === 'stock'
+        ? `<button class="small secondary" data-action="insight" data-item="stock">${L('Открыть склад')}</button>`
+        : '';
+      return `<li class="${ok ? 'ok' : ''}"><span class="mark">${ok ? '✓' : ''}</span><div><b>${s.title}</b>${ok ? '' : `<small>${s.hint}</small>`}${stockLink}</div></li>`;
     }).join('');
-    return `<div class="first-steps"><h4>${tr`Первые шаги · ${done} из ${FIRST_STEPS.length}`}</h4><ul>${items}</ul></div>`;
+    return `<details class="first-steps"><summary>${tr`Первые шаги · ${done} из ${FIRST_STEPS.length}`}</summary><ul>${items}</ul></details>`;
+  }
+
+  /** Финал обучения: открыть фактический отчёт, даже если игрок изучал карточку жителя. */
+  showLastReport(): void {
+    if (!this.sim.reports.length) return;
+    this.view = 'report';
+    this.reportPeriod = 'day';
+    this.reportAt = null;
+    this.reportOwner = this.pointKey(this.sim);
+    this.render(true);
   }
 
   onDayEnd(): void {
@@ -741,7 +778,7 @@ export class Hud {
     const dayText = !this.challenge ? tr`День ${day}` : day <= CHALLENGE.days ? tr`День ${day} из ${CHALLENGE.days}` : tr`День ${day} · итог записан`;
     // Месяц без значка: значок рядом — у погоды. В праздники — ёлка
     const season = this.sim.holiday ? `🎄\u00a0${this.sim.monthName}` : this.sim.monthName;
-    const clock = `<b>${WEEKDAY_SHORT[weekday(day)]} · ${formatClock(this.sim.time)}</b><small>${dayText} · ${season} · ${weatherShort(this.sim.weather)}</small>`;
+    const clock = `<b>${WEEKDAY_SHORT[weekday(day)]} · ${formatClock(this.sim.time)}</b><small>${dayText} · ${season} <span class="clock-weather">${weatherShort(this.sim.weather)}</span></small>`;
     setHtml(this.clock, clock);
     // Касса нейтральная: цветом только минус (UI 2.1, «касса не равна прибыли»)
     const cash = tr`<small>В кассе</small><b>${money(this.sim.cash)}</b>`;
@@ -1193,16 +1230,9 @@ export class Hud {
         this.hoursByDay = false;
         break;
       }
-      case 'chronicle': {
-        const week = Number(item);
-        this.chronicleRead = Math.max(this.chronicleRead, week);
-        this.reportOwner = this.pointKey(sim);
-        this.view = 'report';
-        this.reportPeriod = 'week';
-        this.reportAt = week;
-        this.panel.scrollTop = 0;
-        break;
-      }
+      case 'chronicle':
+        this.openPaper(Number(item));
+        return;
       case 'report-owner':
         this.reportOwner = item ?? 'all';
         this.reportAt = null;
@@ -1255,6 +1285,12 @@ export class Hud {
           saveGame(this.city, saveKeyFor(this.challenge), true);
           location.reload();
           return;
+        }
+        if (this.view === 'report' && !this.challenge && !document.querySelector('.coach-bubble')) {
+          const day = this.sim.reports.at(-1)?.day;
+          if (day && day % 7 === 0 && day / 7 > (this.chronicleRead.get(this.pointKey(sim)) ?? 0)) {
+            this.openPaper(day / 7);
+          }
         }
         this.view = 'cafe';
         this.selectedPlace = null;
@@ -1385,10 +1421,30 @@ export class Hud {
   }
 
   /** Новая игра: стереть сохранение и перезапустить */
-  restart(): void {
+  async restart(): Promise<void> {
+    if (document.querySelector('.restart-status')) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'restart-status';
+    dialog.setAttribute('aria-live', 'polite');
+    dialog.textContent = PLATFORM === 'vk' ? L('Ждём подтверждения ВКонтакте…') : L('Начинаем новую игру…');
+    const pending = (event: Event) => event.preventDefault();
+    dialog.addEventListener('cancel', pending);
+    document.body.append(dialog);
+    dialog.showModal();
+    if (!(await clearSave(saveKeyFor(this.challenge)))) {
+      dialog.removeEventListener('cancel', pending);
+      dialog.textContent = L('Сброс не подтверждён. Проверь подключение и открой игру снова.');
+      const back = document.createElement('button');
+      back.className = 'secondary';
+      back.textContent = L('Закрыть');
+      back.onclick = () => dialog.close();
+      dialog.onclose = () => dialog.remove();
+      dialog.append(back);
+      back.focus();
+      return;
+    }
+    if (!this.challenge) resetCoach();
     goal('restart', { day: this.sim.today });
-    window.dispatchEvent(new Event('gorod-dela:reset'));
-    clearSave(saveKeyFor(this.challenge));
     // В Яндекс Играх адрес не трогаем: в нём параметры площадки
     if (IS_PORTAL) location.reload();
     else location.href = this.challenge ? challengeUrl() : location.pathname;
@@ -1431,7 +1487,9 @@ export class Hud {
       this.lastHtml = html;
       // Пересборка во время ввода названия (конец дня, событие) не должна выбивать из поля
       const typing = document.activeElement instanceof HTMLInputElement && document.activeElement.dataset.action === 'rename-input';
+      const expanded = [...this.panel.querySelectorAll('details.district-info[open], details.first-steps[open]')].map(el => el.className);
       this.panel.innerHTML = html;
+      for (const name of expanded) this.panel.querySelector('details.' + name)?.setAttribute('open', '');
       if (typing && this.renaming) this.focusRename();
       const viewKey = this.sim.bankrupt ? 'bankrupt' : `${this.sim.cafe.opened}:${this.view}:${this.selected?.id ?? ''}:${this.selectedPlace?.id ?? ''}`;
       if (viewKey !== this.lastView) this.panel.scrollTop = 0;
@@ -1808,23 +1866,32 @@ export class Hud {
     let body = '';
     if (this.tab === 'overview') {
       this.live['stock-warn'] = this.stockWarning();
-      body = this.firstStepsCard() + this.holidayNote() + this.chronicleCard() + tr`
+      const note = settings.neighborNotes && this.sim === this.city.main && !this.challenge &&
+        coachDone() && !document.querySelector('.coach-bubble') && neighborNote(this.sim.reports, this.sim.today);
+      const greeting = note
+        ? `<aside class="neighbor-note">${namedIcon('reg-' + note.id, 'neighbor-face')}<div><b>${note.name}</b>
+          <div>${bindShort(escapeHtml(note.line))}</div></div></aside>`
+        : '';
+      body = greeting + this.firstStepsCard() + this.openingMemory() + this.holidayNote() + `
       ${this.cashWarning()}
       ${this.eventBanner()}
       ${this.insightBlock()}
       <div class="kpis">
-        <div><small>Гостей сегодня</small><b data-live="guests"></b></div>
-        <div><small>Выручка</small><b data-live="revenue"></b></div>
-        <div><small>Внутри сейчас</small><b data-live="queue"></b></div>
+        <div><small>${L('Гостей сегодня')}</small><b data-live="guests"></b></div>
+        <div><small>${L('Выручка')}</small><b data-live="revenue"></b></div>
+        <div><small>${L('Внутри сейчас')}</small><b data-live="queue"></b></div>
       </div>
       <p class="hint-line" data-live="stock-warn"></p>
+      ${this.chronicleCard()}
+      <details class="district-info"><summary>${L('Район и конкуренты')}</summary>
       ${this.sim.rivals.map((r, i) => this.rivalCard(r, i)).join('')}
       ${this.slotLine()}
       ${this.moveLine()}
       ${this.civicBlock()}
+      ${this.orgsBlock()}
+      </details>
       ${this.contractLine()}
       ${this.leaseLine()}
-      ${this.orgsBlock()}
       ${this.laterLine()}
       ${this.bakeryBlock()}
       ${this.otherPoints()}
@@ -1930,9 +1997,9 @@ export class Hud {
     const t = cafe.today;
     const minute = sim.minute;
     const h = Math.floor(minute / 60) % 24;
-    const from = (h + 23) % 24;
-    const hours = [from, h];
-    const span = tr`С ${fmtMinute(from * 60)} до ${fmtMinute(((h + 1) % 24) * 60)}`;
+    const from = Math.max(0, h - 1);
+    const hours = h ? [from, h] : [0];
+    const span = tr`С ${fmtMinute(from * 60)} до ${fmtMinute(Math.floor(minute) % 1440)}`;
     // Гости — те, кто зашёл и купил. Кто пришёл и ушёл ни с чем — «люди», кто прошёл мимо — «прохожие»
     const persons = (n: number) => `${numWord(n)} ${plural(n, 'человек', 'человека', 'человек')}`;
     const passers = (n: number) => `${numWord(n)} ${plural(n, 'прохожий', 'прохожих', 'прохожих')}`;
@@ -2591,24 +2658,47 @@ export class Hud {
     });
   }
 
-  private chronicleBlock(week: number): string {
+  private openPaper(week: number): void {
     const c = this.chronicleOf(week);
-    if (!c) return '';
-    const stories = c.stories.map((st) => `<li><span>${st.icon}</span><div><b>${st.title}</b><small>${st.text}</small></div></li>`).join('');
-    return tr`<div class="chronicle"><div class="chronicle-head"><b>${c.title}</b><small>неделя ${c.week}</small></div><ul>${stories}</ul></div>`;
+    if (!c || document.querySelector('dialog.paper')) return;
+    const key = this.pointKey(this.sim);
+    this.chronicleRead.set(key, Math.max(week, this.chronicleRead.get(key) ?? 0));
+    const paper = document.createElement('dialog');
+    paper.className = 'paper';
+    paper.setAttribute('aria-labelledby', 'paper-title');
+    paper.innerHTML = `<form method="dialog"><button class="secondary">${L('Свернуть')}</button></form>
+      <div class="edition">№ ${c.week} · ${escapeHtml(this.sim.cafe.title)}</div>
+      <h1 id="paper-title">${escapeHtml(c.title)}</h1>
+      <section>${c.stories.map(st => `<article><h2>${escapeHtml(st.title)}</h2><p>${escapeHtml(st.text)}</p></article>`).join('')}</section>`;
+    const speed = this.speed;
+    this.setSpeed(0);
+    paper.addEventListener('close', () => {
+      paper.remove();
+      this.setSpeed(speed);
+      this.panel.querySelector<HTMLButtonElement>('[data-action=chronicle]')?.focus({ preventScroll: true });
+    }, { once: true });
+    document.body.append(paper);
+    paper.showModal();
   }
 
-  /** Первые два дня новой недели на обзоре — свежий выпуск хроники, пока не прочитан */
-  private chronicleCard(): string {
-    const last = this.sim.reports.at(-1);
-    if (!last) return '';
-    const week = periodOf('week', last.day).index - (last.day % 7 === 0 ? 0 : 1);
-    if (week < 1 || week <= this.chronicleRead || this.sim.today - week * 7 > 2) return '';
-    const c = this.chronicleOf(week);
-    if (!c) return '';
-    return tr`<div class="chronicle teaser"><div class="chronicle-head"><b>📰 ${c.title}</b><small>вышел свежий номер</small></div>
-        <p>${c.stories[0].icon} ${c.stories[0].title}</p>
-        <button class="secondary small" data-action="chronicle" data-item="${week}">Читать</button></div>`;
+  private openingMemory(residentId?: number): string {
+    const story = this.sim.cafe.openingStory;
+    if (!story) return '';
+    const { first, result } = story;
+    const sale = first && this.sim.residents[first.residentId];
+    const item = first && [...CATALOG, ...this.sim.cafe.own].find(m => m.id === first.itemId);
+    const note = first && sale
+      ? `<p>🏅 ${L('Первый покупатель')} · ${escapeHtml(sale.name)}<br>${L('День')} ${first.day} · ${escapeHtml(item?.name ?? first.itemId)} · ${money(first.price)}</p>`
+      : '';
+    if (residentId !== undefined) return first?.residentId === residentId ? note : '';
+    if (!result) return '';
+    return `<details class="first-week"><summary>🏅 ${L('Первый шаг')} · ${escapeHtml(result.title)}</summary>
+      ${L('День')} ${story.day} · ${L('Выручка')} ${money(result.revenue)} · ${L('Итог дня')} ${money(result.profit)}${note}</details>`;
+  }
+
+  private chronicleCard(week = Math.floor((this.sim.reports.at(-1)?.day ?? 0) / 7)): string {
+    if (week < 1 || !this.chronicleOf(week)) return '';
+    return `<button class="paper-link secondary" data-action="chronicle" data-item="${week}">📰 ${L('Газета района')} · № ${week}</button>`;
   }
 
   /** 31 декабря и 1 января — особые дни: подсказка на обзоре */
@@ -3525,7 +3615,7 @@ export class Hud {
       ${this.resultBlock(p.kind === 'week' ? L('Итог недели') : L('Итог месяца'), s.profit, compareLine(s, prev))}
       ${kpis}
       ${notes.length ? tr`<h4>Главное</h4><ul class="observations">${notes.slice(0, 2).map((n) => `<li>${n}</li>`).join('')}</ul>` : ''}
-      ${p.kind === 'week' ? this.chronicleBlock(p.index) : ''}
+      ${p.kind === 'week' ? this.chronicleCard(p.index) : ''}
       <h3 class="report-section">Посетители</h3>
       <h4>Гости: от желания до покупки</h4><ul class="funnel">${funnelHtml}</ul>
       ${reasonsHtml ? tr`<h4>Почему не зашли</h4><ul class="reason-bars">${reasonsHtml}</ul>` : ''}
@@ -3570,7 +3660,7 @@ export class Hud {
       .slice(0, 5)
       .map(
         ([kind, n, reason]) =>
-          `<li>${namedIcon(`job-${kind}`, 'icon mini')}<span>${KIND_LABEL[kind]}</span><small>${REJECT_LABEL[reason].toLowerCase()}</small><b>${n}</b></li>`,
+          `<li>${namedIcon(`job-${kind}`, 'icon mini')}<span>${KIND_LABEL[kind]}</span><small>${L('Чаще всего')} · ${REJECT_LABEL[reason].toLowerCase()}</small><b>${n}</b></li>`,
       )
       .join('');
     const changes = (r.changes ?? []).map((c) => this.changeRow(c)).join('');
@@ -3618,8 +3708,8 @@ export class Hud {
       ${learned ? tr`<h4>Узнали о кафе: +${learnedTotal} · всего ${r.awareCount} из ${this.sim.residents.length}</h4><ul class="sold">${learned}</ul>` : ''}
       ${this.streetLines(r)}
       ${sold || missing ? tr`<h3 class="report-section">Меню и продажи</h3>` : ''}
-      ${sold ? tr`<h4>Продажи</h4><ul class="sold">${sold}</ul>` : ''}
-      ${missing ? tr`<h4>Искали, но не нашли в меню</h4><ul class="sold">${missing}</ul>` : ''}
+      ${sold ? tr`<h4>Продажи</h4><ul class="sold lesson-sales">${sold}</ul>` : ''}
+      ${missing ? tr`<h4>Искали, но не нашли в меню</h4><ul class="sold lesson-demand">${missing}</ul>` : ''}
       ${r.giveaways ? tr`<small>По карте лояльности подарено кофе на ${money(r.giveaways)}</small>` : ''}
       ${
         r.opened
@@ -3703,6 +3793,11 @@ export class Hud {
 
     const reg = this.sim.regularOf(r.id);
     const character = this.characterBlock(r);
+    // A planned departure, never an estimated arrival or a simulated purchase.
+    const next = r.schedule.find(s => s.start > minute && s.placeId !== now.placeId);
+    const route = !r.visit && next && !r.walking
+      ? `<div class="lesson-route"><b>${where}</b><span>→</span><b>${fmtMinute(next.start)} · ${this.sim.at(next.placeId).name}</b></div>`
+      : '';
     const rows = r.schedule
       .map(
         (s) =>
@@ -3715,12 +3810,12 @@ export class Hud {
         <div><b>${r.name}</b><small>${r.name === ARCHITECT ? L('Архитектор') : r.honorary ? L('Почётный житель') : KIND_LABEL[r.kind]}</small></div>
         <button data-action="back" aria-label="Закрыть">✕</button>
       </div>
-      <div class="status">${status}</div>
-      ${
+      ${route}<div class="status">${status}</div>
+      ${this.openingMemory(r.id) + (
         r.honorary
           ? `<p class="hero-says honorary">${bindShort(IS_PORTAL ? L('Почётный житель «Города дела»: помогает игре расти. Спасибо!') : L('Почётный житель «Города дела»: поддерживает игру на Boosty. Спасибо!'))}</p>`
           : ''
-      }
+      )}
       ${reg ? this.faceCard(reg, r) : ''}
       ${decision}
       <div class="facts"><div>${home}</div>${work}<div>${r.aware ? tr`Знает о твоём кафе` : tr`<b class="oos">Не знает о твоём кафе</b>`}</div>${this.hallTaste(r)}${this.groupLine(r)}<div>${f ? L('Готова') : L('Готов')} платить: ${budget}</div></div>
