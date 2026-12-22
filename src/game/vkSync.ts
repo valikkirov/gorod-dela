@@ -6,6 +6,7 @@ import { retryVkSnapshot, vkRetryNote, VkResetAwaitingSave, keepVkLocal, lastVkS
 import { appendVkDiagnostics, recordVkFailure } from './vkDiagnostics';
 import { IS_VK_QA, SAVE_KEY, STORAGE_NS } from './vkQa';
 import { canWriteVkCloud } from './vkCloudSafety';
+import { backupOriginals, cloudIntegrityBlocked, guardLocalWrite, rememberLocalValue } from './saveIntegrity';
 
 type Snapshot = Awaited<ReturnType<typeof readVkConflict>>;
 
@@ -22,14 +23,17 @@ export function checkSnapshot(snapshot: Snapshot): string {
 
 /** До замены проверяем копию. При ошибке квоты не перезагружаем игру. */
 export function installSnapshot(snapshot: Snapshot, current: string): void {
+  if (!guardLocalWrite(SAVE_KEY) || cloudIntegrityBlocked(SAVE_KEY)) throw new Error('Original save is protected');
   if (vkStatus() !== 'conflict') throw new Error('Not in conflict');
   checkSnapshot(snapshot);
+  if (!backupOriginals(SAVE_KEY, localStorage.getItem(SAVE_KEY))) throw new Error('Original backup failed');
   const backup = SAVE_KEY + ':before-vk-load';
   localStorage.setItem(backup, current);
   if (localStorage.getItem(backup) !== current) throw new Error('Local backup failed');
   localStorage.setItem(STORAGE_NS + ':savedAt', String(snapshot.at));
   localStorage.setItem(STORAGE_NS + ':savedDay', String(snapshot.day));
   localStorage.setItem(SAVE_KEY, snapshot.json);
+  rememberLocalValue(SAVE_KEY, snapshot.json);
   localStorage.removeItem(VK_CONFLICT_KEY);
   window.dispatchEvent(new Event('gorod-dela:reset'));
 }
@@ -109,7 +113,7 @@ export function vkSyncMenu(city: City, open: () => void) {
   };
 
   async function act(keepLocal = false) {
-    if (busy) return;
+    if (busy || cloudIntegrityBlocked(SAVE_KEY)) return;
     const conflict = vkStatus() === 'conflict';
     if (!vkRetryNote() && !conflict && Date.now() < nextSave) return;
     busy = true;
@@ -138,7 +142,8 @@ export function vkSyncMenu(city: City, open: () => void) {
           ', ' + formatClock(city.main.time) + ' · ' + snapshotCash(city.main.cash) + '. Загрузка заменит местную игру. Сначала сохраним её резервную копию на устройстве.';
       } else {
         const json = JSON.stringify(city.serialize());
-        try { localStorage.setItem(SAVE_KEY, json); } catch { /* облако доступно и без localStorage */ }
+        if (!guardLocalWrite(SAVE_KEY)) return;
+        try { localStorage.setItem(SAVE_KEY, json); rememberLocalValue(SAVE_KEY, json); } catch { /* облако доступно и без localStorage */ }
         const day = city.main.today;
         const time = formatClock(city.main.time) + ' · ' + snapshotCash(city.main.cash);
         const save = vkRetryNote() ? retryVkSnapshot : uploadVkSnapshot;

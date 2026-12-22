@@ -101,7 +101,12 @@ async function call(method: string, body?: unknown, keepalive = false): Promise<
 export const accountCloud = {
   async read(): Promise<{ save?: unknown; savedAt?: unknown; day?: unknown }> {
     const res = await call('GET');
-    return res?.ok ? ((await res.json()) as { save: string; savedAt: number; day: number }) : {};
+    // Only the explicit "none" response proves absence; 401/503 or a routing 404 do not.
+    if (res?.status === 404 && (await res.json())?.error === 'none') return {};
+    if (!res?.ok) throw new Error('Account cloud read not confirmed');
+    const data = await res.json();
+    if (!data || typeof data.save !== 'string') throw new Error('Invalid account cloud response');
+    return data as { save: string; savedAt: number; day: number };
   },
   write(save: string | null, savedAt: number, urgent: boolean, day = 0): void {
     // keepalive переживает закрытие вкладки, но берёт не больше 64 КБ

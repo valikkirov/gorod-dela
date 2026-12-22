@@ -9,7 +9,7 @@ import { compressToBase64, decompressFromBase64 } from 'lz-string';
 import { accountCloud, initAccount, isFreshLogin } from './account';
 import { IS_VK_QA, SAVE_KEY, STORAGE_NS, vkCloudKeys } from './vkQa';
 import { chooseVkSave, vkProgress, vkInterval, VkWriteBudget, type VkProgress } from './vkProgress';
-import { City } from '../sim/city';
+import { cloudIntegrityBlocked, guardLocalWrite, markIntegrityIssue, readLocalSnapshot, restoreSnapshot } from './saveIntegrity';
 import { canWriteVkCloud, commitVkChunks, joinVkChunks, parseVkChunkCount, splitVkChunks, type VkCloudReadState } from './vkCloudSafety';
 
 export type Platform = 'web' | 'yandex' | 'vk' | 'crazygames';
@@ -57,6 +57,7 @@ let ya: YaSdk | null = null;
 let vkBridge: typeof import('@vkontakte/vk-bridge').default | null = null;
 let cg: CgSdk | null = null;
 let cloud: Cloud | null = null;
+let cloudReadConfirmed = false;
 /** Сохранение из облака, если оно новее местного (строка JSON) */
 let cloudSave: string | null = null;
 let onPause: (() => void) | null = null;
@@ -194,31 +195,45 @@ async function initVk(): Promise<void> {
   cloud = {
     read: async () => {
       const head = await get([VK_KEYS.n, VK_KEYS.at, VK_KEYS.day]);
-      const n = parseVkChunkCount(head[VK_KEYS.n]);
+      let n: number;
+      try {
+        n = parseVkChunkCount(head[VK_KEYS.n]);
+        if (!n && head[VK_KEYS.day] && Number(head[VK_KEYS.day]) !== 0) throw new Error('Incomplete VK header');
+      } catch (error) {
+        markIntegrityIssue(SAVE_KEY, 'cloud', JSON.stringify(head));
+        throw error;
+      }
       if (!n) {
-        if (head[VK_KEYS.day] && Number(head[VK_KEYS.day]) !== 0) throw new Error('Incomplete VK header');
         return { count: 0, savedAt: head[VK_KEYS.at], day: head[VK_KEYS.day] };
       }
       const parts = await get(Array.from({ length: n }, (_, i) => VK_KEYS.part(i)));
-      const save = joinVkChunks(
-        Array.from({ length: n }, (_, i) => parts[VK_KEYS.part(i)]),
-        n,
-      );
+      let save: string;
+      try {
+        save = joinVkChunks(Array.from({ length: n }, (_, i) => parts[VK_KEYS.part(i)]), n);
+      } catch (error) {
+        markIntegrityIssue(SAVE_KEY, 'cloud', JSON.stringify({ head, parts }));
+        throw error;
+      }
       const after = await get([VK_KEYS.n, VK_KEYS.at, VK_KEYS.day]);
       if (Object.keys(head).some(key => head[key] !== after[key])) throw new Error('VK save changed during read');
       return { count: n, save, savedAt: head[VK_KEYS.at], day: head[VK_KEYS.day] };
     },
     write: (save, savedAt, urgent, day, reviewed) => {
-      if (!canWriteVkCloud(vkCloudReadState)) return;
+      if (cloudIntegrityBlocked(SAVE_KEY) || !cloudReadConfirmed || !canWriteVkCloud(vkCloudReadState)) return;
       // Каждая запись дождётся предыдущей, чтобы короткий pagehide не смешал
       // разные версии одной игры с конкурирующими StorageSet.
       let stage: VkStage = 'before';
       vkWriteQueue = vkWriteQueue.then(async () => {
-        if (vkResetExpired || !canWriteVkCloud(vkCloudReadState)) return;
+        if (vkResetExpired || cloudIntegrityBlocked(SAVE_KEY) || !canWriteVkCloud(vkCloudReadState)) return;
         // Повторно читаем содержимое, включая случай одинаковых меток двух устройств.
         const current = await cloud!.read();
-        if (vkResetExpired || !canWriteVkCloud(vkCloudReadState)) return;
+        if (vkResetExpired || cloudIntegrityBlocked(SAVE_KEY) || !canWriteVkCloud(vkCloudReadState)) return;
         const previous = typeof current.save === 'string' ? current.save : null;
+        if (previous !== null && !restoreSnapshot(decompressFromBase64(previous) ?? '')) {
+          markIntegrityIssue(SAVE_KEY, 'cloud', previous);
+          updateVkCloudStatus('failed');
+          return;
+        }
         const remoteCount = current.count ?? 0;
         if (previous !== knownSave || Number(current.savedAt ?? 0) !== knownVkAt) {
           updateVkCloudStatus('conflict');
@@ -310,13 +325,26 @@ async function initVk(): Promise<void> {
  * (если оно новее, чем в этом браузере). Ошибки SDK игру не ломают: она идёт с местным сохранением.
  */
 export async function initPlatform(): Promise<void> {
+  const localSnapshot = readLocalSnapshot(SAVE_KEY);
+  const checkedCloud = (data: Awaited<ReturnType<Cloud['read']>>): string | null => {
+    if (data.save === null || data.save === undefined) return null;
+    let decoded: string | null = null;
+    try { if (typeof data.save === 'string') decoded = decompressFromBase64(data.save); } catch { /* invalid */ }
+    if (!decoded || !restoreSnapshot(decoded)) {
+      markIntegrityIssue(SAVE_KEY, 'cloud', typeof data.save === 'string' ? data.save : JSON.stringify(data.save));
+      throw new Error('Invalid cloud save');
+    }
+    return decoded;
+  };
   if (PLATFORM === 'web') {
     // Сайт: облако — если игрок вошёл через Telegram (в Mini App — сам)
     try {
       if (!(await Promise.race([initAccount(), new Promise<boolean>((r) => setTimeout(() => r(false), 6000))]))) return;
       cloud = accountCloud;
       const data = await cloud.read();
-      if (typeof data.save !== 'string') {
+      const decoded = checkedCloud(data);
+      cloudReadConfirmed = true;
+      if (decoded === null) {
         lastCloud = 0;
         return;
       }
@@ -324,7 +352,7 @@ export async function initPlatform(): Promise<void> {
       const hasLocal = !!localStorage.getItem(STAMP);
       // Только вошёл: в браузере может быть другая игра. Берём ту, где больше дней; облачная копия прошлого остаётся на сервере
       const takeCloud = isFreshLogin() && hasLocal ? Number(data.day ?? 0) >= localDay : Number(data.savedAt ?? 0) > stamp();
-      if (takeCloud) cloudSave = decompressFromBase64(data.save) || null;
+      if (takeCloud || !localSnapshot.city) cloudSave = decoded;
     } catch {
       /* сервер недоступен — играем с местным сохранением */
     }
@@ -350,16 +378,21 @@ export async function initPlatform(): Promise<void> {
       : await cloud.read();
     if (PLATFORM === 'vk') {
       startup = 'restore';
-      if (typeof data.save === 'string') {
-        // Пустая/повреждённая копия — ошибка чтения. Не открываем путь перезаписи.
-        const decoded = decompressFromBase64(data.save);
+      const decoded = checkedCloud(data);
+      if (decoded !== null && typeof data.save === 'string') {
         const at = Number(data.savedAt);
-        if (!decoded || !Number.isSafeInteger(at) || at <= 0 || !City.restore(JSON.parse(decoded))) {
-          throw new Error('Invalid VK cloud save');
+        if (!Number.isSafeInteger(at) || at <= 0) {
+          markIntegrityIssue(SAVE_KEY, 'cloud', data.save);
+          throw new Error('Invalid VK cloud save metadata');
         }
-        const local = localStorage.getItem(SAVE_KEY);
+        if (cloudIntegrityBlocked(SAVE_KEY)) {
+          cloudSave = decoded;
+          throw new Error('Local original is protected');
+        }
+        const local = localSnapshot.raw;
         const choice = chooseVkSave(local, decoded, Number(data.day));
         if (localStorage.getItem(VK_CONFLICT_KEY) || choice === 'conflict') {
+          cloudReadConfirmed = true;
           updateVkCloudStatus('conflict');
           return;
         }
@@ -378,21 +411,26 @@ export async function initPlatform(): Promise<void> {
         }
       }
       // Если пустое облако подтвердилось при новом запуске, нечего загружать.
-      if (typeof data.save !== 'string') {
+      if (decoded === null) {
+        if (cloudIntegrityBlocked(SAVE_KEY)) throw new Error('Local original is protected');
         knownVkAt = Number(data.savedAt || 0);
         if (!Number.isSafeInteger(knownVkAt) || knownVkAt < 0) throw new Error('Invalid VK reset marker');
         resetAt = knownVkAt;
         const local = localStorage.getItem(SAVE_KEY);
         if (resetAt && local && !matchesReset(vkProgress(local))) {
+          cloudReadConfirmed = true;
           updateVkCloudStatus('conflict');
           return;
         }
         localStorage.removeItem(VK_CONFLICT_KEY);
       }
+      cloudReadConfirmed = true;
       updateVkCloudStatus('ready');
     } else {
+      const decoded = checkedCloud(data);
+      cloudReadConfirmed = true;
       const at = Number(data.savedAt ?? 0);
-      if (typeof data.save === 'string' && at > stamp()) cloudSave = decompressFromBase64(data.save) || null;
+      if (decoded !== null && (at > stamp() || !localSnapshot.city)) cloudSave = decoded;
     }
   } catch (error) {
     if (IS_VK_QA) recordVkFailure(startup, error);
@@ -412,6 +450,7 @@ let lastCloud = 0;
 
 /** Записали игру в браузер: отметить время и раз в минуту (и при сворачивании) — в облако */
 export function savedLocally(json: string, urgent = false, day = 0, manual = false): void {
+  if (!guardLocalWrite(SAVE_KEY)) return;
   const now = Date.now();
   try {
     localStorage.setItem(STAMP, String(now));
@@ -419,7 +458,7 @@ export function savedLocally(json: string, urgent = false, day = 0, manual = fal
   } catch {
     /* без хранилища — только облако */
   }
-  if (vkResetPending) return;
+  if (vkResetPending || cloudIntegrityBlocked(SAVE_KEY) || !cloudReadConfirmed) return;
   if (PLATFORM === 'vk' && vkCloudReadState === 'synced' && json !== verifiedJson) updateVkCloudStatus('ready');
   if (!cloud || (PLATFORM === 'vk' && !canWriteVkCloud(vkCloudReadState)) || (!urgent && now - lastCloud < (PLATFORM === 'vk' ? vkEvery : 60_000))) return;
   if (PLATFORM === 'vk') {
@@ -439,6 +478,7 @@ export function savedLocally(json: string, urgent = false, day = 0, manual = fal
 
 /** «Начать заново»: стереть и облачное сохранение, иначе на другом устройстве вернётся старая игра */
 export async function clearCloud(): Promise<boolean> {
+  if (!guardLocalWrite(SAVE_KEY) || cloudIntegrityBlocked(SAVE_KEY) || (cloud && !cloudReadConfirmed)) return false;
   if (PLATFORM !== 'vk') {
     cloud?.write(null, Date.now(), true);
     return true;
@@ -516,7 +556,7 @@ export function vkStatus(): VkCloudReadState {
 
 /** Повтор после успешного старта. Очередь сверяет копию перед записью. */
 export async function retryVkSnapshot(json: string, day: number): Promise<boolean> {
-  if (!vkRetryNote() || !cloud || PLATFORM !== 'vk') return false;
+  if (cloudIntegrityBlocked(SAVE_KEY) || !vkRetryNote() || !cloud || PLATFORM !== 'vk') return false;
   await vkWriteQueue;
   if (!vkRetryNote()) return false;
   updateVkCloudStatus('ready');
@@ -524,7 +564,7 @@ export async function retryVkSnapshot(json: string, day: number): Promise<boolea
 }
 
 export async function uploadVkSnapshot(json: string, day: number): Promise<boolean> {
-  if (vkResetPending || PLATFORM !== 'vk' || !cloud || !canWriteVkCloud(vkCloudReadState)) return false;
+  if (!guardLocalWrite(SAVE_KEY) || cloudIntegrityBlocked(SAVE_KEY) || !cloudReadConfirmed || vkResetPending || PLATFORM !== 'vk' || !cloud || !canWriteVkCloud(vkCloudReadState) || !restoreSnapshot(json)) return false;
   savedLocally(json, true, day, true);
   await vkWriteQueue;
   return vkStatus() === 'synced' && verifiedJson === json;
@@ -542,6 +582,10 @@ export async function readVkConflict() {
     throw new VkResetAwaitingSave();
   }
   const json = typeof data.save === 'string' && decompressFromBase64(data.save);
+  if (typeof data.save === 'string' && (!json || !restoreSnapshot(json))) {
+    markIntegrityIssue(SAVE_KEY, 'cloud', typeof data.save === 'string' ? data.save : null);
+    throw new Error('Invalid VK snapshot');
+  }
   if (!json || !Number.isSafeInteger(day) || day < 1 || !Number.isSafeInteger(at) || at <= 0) {
     throw new Error('Invalid VK snapshot');
   }
@@ -550,7 +594,7 @@ export async function readVkConflict() {
 
 /** Явный выбор локальной версии после сравнения. Старший облачный город не замещаем. */
 export async function keepVkLocal(expected: Awaited<ReturnType<typeof readVkConflict>>, json: string) {
-  if (!cloud || vkResetPending) return false;
+  if (!guardLocalWrite(SAVE_KEY) || cloudIntegrityBlocked(SAVE_KEY) || !restoreSnapshot(json) || !cloud || vkResetPending) return false;
   const current = await readVkConflict();
   if (current.at !== expected.at || current.day !== expected.day || current.json !== expected.json) return false;
   const local = vkProgress(json);

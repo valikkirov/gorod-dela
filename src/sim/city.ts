@@ -1,7 +1,7 @@
 // Город: несколько точек игрока в разных районах. Касса, кредит, погода и банкротство — общие,
 // время идёт в ногу. Деловой квартал открывается, когда первая точка встала на ноги.
 import { SAVE_VERSION, Simulation, STEP, type SaveData } from './simulation';
-import { hm, MINUTES_PER_DAY } from './clock';
+import { dayNumber, hm, MINUTES_PER_DAY } from './clock';
 import { linkCommuters, syncCommuters } from './commute';
 import { uniqueNames } from './residents';
 import { placeCitizens } from './citizens';
@@ -38,6 +38,46 @@ export interface UnlockProgress {
   lastWeek: number;
   /** Сколько дней из текущей недели уже прошло: 0…7 */
   daysIntoWeek: number;
+}
+
+// Validate before linking the wallet/residents: linking can conceal damage in a point.
+function record(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+function finite(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+function nonnegative(v: unknown): v is number {
+  return finite(v) && v >= 0;
+}
+function quantities(v: unknown): boolean {
+  return record(v) && Object.values(v).every(nonnegative);
+}
+function validPoint(d: unknown, sharedResidents = false): d is SaveData {
+  if (!record(d) || d.version !== SAVE_VERSION || !Number.isSafeInteger(d.seed) ||
+      !nonnegative(d.time) || !Number.isSafeInteger(d.day) || d.day !== dayNumber(d.time) ||
+      !nonnegative(d.carry) || !finite(d.rng) || !finite(d.skyRng) ||
+      !finite(d.cash) || !nonnegative(d.daysInRed) || typeof d.bankrupt !== 'boolean' ||
+      (d.district !== undefined && d.district !== 'klenovaya' && d.district !== 'delovoy') ||
+      !Array.isArray(d.reports) || !record(d.marketing) || !Array.isArray(d.residents) ||
+      (!sharedResidents && !d.residents.length) || !record(d.cafe)) return false;
+  const cafe = d.cafe;
+  if (typeof cafe.opened !== 'boolean' ||
+      (cafe.premisesId !== undefined && (typeof cafe.premisesId !== 'string' ||
+        !Object.hasOwn(PREMISES, cafe.premisesId))) ||
+      !Array.isArray(cafe.menu) || !Array.isArray(cafe.staff) || !Array.isArray(cafe.queue) ||
+      !Array.isArray(cafe.slots) || !Array.isArray(cafe.retired) || !record(cafe.today) ||
+      !finite(cafe.openAt) || !finite(cafe.closeAt) || !record(cafe.stock)) return false;
+  if (!cafe.menu.every(item => record(item) && typeof item.id === 'string' && nonnegative(item.price))) return false;
+  const stock = cafe.stock;
+  if (!record(stock.batches) || !quantities(stock.pending) || !quantities(stock.keep) ||
+      (stock.keepWeekend !== undefined && !quantities(stock.keepWeekend))) return false;
+  if (!Object.values(stock.batches).every(list => Array.isArray(list) && list.every(b =>
+    record(b) && nonnegative(b.qty) && nonnegative(b.unitPaid) &&
+    (b.lastDay === null || nonnegative(b.lastDay))))) return false;
+  return d.residents.every(r => record(r) && record(r.pos) && finite(r.pos.x) && finite(r.pos.y) &&
+    typeof r.placeId === 'string' && Array.isArray(r.entry) && r.entry.length === 2 &&
+    r.entry.every(Number.isSafeInteger) && Array.isArray(r.path));
 }
 
 export class City {
@@ -203,26 +243,53 @@ export class City {
     };
   }
 
-  /** Сохранение города или старое сохранение одной точки. null — несовместимая версия */
-  static restore(d: CitySave | SaveData): City | null {
-    if (!('city' in d)) {
-      const sim = Simulation.restore(d);
-      return sim ? new City(sim) : null;
+  /** Atomic restore. A present but invalid point must never become a missing point. */
+  static restore(d: unknown): City | null {
+    try {
+      if (!record(d)) return null;
+      if (!('city' in d)) {
+        if (!validPoint(d)) return null;
+        const sim = Simulation.restore(d);
+        return sim ? new City(sim) : null;
+      }
+      if (d.city !== 1 || !validPoint(d.main) || typeof d.unlocked !== 'boolean' ||
+          (d.runId !== undefined && typeof d.runId !== 'string') ||
+          (d.carry !== undefined && !nonnegative(d.carry)) ||
+          (d.friends !== undefined && !nonnegative(d.friends)) ||
+          (d.extras !== undefined && !Array.isArray(d.extras))) return null;
+      const main = Simulation.restore(d.main);
+      if (!main) return null;
+      const mainDay = d.main.day;
+      const consistent = (p: SaveData) => Math.abs(p.time - main.time) < 1e-6 && p.day === mainDay &&
+        p.cash === main.cash && p.daysInRed === main.daysInRed && p.bankrupt === main.bankrupt;
+      let branch: Simulation | null = null;
+      if (d.branch !== null) {
+        if (!validPoint(d.branch) || d.branch.district !== 'delovoy' ||
+            d.branch.seed !== main.seed * 31 + 7 || !consistent(d.branch)) return null;
+        branch = Simulation.restore(d.branch);
+        if (!branch) return null;
+      }
+      const extras: Simulation[] = [];
+      for (const e of d.extras ?? []) {
+        if (!validPoint(e, true) || e.seed !== main.seed * 53 + 11 ||
+            (e.district ?? 'klenovaya') !== main.district || !consistent(e) ||
+            e.cafe.premisesId !== 'bakery' || extras.length) return null;
+        const p = Simulation.restore(e);
+        if (!p) return null;
+        extras.push(p);
+      }
+      const city = new City(main, branch);
+      city.runId = d.runId;
+      city.unlocked = d.unlocked || branch !== null;
+      city.carry = d.carry ?? 0;
+      for (const p of extras) {
+        p.attachTo(main);
+        city.extras.push(p);
+      }
+      city.setFriends(d.friends ?? 0);
+      return city;
+    } catch {
+      return null;
     }
-    const main = Simulation.restore(d.main);
-    if (!main) return null;
-    const branch = d.branch && d.branch.version === SAVE_VERSION ? Simulation.restore(d.branch) : null;
-    const city = new City(main, branch);
-    city.runId = d.runId;
-    city.unlocked = d.unlocked || branch !== null;
-    city.carry = d.carry ?? 0;
-    for (const e of d.extras ?? []) {
-      const p = e.version === SAVE_VERSION ? Simulation.restore(e) : null;
-      if (!p) continue;
-      p.attachTo(main);
-      city.extras.push(p);
-    }
-    city.setFriends(d.friends ?? 0);
-    return city;
   }
 }

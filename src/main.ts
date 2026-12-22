@@ -13,7 +13,8 @@ import { checkFriends, invitesOn } from './game/invite';
 import { Hud } from './game/hud';
 import { StreetScene, type SceneHooks } from './game/StreetScene';
 import { SkyScene } from './game/sky';
-import { autosave, loadGame } from './game/save';
+import { autosave, loadGame, showSaveRecovery } from './game/save';
+import { localIntegrityBlocked } from './game/saveIntegrity';
 import { coachDone, coachSale, coachSignal, resetCoach, startCoach } from './game/coach';
 import { effectiveGameSpeed, type CoachPace } from './game/coachPace';
 import { vkSyncMenu } from './game/vkSync';
@@ -68,7 +69,8 @@ const params = new URLSearchParams(location.search);
 // ?seed=N — новый город с этим seed (без загрузки сохранения); ?challenge — испытание недели
 const challenge = isChallenge();
 const saveKey = saveKeyFor(challenge);
-const restored = params.has('seed') ? null : loadGame(saveKey);
+const existing = loadGame(saveKey);
+const restored = params.has('seed') && !localIntegrityBlocked(saveKey) ? null : existing;
 const city = restored ??
   new City(new Simulation(challenge ? CHALLENGE.seed : Number(params.get('seed') ?? 1)));
 if (PLATFORM === 'vk' && !restored && !challenge && !params.has('seed')) city.runId = newVkRunId();
@@ -86,6 +88,8 @@ if (PLATFORM === 'vk' && !restored && !challenge && !params.has('seed')) city.ru
 // ?delovoy — сразу открыть деловой квартал (для проверки)
 if (params.has('delovoy')) city.openDistrict();
 const saveOnPause = autosave(city, saveKey);
+showSaveRecovery(saveKey);
+window.addEventListener('gorod-dela:integrity', () => showSaveRecovery(saveKey));
 // Город — одна карта: Кленовая (главная сцена) и, когда откроется, деловой квартал восточнее,
 // за общей железной дорогой (своя сцена поверх, камера общая)
 const scene = new StreetScene();
