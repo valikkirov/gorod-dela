@@ -29,6 +29,10 @@ export function placeCoachBubble(
   if (!target) return { left: x((viewportWidth - bubbleWidth) / 2), top: topBound, arrow: null };
   const middleX = target.left + target.width / 2;
   const middleY = target.top + target.height / 2;
+  // viewportWidth может быть границей карты, а цель — внутри панели справа.
+  // При таком ограничении держим подсказку у границы панели, а не у левого края карты.
+  if (target.left >= viewportWidth - edge)
+    return { left: x(viewportWidth - edge - bubbleWidth), top: y(middleY - bubbleHeight / 2), arrow: null };
   const above = { left: middleX - bubbleWidth / 2, top: target.top - bubbleHeight - gap, arrow: 'below' as const };
   const below = { left: middleX - bubbleWidth / 2, top: target.top + target.height + gap, arrow: 'above' as const };
   const left = { left: target.left - bubbleWidth - gap, top: middleY - bubbleHeight / 2, arrow: null };

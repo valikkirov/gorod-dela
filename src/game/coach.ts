@@ -160,6 +160,8 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         return stockRow() ?? q('#panel');
       case 'plan':
         return q('#panel .insight-now') ?? q('#panel');
+      case 'quiet':
+        return q('#panel .insight-now') ?? q('#panel');
       case 'report':
         return q('#panel .result') ?? q('#panel');
       case 'detail': {
@@ -480,8 +482,9 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         break;
       case 'quiet':
         button('overview', L('Посмотреть причину'), () => {
-          c.showOverview();
+          c.tab('overview');
           c.openDrawer();
+          q('#panel .insight-now')?.scrollIntoView({ block: 'center', behavior: 'instant' });
         });
         forward('stock', L('Проверить запасы'));
         break;
@@ -803,7 +806,9 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
       bw,
       bh,
       safeTop,
-      big || (panelStep && !desktop)
+      desktop && panelStep && (big || !r)
+        ? { left: rightEdge, top: safeTop, width: 0, height: available }
+        : big || (panelStep && !desktop)
         ? null
         : r && {
             left: r.left,

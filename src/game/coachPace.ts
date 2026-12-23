@@ -3,9 +3,9 @@ export type CoachPace = 'observe' | 'inspect' | 'play';
 
 /** Этапы, при которых обучающий помощник временно удерживает симуляцию. */
 export function paceForCoachStep(step: string): CoachPace {
-  if (step === 'resident') return 'observe';
   if (
     [
+      'resident',
       'topics',
       'guess',
       'venue',

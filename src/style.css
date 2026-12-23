@@ -4650,6 +4650,8 @@ body:has(.coach-bubble[data-step="card"]:not(.folded)) #panel .lesson-route + .s
 .main-menu details .chips {margin:6px 0 10px;flex-wrap:wrap}
 .main-menu .menu-game {padding:10px}
 .main-menu .menu-game .links, .main-menu .hire {flex-wrap:wrap}
+.main-menu .menu-game small.saved {display:block;text-align:center}
+.main-menu .menu-game .links button.link {min-height:44px}
 .main-menu .menu-game [data-action="restart-ask"] {color:var(--bad)}
 .main-menu .restart button.danger {background:#a3322b;color:white;min-height:44px}
 .main-menu .menu-row {flex-wrap:wrap}

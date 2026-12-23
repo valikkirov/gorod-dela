@@ -3,8 +3,9 @@ import { effectiveGameSpeed, paceForCoachStep } from '../src/game/coachPace';
 import { placeCoachBubble } from '../src/game/coachLayout';
 
 describe('темп обучения', () => {
-  it('сначала оставляет наблюдение, затем защищает время и возвращает обычную скорость', () => {
-    expect(paceForCoachStep('resident')).toBe('observe');
+  it('с первой подсказки защищает время и затем возвращает обычную скорость', () => {
+    expect(paceForCoachStep('resident')).toBe('inspect');
+    expect(effectiveGameSpeed(1, paceForCoachStep('resident'), false)).toBe(0);
     for (const step of ['card', 'open', 'menu', 'price', 'speed']) {
       expect(paceForCoachStep(step)).toBe('inspect');
       expect(effectiveGameSpeed(4, paceForCoachStep(step), false)).toBe(0);
@@ -34,6 +35,12 @@ describe('темп обучения', () => {
 });
 
 describe('позиция подсказки', () => {
+  it('держит подсказку у правой границы карты, когда цель находится за ней', () => {
+    const placement = placeCoachBubble(1410, 900, 340, 250, 140,
+      { left: 1490, top: 720, width: 360, height: 110 });
+    expect(placement.left + 340).toBe(1398);
+    expect(placement.top + 250).toBeLessThanOrEqual(888);
+  });
   it('на широком экране помещает подсказку слева от правой панели', () => {
     const target = { left: 1020, top: 350, width: 120, height: 45 };
     const placement = placeCoachBubble(1440, 900, 340, 140, 95, target);
