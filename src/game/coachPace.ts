@@ -24,6 +24,7 @@ export function paceForCoachStep(step: string): CoachPace {
       'stockResult',
       'plan',
       'report',
+      'reportMemory',
     ].includes(step)
   )
     return 'inspect';

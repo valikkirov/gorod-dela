@@ -86,6 +86,7 @@ if (PLATFORM === 'vk' && !restored && !challenge && !params.has('seed')) city.ru
 // ?delovoy — сразу открыть деловой квартал (для проверки)
 if (params.has('delovoy')) city.openDistrict();
 const saveOnPause = autosave(city, saveKey);
+if (PLATFORM === 'yandex') window.addEventListener('gorod-dela:before-language', () => saveOnPause());
 // Город — одна карта: Кленовая (главная сцена) и, когда откроется, деловой квартал восточнее,
 // за общей железной дорогой (своя сцена поверх, камера общая)
 const scene = new StreetScene();

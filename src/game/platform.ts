@@ -1,4 +1,5 @@
 import { recordVkFailure, type VkStage } from './vkDiagnostics';
+import { prepareYandexSdk } from './yandexSdk';
 // Площадка, где запущена игра. Сайт — как раньше. Сборки для площадок (npm run build:yandex / build:vk /
 // build:crazygames) подключают их SDK: «игра загружена», разметка геймплея (идёт / стоит), пауза по просьбе
 // площадки и облачное сохранение, где оно есть. На площадках нет внешних ссылок, переноса файлом и испытания.
@@ -23,7 +24,8 @@ interface YaPlayer {
   setData(data: Record<string, unknown>, flush?: boolean): Promise<void>;
 }
 
-interface YaSdk {
+export interface YaSdk {
+  environment?: { i18n?: { lang?: string } };
   features: {
     LoadingAPI?: { ready(): void };
     GameplayAPI?: { start(): void; stop(): void };
@@ -88,8 +90,7 @@ function stamp(): number {
 }
 
 async function initYandex(): Promise<void> {
-  await loadScript('/sdk.js');
-  ya = (await window.YaGames?.init()) ?? null;
+  ya = await prepareYandexSdk();
   if (!ya) return;
   ya.on('game_api_pause', () => onPause?.());
   ya.on('game_api_resume', () => onResume?.());

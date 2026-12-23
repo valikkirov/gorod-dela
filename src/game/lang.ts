@@ -3,8 +3,11 @@
 // и языки СНГ — по-русски, остальное — по-английски). Сборка для ВКонтакте — всегда по-русски.
 import { L, setLang, type Lang } from '../sim/i18n';
 import { EN } from '../i18n/en';
+import { yandexLanguage } from './yandexSdk';
+import { resolveYandexLanguage } from './yandexLanguage';
 
 const KEY = 'gorod-dela:lang';
+const YA_LANG_KEY = 'gorod-dela:yandex-lang';
 const RU_LIKE = ['ru', 'uk', 'be', 'kk', 'uz', 'ky', 'tg', 'hy', 'az', 'ka', 'tk', 'mo'];
 
 /** Строки из index.html (их нет в коде) */
@@ -22,10 +25,14 @@ const PAGE: Record<string, string> = {
 
 function detect(): Lang {
   if (import.meta.env.VITE_PLATFORM === 'vk') return 'ru';
+  if (import.meta.env.VITE_PLATFORM === 'yandex') {
+    const params = new URLSearchParams(location.search);
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(YA_LANG_KEY); } catch { /* storage unavailable */ }
+    return resolveYandexLanguage(params.get('gameLang') ?? saved, yandexLanguage(), params.get('lang'), navigator.language);
+  }
   try {
     const q = new URLSearchParams(location.search).get('lang');
-    // Яндекс Игры передают язык игрока в адресе (?lang=…, тот же, что в SDK): любой — русский или английский
-    if (import.meta.env.VITE_PLATFORM === 'yandex' && q) return RU_LIKE.includes(q.slice(0, 2).toLowerCase()) ? 'ru' : 'en';
     if (q === 'ru' || q === 'en') {
       localStorage.setItem(KEY, q);
       return q;
@@ -63,6 +70,20 @@ translatePage();
 
 /** Сменить язык: запомнить и перезапустить игру (тексты считаются при загрузке) */
 export function switchLang(): void {
+  if (import.meta.env.VITE_PLATFORM === 'yandex') {
+    if (!window.dispatchEvent(new Event('gorod-dela:before-language', { cancelable: true }))) return;
+    const next = LANG === 'ru' ? 'en' : 'ru';
+    const url = new URL(location.href);
+    try {
+      localStorage.setItem(YA_LANG_KEY, next);
+      url.searchParams.delete('gameLang');
+    } catch {
+      url.searchParams.set('gameLang', next);
+    }
+    // Preserve portal language/payload parameters; the manual choice has its own key.
+    location.replace(url.toString());
+    return;
+  }
   try {
     localStorage.setItem(KEY, LANG === 'ru' ? 'en' : 'ru');
   } catch {

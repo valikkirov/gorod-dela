@@ -56,6 +56,7 @@ export function resumeLesson(saved: LessonState | null, seed: number, day: numbe
     case 'reaction':
       return 'speed';
     case 'detail':
+    case 'reportMemory':
       return 'report';
     case 'venue':
     case 'open':

@@ -163,6 +163,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
       case 'quiet':
         return q('#panel .insight-now') ?? q('#panel');
       case 'report':
+      case 'reportMemory':
         return q('#panel .result') ?? q('#panel');
       case 'detail': {
         const a = recommendation();
@@ -235,7 +236,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     }
     compact = false;
     scrolledFor = '';
-    if (step === 'report' && !report()) step = 'plan';
+    if (['report', 'reportMemory', 'detail'].includes(step) && !report()) step = 'plan';
     if (step === 'stockResult') {
       message = confirmation(decision);
       if (!message) step = 'stock';
@@ -285,6 +286,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         break;
       }
       case 'report':
+      case 'reportMemory':
       case 'detail':
         c.showReport();
         c.openDrawer();
@@ -299,7 +301,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
 
   const actions = new Map<string, () => void>();
   function render() {
-    const speaker = mentor(step === 'venue' || (step === 'first' && guess) ? 'memory' : step);
+    const speaker = mentor(step === 'venue' || step === 'reportMemory' || (step === 'first' && guess) ? 'memory' : step);
     const chapter = ['resident', 'card', 'guess'].includes(step)
       ? 1
       : ['open', 'venue'].includes(step)
@@ -429,7 +431,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
             message = !m || before === undefined || before === m.price
               ? L('Ага, понял. Сейчас мелочь пересчитаю.')
               : m.price < before ? L('О, тогда ещё раз гляну на выпечку!') : L('Хм… А чай у вас почём?');
-            go(replay ? 'reaction' : 'speed');
+            go('reaction');
           },
           true,
         );
@@ -443,7 +445,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         } else forward(step === 'reaction' ? 'speed' : 'wait', L('Наблюдать'));
         break;
       case 'speed':
-        text = (message ? '<b>' + mentor('price').name + '</b> · ' + message + '<br>' : '') + L('Кто зайдёт первым?');
+        text = L('Кто зайдёт первым?');
         button('normal', L('В обычном темпе'), () => run(1));
         button('fast', L('Ускорить до ×2'), () => run(2), true);
         break;
@@ -545,24 +547,34 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         }
         break;
       case 'report':
+      case 'reportMemory':
       case 'detail': {
         const r = report()!,
           a = recommendation();
         const title = tr`День ${r.day} · гостей ${r.guests} · выручка ${money(r.revenue)}`;
         if (step === 'report' && !replay) {
           text = title + '. ' + a.result;
-          if (guess && r.guests) {
-            const n = [...CATALOG, ...cafe.own].filter(x => group(x.kind) === guess)
-              .reduce((sum, item) => sum + (r.sold[item.id] ?? 0), 0);
-            const label = guess === 'drink' ? L('Напиток') : guess === 'lunch' ? L('Обеды') : L('Перекус');
-            text += '<br><b>' + mentor('memory').name + '</b> · ' +
-              (guess === 'lunch' && !n && r.missingKinds.lunch
-                ? tr`Спрашивали обеды · ${r.missingKinds.lunch}.`
-                : tr`Помните ваш выбор «${label}»? За день продано ${n}.`);
-          }
           if (a.cause || !r.guests) text += '<br>' + a.detail;
           if (cafe.openingStory?.result && cafe.openingStory.day === r.day)
             text = '🏅 ' + L('Первый шаг') + ' · ' + text;
+          if (guess && r.guests) {
+            forward('reportMemory');
+            break;
+          }
+          if (a.to && a.label && (a.cause || !r.guests)) button('action', a.label, () => {
+            finish();
+            c.tab(a.to!);
+          });
+          exit();
+          break;
+        }
+        if (step === 'reportMemory') {
+          const n = [...CATALOG, ...cafe.own].filter(x => group(x.kind) === guess)
+            .reduce((sum, item) => sum + (r.sold[item.id] ?? 0), 0);
+          const label = guess === 'drink' ? L('Напиток') : guess === 'lunch' ? L('Обеды') : L('Перекус');
+          text = guess === 'lunch' && !n && r.missingKinds.lunch
+            ? tr`Спрашивали обеды · ${r.missingKinds.lunch}.`
+            : tr`Помните ваш выбор «${label}»? За день продано ${n}.`;
           if (a.to && a.label && (a.cause || !r.guests)) button('action', a.label, () => {
             finish();
             c.tab(a.to!);
@@ -586,18 +598,6 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
             });
         } else {
           text = a.detail;
-          if (guess && !replay) {
-            const count = [...CATALOG, ...cafe.own]
-              .filter((item) => group(item.kind) === guess)
-              .reduce((n, item) => n + (r.sold[item.id] ?? 0), 0);
-            const category = guess === 'drink' ? L('Напиток') : L('Перекус');
-            const line = !r.guests
-              ? L('Завтра я опять у окна. Поглядим вместе, кто пойдёт мимо.')
-              : count
-                ? tr`Помните ваш выбор «${category}»? За день продано ${count}.`
-                : L('Мы с вами гадали, а теперь знаем, что здесь берут.');
-            text += '<br><b>' + mentor('memory').name + '</b> · ' + line;
-          }
           if (a.to && a.label)
             button('action', a.label, () => {
               finish();
@@ -611,7 +611,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         break;
       }
     }
-    const final = step === 'report' || step === 'detail';
+    const final = ['report', 'reportMemory', 'detail'].includes(step);
     const small = ['guest', 'wait'].includes(step);
     const canFold = !small && step !== 'resident';
     const title = replay
