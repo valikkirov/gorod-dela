@@ -1,0 +1,256 @@
+import { compressToBase64, decompressFromBase64 } from 'lz-string';
+import { vkProgress } from './vkProgress';
+
+export interface YaSnapshot { save: string | null; savedAt: number }
+export interface YaPlayerData {
+  getData(keys: string[]): Promise<Record<string, unknown>>;
+  setData(data: Record<string, unknown>, flush: boolean): Promise<void>;
+}
+export type YaSaveStatus = 'unavailable' | 'ready' | 'writing' | 'saved' | 'failed' | 'conflict';
+type Journal = { local: string; base: YaSnapshot };
+const same = (a: YaSnapshot, b: YaSnapshot) => a.save === b.save && a.savedAt === b.savedAt;
+const decode = (save: string) => decompressFromBase64(save);
+const encode = (json: string) => compressToBase64(json);
+class YaWriteTimeout extends Error {}
+const progresses = (newer: string, older: string) => {
+  const a = vkProgress(newer), b = vkProgress(older);
+  return a.seed === b.seed && a.runId === b.runId && a.time >= b.time;
+};
+
+/** SDK не предоставляет CAS. Проверка перед записью — дополнительная защита,
+ * не обещание атомарной синхронизации двух одновременно активных устройств. */
+export class YandexSaveSync {
+  status: YaSaveStatus = 'unavailable';
+  private base?: YaSnapshot;
+  private pending?: string;
+  private urgentPending = false;
+  private attempts: number[] = [];
+  private inFlight?: Promise<boolean>;
+  private lastAttempt = -Infinity;
+  private lastCheck = -Infinity;
+  private resetting = false;
+  constructor(
+    private player: YaPlayerData,
+    private storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+    private key: string,
+    private validate: (json: string) => boolean,
+    private changed: () => void = () => {},
+    private now = () => Date.now(),
+    private interval = 10_000,
+  ) {}
+  private set(status: YaSaveStatus) {
+    const changed = this.status !== status;
+    this.status = status;
+    if (status === 'conflict') {
+      try { this.storage.setItem(this.key + ':ya-conflict', '1'); } catch { /* fail closed in memory */ }
+    }
+    if (changed) this.changed();
+  }
+  private put(key: string, value: string) {
+    this.storage.setItem(key, value);
+    if (this.storage.getItem(key) !== value) throw Error('Local write not verified');
+  }
+  private writeJournal(local: string, base: YaSnapshot) {
+    this.put(this.key + ':ya-journal', JSON.stringify({ local, base } satisfies Journal));
+  }
+  private getJournal(local: string): Journal | undefined {
+    try {
+      const j: Journal = JSON.parse(this.storage.getItem(this.key + ':ya-journal') || 'null');
+      if (j?.local === local && j.base && Number.isSafeInteger(j.base.savedAt) &&
+          (typeof j.base.save === 'string' || j.base.save === null)) return j;
+    } catch { /* legacy or interrupted local write */ }
+    return undefined;
+  }
+  async read(): Promise<YaSnapshot> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let data: Record<string, unknown>;
+    try {
+      data = await Promise.race([
+        this.player.getData(['save', 'savedAt']),
+        new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error('Cloud read timeout')), 8000); }),
+      ]);
+    } finally { clearTimeout(timer); }
+    const at = data.savedAt === undefined ? 0 : data.savedAt;
+    if (!Number.isSafeInteger(at) || (at as number) < 0) throw Error('Invalid cloud timestamp');
+    if (data.save === null || data.save === undefined) {
+      if (data.save === undefined && at !== 0) throw Error('Incomplete cloud metadata');
+      return { save: null, savedAt: at as number };
+    }
+    if (typeof data.save !== 'string' || !data.save || !at) throw Error('Invalid cloud save');
+    const json = decode(data.save);
+    if (!json || !this.validate(json)) throw Error('Invalid cloud city');
+    vkProgress(json);
+    return { save: data.save, savedAt: at as number };
+  }
+  /** Сохраняем неподтверждённую копию и не пишем в неизвестное облако. */
+  async start(): Promise<string | null> {
+    try {
+      const remote = await this.read();
+      const raw = this.storage.getItem(this.key);
+      const local = raw && this.validate(raw) ? raw : null;
+      const packed = local ? encode(local) : null;
+      const journal = packed ? this.getJournal(packed) : undefined;
+      this.base = remote;
+      if (raw && !local) this.put(this.key + ':ya-before-load', raw);
+      if (packed === remote.save) {
+        if (packed) this.writeJournal(packed, remote);
+        this.storage.removeItem(this.key + ':ya-conflict');
+        this.set('saved');
+        return local;
+      }
+      if (this.storage.getItem(this.key + ':ya-conflict')) {
+        this.set('conflict');
+        return local;
+      }
+      const cloudJson = remote.save ? decode(remote.save) : null;
+      // Локальная незаписанная работа допустима только если известная база не изменилась.
+      if (local && journal && same(journal.base, remote) &&
+          (!cloudJson || progresses(local, cloudJson))) {
+        this.set('ready');
+        return local;
+      }
+      // Чистая прежняя реплика, либо новое устройство: облако можно загрузить.
+      const clean = !!journal && journal.local === journal.base.save;
+      const cloudAhead = !!(local && cloudJson && !journal &&
+        progresses(cloudJson, local) && vkProgress(cloudJson).time > vkProgress(local).time);
+      if (!local || (clean && cloudJson && progresses(cloudJson, local)) || cloudAhead) {
+        if (local) this.put(this.key + ':ya-before-load', local);
+        if (cloudJson) {
+          this.put(this.key, cloudJson);
+          this.writeJournal(remote.save!, remote);
+        }
+        this.set('saved');
+        return cloudJson;
+      }
+      // Старое локальное сохранение при действительно пустом облаке: разрешаем миграцию.
+      if (local && remote.save === null && remote.savedAt === 0 && !journal) {
+        this.writeJournal(packed!, remote);
+        this.set('ready');
+        return local;
+      }
+      this.set('conflict');
+      return local;
+    } catch {
+      // В том числе timeout/квота/битая копия. Не разрешаем запись в этой сессии.
+      this.base = undefined;
+      this.set('unavailable');
+      return null;
+    }
+  }
+  /** Состояние сначала записано в локальный ключ. Журнал привязан к точному содержимому. */
+  record(json: string, urgent = false): Promise<boolean> {
+    if (this.resetting || !this.base || this.status === 'conflict' || this.status === 'unavailable') return Promise.resolve(false);
+    const packed = encode(json);
+    try {
+      if (this.storage.getItem(this.key) !== json) throw Error('Local snapshot not written');
+      this.writeJournal(packed, this.base);
+    } catch { this.set('failed'); return Promise.resolve(false); }
+    this.pending = packed;
+    this.urgentPending ||= urgent;
+    if (this.inFlight) return this.inFlight.then(() => this.pending === undefined && this.status === 'saved');
+    if (this.base.save === packed) {
+      this.pending = undefined;
+      this.urgentPending = false;
+      this.set('saved');
+      return Promise.resolve(true);
+    }
+    if (!this.urgentPending && this.now() - this.lastAttempt < this.interval) {
+      this.set('ready');
+      return Promise.resolve(false);
+    }
+    this.inFlight = this.drain().finally(() => { this.inFlight = undefined; });
+    return this.inFlight;
+  }
+  private async drain(): Promise<boolean> {
+    while (this.pending && !this.resetting) {
+      const now = this.now();
+      this.attempts = this.attempts.filter(at => now - at < 300_000);
+      // Conservative per-session budget; reserve headroom for an explicit reset.
+      if (this.attempts.length >= 60) { this.set('ready'); return false; }
+      this.attempts.push(now);
+      const packed = this.pending;
+      this.urgentPending = false;
+      const ok = await this.flush(packed);
+      if (ok) return true;
+      if (this.status !== 'ready' || !this.urgentPending) return false;
+    }
+    return false;
+  }
+  private async write(snapshot: YaSnapshot): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([this.player.setData({ ...snapshot }, true), new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new YaWriteTimeout('Cloud write timeout')), 12000);
+      })]);
+    } finally { clearTimeout(timer); }
+  }
+  private async flush(packed: string): Promise<boolean> {
+    this.lastAttempt = this.now();
+    this.set('writing');
+    try {
+      const remote = await this.read();
+      if (!this.base || !same(remote, this.base)) { this.set('conflict'); return false; }
+      const next = decode(packed);
+      if (!next || !this.validate(next) || (remote.save && !progresses(next, decode(remote.save)))) {
+        this.set('conflict'); return false;
+      }
+      const savedAt = Math.max(this.now(), remote.savedAt + 1);
+      // Только flush:true: успешный Promise означает подтверждение SDK, а не постановку в очередь.
+      await this.write({ save: packed, savedAt });
+      this.base = { save: packed, savedAt };
+      const current = this.storage.getItem(this.key);
+      if (current) this.writeJournal(encode(current), this.base);
+      if (this.pending === packed) this.pending = undefined;
+      this.set(this.pending ? 'ready' : 'saved');
+      return !this.pending;
+    } catch (error) {
+      if (error instanceof YaWriteTimeout) { this.base = undefined; this.set('unavailable'); }
+      else this.set('failed');
+      return false;
+    }
+  }
+  async recheck(): Promise<void> {
+    if (!this.base || this.inFlight || this.resetting || this.status === 'conflict' || this.now() - this.lastCheck < 10000) return;
+    this.lastCheck = this.now();
+    const expected = this.base;
+    try {
+      const remote = await this.read();
+      if (!this.inFlight && !this.resetting && this.base === expected && !same(remote, expected)) this.set('conflict');
+    } catch { /* next write still preflights; never assume an unconfirmed read */ }
+  }
+  async reset(): Promise<boolean> {
+    if (this.resetting || !this.base || this.status === 'conflict' || this.status === 'unavailable') return false;
+    this.resetting = true;
+    try {
+      await this.inFlight;
+      const remote = await this.read();
+      if (!same(remote, this.base)) { this.set('conflict'); return false; }
+      const current = this.storage.getItem(this.key);
+      if (current) this.put(this.key + ':ya-before-reset', current);
+      await this.write({ save: null, savedAt: Math.max(this.now(), remote.savedAt + 1) });
+      this.storage.removeItem(this.key + ':ya-journal');
+      this.storage.removeItem(this.key + ':ya-conflict');
+      this.set('saved');
+      return true;
+    } catch { this.set('failed'); return false; }
+    // Даже после неясного результата сброса текущая сессия не записывает старый город.
+  }
+  async installCloud(expected: YaSnapshot, current: string): Promise<boolean> {
+    if (this.status !== 'conflict' || this.resetting) return false;
+    const fresh = await this.read();
+    if (!same(fresh, expected)) return false;
+    this.put(this.key + ':ya-before-load', current);
+    if (fresh.save) {
+      const json = decode(fresh.save);
+      this.put(this.key, json);
+      this.writeJournal(fresh.save, fresh);
+    } else {
+      this.storage.removeItem(this.key);
+      if (this.storage.getItem(this.key) !== null) throw Error('Local removal failed');
+      this.storage.removeItem(this.key + ':ya-journal');
+    }
+    this.storage.removeItem(this.key + ':ya-conflict');
+    this.resetting = true;
+    return true;
+  }
+}

@@ -3,6 +3,7 @@ import type { City } from '../src/sim/city';
 
 vi.mock('../src/game/platform', () => ({
   IS_PORTAL: true,
+  PLATFORM: 'vk',
   clearCloud: vi.fn(),
   savedLocally: vi.fn(),
   takeCloudSave: vi.fn(() => null),

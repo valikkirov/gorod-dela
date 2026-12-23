@@ -80,6 +80,9 @@ for (const [venue, lang, width, height, resumeStock] of [
           price,
         );
         await coach('keep');
+        await step('reaction');
+        await expect(bubble.locator('.coach-speaker b').first()).toContainText(/Лёша|Leo Miller/i);
+        await coach('ok');
         await step('speed');
         await coach(cafe ? 'fast' : 'normal');
         await step('guest');
@@ -126,6 +129,9 @@ for (const [venue, lang, width, height, resumeStock] of [
         await step('wait');
         await page.evaluate(() => window.city.advance(1440 - window.sim.minute));
         await step('report');
+        await coach('ok');
+        await step('reportMemory');
+        await expect(bubble.locator('.coach-speaker b').first()).toContainText(/Зинаида|Evelyn Finch/i);
         await expect(bubble.locator('[data-c=finish]')).toBeInViewport({ratio:0.99});
         const story = await page.evaluate(() => window.sim.cafe.openingStory);
         expect(story.first.price).toBeGreaterThan(0);
@@ -190,6 +196,8 @@ test.describe('one screen at midnight', () => {
     await coach('ok');
     await step('price');
     await coach('keep');
+    await step('reaction');
+    await coach('ok');
     await step('speed');
     await coach('fast');
     await page.evaluate(() => window.city.advance(12));

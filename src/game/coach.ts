@@ -336,7 +336,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         break;
       case 'resident':
         text = L(
-          'Доброе утро! Я Зинаида Петровна. Сорок лет живу на Кленовой. Открываете кафе? Приглядитесь к нашим соседям.',
+          'Доброе утро! Я Зинаида Петровна. Сорок лет живу на Кленовой. Открываете своё дело? Приглядитесь к нашим соседям.',
         );
         button('resident', L('Показать жителя'), c.showResident, true);
         button('direct', L('Сразу к выбору места'), () => go('open'));
@@ -464,7 +464,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         if (!c.speed()) button('run', L('Запустить время'), () => c.run(1), true);
         if (!open && step === 'guest') button('hours', L('Часы работы'), () => c.tab('hours'));
         else
-          button('overview', L('К обзору'), () => {
+          button('overview', L('Открыть управление'), () => {
             c.showOverview();
             c.openDrawer();
           });
@@ -503,7 +503,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
           const days = Array.from({length: 7}, (_, i) => sim.today + i + 1);
           const day = days.find(d => cafe.hoursOn(weekday(d)));
           const value = day && (isWeekend(day) ? stock.keepWeekend : stock.keep)[id];
-          text += day ? L('Ночью учтём остаток и заказы в пути.') + ' ' +
+          text += day ? L('Ночью автозаказ пополнит склад до цели с учётом остатка и заказов в пути.') + ' ' +
             nextTarget(sim.today, d => !!cafe.hoursOn(d), stock.keep[id], stock.keepWeekend[id])
             : L('Нет рабочих дней в графике.');
           button('leave', value !== undefined ? tr`Оставить ${value}` : L('Наблюдать'), () => go('wait'), true);
@@ -520,7 +520,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
           text +=
             stockMode === 'orders'
               ? L('Выбери партию по количеству и цене. Поставка в 06:00.')
-              : L('Измени цель кнопкой − или +. Ночью учтём остаток и поставки в пути.');
+              : L('Измени целевой запас кнопкой − или +. Это не разовый заказ: ночью учтём остаток и поставки в пути.');
         const focus = (mode: string) => {
           stockMode = mode;
           render();
@@ -583,7 +583,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
           break;
         }
         if (step === 'report') {
-          text = title + '. ' + a.result + ' ' + (a.cause ? REJECT_LABEL[a.cause] + ' · ' + a.n + '.' : a.detail);
+          text = title + '. ' + a.result + ' ' + (a.cause ? REJECT_LABEL[a.cause] + ' · ' + L('Случаев:') + ' ' + a.n + '.' : a.detail);
           if (!r.guests && a.cause) text += ' ' + L('Сегодня без заказов.');
           forward('detail', a.cause === 'no-item' ? L('Что искали?') : L('Разобраться'));
           if (r.profit < 0)
@@ -704,7 +704,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         if (activeMinutes >= 60) {
           const top = reasons()[0];
           message =
-            L('Пока тихо. Проверим, всё ли готово?') + (top ? ' ' + REJECT_LABEL[top[0]] + ' · ' + top[1] : '');
+            L('Пока тихо. Проверим, всё ли готово?') + (top ? ' ' + REJECT_LABEL[top[0]] + ' · ' + L('Случаев:') + ' ' + top[1] : '');
           return go('quiet');
         }
       } else {

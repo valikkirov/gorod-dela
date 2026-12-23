@@ -35,7 +35,7 @@ export function advice(r: Facts, kinds: readonly ItemKind[], equipment: readonly
         ? choices['out-of-stock']!
         : [];
   let detail = cause
-    ? REJECT_LABEL[cause] + ' · ' + n
+    ? REJECT_LABEL[cause] + ' · ' + L('Случаев:') + ' ' + n
     : r.guests
       ? L('Что покупали чаще? Проверь запас на следующую смену.')
       : L('Сегодня без заказов. Проверим часы работы?');
@@ -62,7 +62,7 @@ export function advice(r: Facts, kinds: readonly ItemKind[], equipment: readonly
 export function nextTarget(day: number, works: (day: number) => boolean, regular: number, weekend: number) {
   for (let i = 1; i <= 7; i++) {
     const d = day + i;
-    if (works(weekday(d))) return WEEKDAY_FULL[weekday(d)] + ' · ' + (isWeekend(d) ? weekend : regular);
+    if (works(weekday(d))) return tr`Цель на ${WEEKDAY_FULL[weekday(d)]}: ${isWeekend(d) ? weekend : regular} порц.`;
   }
   return L('Нет рабочих дней в графике.');
 }

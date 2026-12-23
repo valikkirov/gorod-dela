@@ -1,6 +1,6 @@
 import { City, type CitySave } from '../sim/city';
 import type { SaveData } from '../sim/simulation';
-import { clearCloud, IS_PORTAL, savedLocally, takeCloudSave } from './platform';
+import { clearCloud, IS_PORTAL, PLATFORM, savedLocally, takeCloudSave } from './platform';
 import { SAVE_KEY } from './vkQa';
 
 import { L } from '../sim/i18n';
@@ -22,12 +22,13 @@ export function loadGame(key = KEY): City | null {
 
 export function saveGame(city: City, key = KEY, urgent = false): void {
   const json = JSON.stringify(city.serialize());
-  if (key === KEY) savedLocally(json, urgent, city.main.today);
+  if (key === KEY && PLATFORM !== 'yandex') savedLocally(json, urgent, city.main.today);
   try {
     localStorage.setItem(key, json);
   } catch {
     // Приватный режим или переполнено — игра идёт дальше без сохранения
   }
+  if (key === KEY && PLATFORM === 'yandex') savedLocally(json, urgent, city.main.today);
 }
 
 export async function clearSave(key = KEY): Promise<boolean> {

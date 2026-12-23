@@ -17,6 +17,7 @@ import { autosave, loadGame } from './game/save';
 import { coachDone, coachSale, coachSignal, resetCoach, startCoach } from './game/coach';
 import { effectiveGameSpeed, type CoachPace } from './game/coachPace';
 import { vkSyncMenu } from './game/vkSync';
+import { yandexSyncMenu } from './game/yandexSyncMenu';
 import { initMenu, openMenu, onMenuClosed } from './game/mainMenu';
 import { switchLang } from './game/lang';
 import { Simulation } from './sim/simulation';
@@ -32,7 +33,7 @@ import { initSoundPanel } from './game/soundPanel';
 import logoRu from './game/art/logo-ru.webp';
 import logoEn from './game/art/logo-en.webp';
 import { getLang } from './sim/i18n';
-import { gameReady, initPlatform, newVkRunId, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying } from './game/platform';
+import { gameReady, initPlatform, newVkRunId, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying, yandexSync } from './game/platform';
 import { IS_VK_QA } from './game/vkQa';
 
 // Маркер изолированной тестовой VK-сборки: её нельзя путать с действующей игрой.
@@ -67,7 +68,7 @@ await initPlatform();
 const params = new URLSearchParams(location.search);
 // ?seed=N — новый город с этим seed (без загрузки сохранения); ?challenge — испытание недели
 const challenge = isChallenge();
-const saveKey = saveKeyFor(challenge);
+const saveKey = PLATFORM === 'yandex' && params.has('seed') ? saveKeyFor(challenge) + ':ya-seed' : saveKeyFor(challenge);
 const restored = params.has('seed') ? null : loadGame(saveKey);
 const city = restored ??
   new City(new Simulation(challenge ? CHALLENGE.seed : Number(params.get('seed') ?? 1)));
@@ -86,7 +87,11 @@ if (PLATFORM === 'vk' && !restored && !challenge && !params.has('seed')) city.ru
 // ?delovoy — сразу открыть деловой квартал (для проверки)
 if (params.has('delovoy')) city.openDistrict();
 const saveOnPause = autosave(city, saveKey);
-if (PLATFORM === 'yandex') window.addEventListener('gorod-dela:before-language', () => saveOnPause());
+if (PLATFORM === 'yandex') {
+  window.addEventListener('gorod-dela:before-language', () => saveOnPause());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void yandexSync()?.recheck(); });
+  window.addEventListener('focus', () => void yandexSync()?.recheck());
+}
 // Город — одна карта: Кленовая (главная сцена) и, когда откроется, деловой квартал восточнее,
 // за общей железной дорогой (своя сцена поверх, камера общая)
 const scene = new StreetScene();
@@ -249,7 +254,7 @@ hud.onSpeedChange = () => {
   syncPlaying();
   const paused = previousSpeed > 0 && hud.speed === 0;
   previousSpeed = hud.speed;
-  if (paused && PLATFORM === 'vk' && !challenge && !params.has('seed') && !startingGame) saveOnPause();
+  if (paused && (PLATFORM === 'vk' || PLATFORM === 'yandex') && !challenge && !params.has('seed') && !startingGame) saveOnPause();
 };
 document.addEventListener('visibilitychange', syncPlaying);
 let resumeSpeed = 1;
@@ -262,6 +267,7 @@ onPlatformPause(
   },
   () => {
     platformPaused = false;
+    if (PLATFORM === 'yandex') void yandexSync()?.recheck();
     hud.setSpeed(resumeSpeed);
     sound.hold('platform', false);
   },
@@ -323,7 +329,7 @@ const coachCtx = {
 };
 initMenu(
   {
-    sync: PLATFORM === 'vk' && !challenge && !params.has('seed') ? vkSyncMenu(city, openMenu) : undefined,
+    sync: !challenge && !params.has('seed') ? PLATFORM === 'vk' ? vkSyncMenu(city, openMenu) : PLATFORM === 'yandex' ? yandexSyncMenu(city, openMenu) : undefined : undefined,
     started: () => city.main.cafe.opened || city.main.today > 1,
     pause: () => {
       const was = hud.speed;

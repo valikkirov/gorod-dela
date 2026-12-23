@@ -70,7 +70,7 @@ const REASON_SHORT: Record<RejectReason, string> = {
   'no-time': L('не дождался'),
   mood: L('не сегодня'),
   'out-of-stock': L('кончилось'),
-  unaware: L('не знает о кафе'),
+  unaware: L('не знает о заведении'),
   rival: L('к конкуренту'),
   taste: L('не его вкус'),
   'no-staff': L('некому обслужить'),
@@ -1111,7 +1111,7 @@ export class StreetScene extends Phaser.Scene {
         else this.float(r.pos.x, r.pos.y - 52, text, e.reason === 'not-open' ? '#5b6270' : '#c0392b', 18);
       } else if (e.type === 'aware') {
         const r = sim.residents[e.residentId];
-        if (r.visible) this.float(r.pos.x, r.pos.y - 52, e.source === 'walk' ? L('заметил кафе') : L('узнал о кафе'), '#2f6fb0', 16);
+        if (r.visible) this.float(r.pos.x, r.pos.y - 52, e.source === 'walk' ? L('заметил заведение') : L('узнал о заведении'), '#2f6fb0', 16);
       } else if (this.host) {
         // День, шаги и банкротство — общие для города: о них сообщает главная сцена
         continue;

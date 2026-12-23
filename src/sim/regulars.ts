@@ -18,7 +18,7 @@ export interface RegularNote {
 export type RegularStatus = 'unaware' | 'new' | 'visiting' | 'regular' | 'lost';
 
 export const STATUS_LABEL: Record<RegularStatus, string> = {
-  unaware: L('Не знает о\u00a0кафе'),
+  unaware: L('Не знает о заведении'),
   new: L('Ещё не\u00a0заходил'),
   visiting: L('Заходит'),
   regular: L('Постоянный гость'),

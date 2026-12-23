@@ -25,7 +25,7 @@ const ACTIONABLE: RejectReason[] = [
 ];
 
 const REASON_WHY: Record<RejectReason, string> = {
-  'not-open': tr`кафе ещё не открыто`,
+  'not-open': tr`заведение ещё не открыто`,
   closed: tr`было закрыто`,
   expensive: L('дорого'),
   'off-route': tr`не по пути`,
@@ -34,7 +34,7 @@ const REASON_WHY: Record<RejectReason, string> = {
   'no-time': tr`не дождались заказа`,
   mood: tr`не сегодня`,
   'out-of-stock': L('кончились продукты'),
-  unaware: tr`не знали о кафе`,
+  unaware: tr`не знали о заведении`,
   rival: tr`ушли к конкуренту`,
   taste: tr`не их вкус`,
   'no-staff': tr`некому было обслужить`,
@@ -172,7 +172,7 @@ function dayOffAnalysis(r: DayReport): DayAnalysis {
 function headline(r: DayReport, c: Comparison | null): string {
   if (!r.opened) {
     const want = sum(r.lostHour?.['not-open']);
-    return want > 0 ? tr`Кафе ещё не открыто. Зайти хотели ${want} раз` : tr`Кафе ещё не открыто`;
+    return want > 0 ? tr`Заведение ещё не открыто. Зайти хотели ${want} раз` : tr`Заведение ещё не открыто`;
   }
   const result = tr`Итог дня ${money(r.profit)}`;
   if (!c) return tr`${result}. Сравнивать пока не с чем`;
@@ -353,7 +353,7 @@ function observations(r: DayReport): string[] {
     out.push([toRival * 1.5, tr`К конкуренту ушли ${toRival} гостей${who}.${promo}`]);
   }
   const unaware = r.missed.unaware ?? 0;
-  if (unaware >= 8) out.push([unaware * 0.8, tr`${unaware} раз хотели куда-нибудь зайти, но о кафе не знали.`]);
+  if (unaware >= 8) out.push([unaware * 0.8, tr`${unaware} раз хотели куда-нибудь зайти, но о заведении не знали.`]);
   const oos = r.missed['out-of-stock'] ?? 0;
   if (oos >= 2) out.push([oos * 3, tr`Кончились продукты — ${left(oos)} ${people(oos)}. Это дефицит; порча — отдельно, в списании.`]);
   if (r.writtenOff >= 1000) out.push([r.writtenOff / 300, tr`Испортилось и списано продуктов на ${money(r.writtenOff)}.`]);

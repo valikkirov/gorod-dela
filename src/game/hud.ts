@@ -250,16 +250,16 @@ const itemTaste = (id: string): string => {
 };
 
 const REASON_HINT: Record<RejectReason, string> = {
-  'not-open': L('Хотели зайти, но кафе ещё не работает'),
+  'not-open': L('Хотели зайти, но заведение ещё не работает'),
   closed: tr`Хотели зайти, когда было закрыто — подумай о часах работы`,
   expensive: L('Цена выше, чем готовы платить'),
-  'off-route': tr`Кафе не по пути — делать крюк не захотели`,
+  'off-route': tr`Заведение не по пути — делать крюк не захотели`,
   'no-item': tr`Не нашли нужного в меню`,
   queue: tr`Не стали стоять в очереди — нужен бариста`,
   'no-time': tr`Не дождались заказа и ушли`,
-  unaware: tr`Хотели зайти куда-нибудь, но о твоём кафе не знают. Помогут вывеска, листовки и соцсети — вкладка «Гости»`,
+  unaware: tr`Хотели зайти куда-нибудь, но о твоём заведении не знают. Помогут вывеска, листовки и соцсети — вкладка «Гости»`,
   'out-of-stock': tr`Позиция закончилась на складе. Гость ушёл недовольным — закажи больше или подними автозаказ`,
-  mood: tr`Цена и дорога устраивали, но не каждый день хочется в кафе. Постоянные гости заходят чаще`,
+  mood: tr`Цена и дорога устраивали, но не каждый день хочется заходить. Постоянные гости заходят чаще`,
   rival: tr`Готовы были зайти, но выбрали конкурента: у него дешевле, ближе по пути или нужная позиция`,
   taste: tr`Цена и дорога устраивали, но в меню не нашлось ничего на их вкус. Посмотри, что любят твои гости, в их карточках`,
   'no-staff': tr`Точка открыта, но за стойкой никого: ты отстоял свои ${ECONOMY.ownerHours} ч, а бариста не было. Найми бариста на эти часы или сократи часы работы`,
@@ -394,6 +394,7 @@ export class Hud {
   private lastInGroup = new Map<string, CafeTab>();
   /** Какая позиция меню раскрыта для правки цены */
   private openItem: string | null = null;
+  private removeConfirm: string | null = null;
   /** Выбранное место в зале (свой дизайн) */
   private hallSlot: string | null = null;
   /** Какое событие уже показали карточкой — второй раз сама не всплывает */
@@ -841,7 +842,8 @@ export class Hud {
     if (!btn || btn.tagName === 'SELECT' || btn.tagName === 'INPUT' || btn.tagName === 'TEXTAREA') return;
     const { action, item } = btn.dataset;
     const sim = this.sim;
-    this.firstDecision(action);
+    if (action !== 'remove-item') this.removeConfirm = null;
+    if (action !== 'remove-item' || this.removeConfirm === item) this.firstDecision(action);
     switch (action) {
       case 'slot-release':
         sim.releaseSlot();
@@ -928,14 +930,24 @@ export class Hud {
       case 'price-up':
       case 'price-down': {
         const it = sim.cafe.item(item!);
+        const before = it.price;
         sim.setPrice(it.id, it.price + (action === 'price-up' ? 1 : -1) * ECONOMY.priceStep);
+        if (PLATFORM === 'yandex' && sim.cafe.item(it.id).price !== before && !new URLSearchParams(location.search).has('seed')) {
+          saveGame(this.city, saveKeyFor(this.challenge), true);
+        }
         break;
       }
       case 'item-toggle':
+        this.removeConfirm = null;
         this.openItem = this.openItem === item ? null : item ?? null;
         break;
       case 'remove-item':
+        if (this.removeConfirm !== item) { this.removeConfirm = item ?? null; break; }
         sim.removeMenuItem(item!);
+        this.removeConfirm = null;
+        break;
+      case 'remove-item-cancel':
+        this.removeConfirm = null;
         break;
       case 'add-item':
         sim.addMenuItem(item!);
@@ -1560,7 +1572,7 @@ export class Hud {
     const awareLine = (list: Resident[], what: string) => {
       if (!sim.cafe.opened || !list.length) return '';
       const n = list.filter((r) => r.aware).length;
-      return tr`<div>О твоём кафе знают ${n} из ${list.length} ${what}</div>`;
+      return tr`<div>О твоём заведении знают ${n} из ${list.length} ${what}</div>`;
     };
 
     // Своя точка (после переезда — и в бывшем свободном помещении)
@@ -1569,7 +1581,7 @@ export class Hud {
       return tr`${head(sim.cafe.title, open ? L('открыто') : L('закрыто'))}
         <div class="facts"><div>Гостей сегодня: ${sim.cafe.today.guests} · выручка ${money(sim.cafe.today.revenue)}</div></div>
         ${people(inside, L('Сейчас внутри'))}
-        <button class="primary" data-action="back">К управлению кафе</button>`;
+        <button class="primary" data-action="back">К управлению заведением</button>`;
     }
     // Свободное или конкурента помещение
     if (p.kind === 'cafe') {
@@ -1640,7 +1652,7 @@ export class Hud {
     if (p.kind === 'vacant' && sim.annexed && sim.slotPlace === p.id) {
       return tr`${head(sim.cafe.title, L('второй зал'))}
         <div class="facts"><div>Присоединённое помещение: здесь второй зал твоей точки, ${sim.cafe.interior.seats} мест на\u00a0оба зала.</div></div>
-        <button class="primary" data-action="back">К\u00a0управлению кафе</button>`;
+        <button class="primary" data-action="back">К управлению заведением</button>`;
     }
     if (p.kind === 'vacant' && sim.slot?.state === 'held' && sim.slotPlace === p.id) {
       return tr`${head(p.name, L('держишь за\u00a0собой'))}
@@ -1703,7 +1715,7 @@ export class Hud {
     this.live.wages = money(cafe.wagesSoFar);
     this.live['owner-hours'] = (Math.floor(cafe.ownerMinutes / 6) / 10).toFixed(1).replace('.', ',');
     this.live['owner-status'] = !cafe.isOpenAt(this.sim.minute)
-      ? L('кафе закрыто')
+      ? L('заведение закрыто')
       : cafe.ownerAtCounter
         ? cafe.baristas > 0
           ? L('за стойкой вместе с персоналом')
@@ -1739,9 +1751,9 @@ export class Hud {
                 <button data-action="price-up" data-item="${m.id}" aria-label="Дороже">+</button>
               </div></div>
             <p class="margin${marginCls}"><span>Маржа с ${m.kind === 'coffee' ? L('чашки') : L('продажи')}: <b>${margin > 0 ? '+' : ''}${money(margin)}</b></span><span>Шаг цены ${money(ECONOMY.priceStep)}</span></p>
-            <small class="comp">${taste ? `${taste} · ` : ''}по вкусу ${this.sim.tasteFans(m.id).fans}</small>
+            <small class="comp">${taste ? `${taste} · ` : ''}понравится жителям: ${this.sim.tasteFans(m.id).fans}</small>
             ${compositionLine(m.id)}${warnLine(priceWarning(m))}
-            <div class="item-actions"><button class="link" data-action="remove-item" data-item="${m.id}" ${cafe.menu.length <= 1 ? 'disabled' : ''}>Убрать из меню</button></div>
+            <div class="item-actions"><button class="link" data-action="remove-item" data-item="${m.id}" ${cafe.menu.length <= 1 ? 'disabled' : ''}>${this.removeConfirm === m.id ? L('Подтвердить удаление') : L('Убрать из меню')}</button>${this.removeConfirm === m.id ? tr`<button class="link" data-action="remove-item-cancel">Отмена</button>` : ''}</div>
           </div>`
               : ''
           }
@@ -1982,7 +1994,7 @@ export class Hud {
       <small class="eyebrow">Твоё заведение</small>
       ${name}
       <div class="biz-line"><span class="biz-status ${open ? 'on' : ''}" data-live="status"></span></div>
-      <div class="biz-line" title="Выручка минус проданные продукты по себестоимости, зарплаты, налог, аренда и коммуналка за день">Сегодня пока <b data-live="biz-result"></b> · <span data-live="biz-guests"></span></div>
+      <div class="biz-line" title="Выручка минус проданные продукты по себестоимости, зарплаты, налог, аренда и коммуналка за день">Итог с расходами <b data-live="biz-result"></b> · <span data-live="biz-guests"></span></div>
       <button class="link only-peek" data-action="expand">Открыть управление</button>
     </header>`;
   }
@@ -2293,7 +2305,7 @@ export class Hud {
       status = working
         ? open
           ? L('за стойкой')
-          : tr`выйдет, когда кафе откроется`
+          : tr`выйдет, когда заведение откроется`
         : off
           ? tr`отпущен до конца дня`
           : (() => {
@@ -2356,7 +2368,7 @@ export class Hud {
   private firstWeekNote(r: DayReport): string {
     const first = this.sim.reports.find((x) => x.opened);
     if (!first || !r.opened || r.profit >= 0 || r.day - first.day >= 7) return '';
-    return tr`<p class="first-week">Первая неделя почти всегда в минусе: вывеска, реклама и стартовые закупки — это вложения в известность. Смотри не на итог, а растёт ли число гостей и тех, кто о тебе знает.</p>`;
+    return tr`<p class="first-week">В первые дни возможен убыток. Следи за расходами, маржой и числом гостей. Известность может расти постепенно — оценивай результаты нескольких смен.</p>`;
   }
 
   /** Другие твои точки в этом районе: короткая строка и переход */
@@ -2893,7 +2905,7 @@ export class Hud {
         <small>Обычно берёт ${USUAL[g.usual]}, любимое — ${fav.toLowerCase()}.${
           g.status === 'lost' && g.lostReason ? tr` Перестал${f ? L('а') : ''} заходить: ${REJECT_LABEL[g.lostReason].toLowerCase()}.` : ''
         }</small>
-        ${notes ? `<ul class="history">${notes}</ul>` : `<small>${r.aware ? tr`Ещё ни разу не ${f ? L('хотела') : L('хотел')} зайти` : tr`О кафе пока не знает`}</small>`}
+        ${notes ? `<ul class="history">${notes}</ul>` : `<small>${r.aware ? tr`Ещё ни разу не ${f ? L('хотела') : L('хотел')} зайти` : tr`О заведении пока не знает`}</small>`}
       </div>`;
   }
 
@@ -2923,7 +2935,7 @@ export class Hud {
       `<li>${namedIcon(icon)}<div class="grow"><b>${title}</b><small>${note}</small></div>${control}</li>`;
     const ads = tr`
       <div class="aware">
-        <div class="row"><span class="grow">Знают о кафе</span><b data-live="aware"></b></div>
+        <div class="row"><span class="grow">Знают о заведении</span><b data-live="aware"></b></div>
         <div class="meter"><i data-live-width="awarebar"></i></div>
         <small>Кто не знает, тот не зайдёт, даже если очень хочет кофе.</small>
       </div>
@@ -2931,7 +2943,7 @@ export class Hud {
       <ul class="menu">
         ${channel(
           L('Вывеска'),
-          tr`Прохожие замечают кафе втрое чаще. Разово ${money(MARKETING.signCost)}`,
+          tr`Прохожие замечают заведение втрое чаще. Разово ${money(MARKETING.signCost)}`,
           mk.sign ? L('<span class="badge on">висит</span>') : tr`<button class="small" data-action="sign">Повесить</button>`,
           'mk-sign',
         )}
@@ -2989,7 +3001,7 @@ export class Hud {
 
   private restartLinks(): string {
     return this.confirmRestart
-      ? tr`<div class="restart"><small>Кафе, деньги и весь прогресс сотрутся.</small>
+      ? tr`<div class="restart"><small>Заведение, деньги и весь прогресс сотрутся.</small>
           <div class="hire"><button class="small" data-action="restart-ask">Отмена</button>
           <button class="small danger" data-action="restart">Да, начать заново</button></div></div>`
       : IS_PORTAL
@@ -3170,7 +3182,7 @@ export class Hud {
           id === 'oven' && this.sim.production
             ? tr`<div class="row"><small class="grow">Это витрина: её наполняет печь. План\u00a0— во\u00a0вкладке «Производство».</small><button class="small secondary" data-action="tab" data-item="production">Производство</button></div>`
             : tr`<small>${life} · ${money(ing.unitCost)} за порцию</small>
-        <div class="row keep"><small>Держать: будни</small>${keep(false)}<small>вых.</small>${keep(true)}</div>`
+        <div class="row keep"><small>Цель: будни</small>${keep(false)}<small>выходные</small>${keep(true)}</div>`
         }
         ${id === 'oven' && this.sim.production ? '' : tr`${warnLine(orderWarning(cafe, id, this.sim.minute))}
         <div class="row orders">
@@ -3187,8 +3199,8 @@ export class Hud {
       <ul class="menu cookable">${cook}</ul>
       <h4>Ингредиенты</h4>
       <small>«Хватит на» — с тем, что едет, при расходе последних ${USE_DAYS} рабочих дней. Поставщик привозит заказ в 6:00. Опт: от 100 порций −10 %, от 300 — −20 %.
-        Скоропорт в конце срока списывается. Автозаказ каждую ночь добирает склад до уровня «держать» —
-        отдельно на будни и выходные.</small>
+        Скоропорт после срока годности списывается. Большая партия может испортиться. Автозаказ ночью дополняет остатки и заказы в пути до цели —
+        отдельно на будни и выходные. Кнопки +20, +100, +300 — разовый заказ, не изменение цели.</small>
       <ul class="menu stock">${rows}</ul>`;
   }
 
@@ -3709,7 +3721,7 @@ export class Hud {
       ${a.lost ? `<p class="lost-line">${describeLost(a.lost)}</p>` : ''}
       ${kinds ? `<h4>${r.opened ? tr`Кто не зашёл` : tr`Кто хотел зайти`}</h4><ul class="kinds">${kinds}</ul>` : ''}
       ${missed ? tr`<h4>Не зашли — почему</h4><ul class="reasons">${missed}</ul>` : ''}
-      ${learned ? tr`<h4>Узнали о кафе: +${learnedTotal} · всего ${r.awareCount} из ${this.sim.residents.length}</h4><ul class="sold">${learned}</ul>` : ''}
+      ${learned ? tr`<h4>Узнали о заведении: +${learnedTotal} · всего ${r.awareCount} из ${this.sim.residents.length}</h4><ul class="sold">${learned}</ul>` : ''}
       ${this.streetLines(r)}
       ${sold || missing ? tr`<h3 class="report-section">Меню и продажи</h3>` : ''}
       ${sold ? tr`<h4>Продажи</h4><ul class="sold lesson-sales">${sold}</ul>` : ''}
@@ -3762,10 +3774,10 @@ export class Hud {
     const where = this.sim.at(r.placeId).name;
     const status = r.visit
       ? r.visit.stage === 'going'
-        ? tr`Идёт в кафе`
+        ? tr`Идёт в заведение`
         : r.visit.stage === 'queued'
-          ? tr`Ждёт заказ в кафе`
-          : tr`Сидит в кафе`
+          ? tr`Ждёт заказ в заведении`
+          : tr`Сидит в заведении`
       : r.walking
         ? tr`${ACTIVITY_LABEL[r.activity]} · в пути → ${where}`
         : `${ACTIVITY_LABEL[r.activity]} · ${where}`;
@@ -3822,7 +3834,7 @@ export class Hud {
       )}
       ${reg ? this.faceCard(reg, r) : ''}
       ${decision}
-      <div class="facts"><div>${home}</div>${work}<div>${r.aware ? tr`Знает о твоём кафе` : tr`<b class="oos">Не знает о твоём кафе</b>`}</div>${this.hallTaste(r)}${this.groupLine(r)}<div>${f ? L('Готова') : L('Готов')} платить: ${budget}</div></div>
+      <div class="facts"><div>${home}</div>${work}<div>${r.aware ? tr`Знает о твоём заведении` : tr`<b class="oos">Не знает о твоём заведении</b>`}</div>${this.hallTaste(r)}${this.groupLine(r)}<div>${f ? L('Готова') : L('Готов')} платить: ${budget}</div></div>
       ${character}
       <ul class="schedule">${rows}</ul>`;
   }
@@ -3885,7 +3897,7 @@ export class Hud {
     return tr`<div class="character">
         ${traits.length ? `<div class="traits">${traits.map((t) => `<span class="badge">${t}</span>`).join('')}</div>` : ''}
         <div class="taste"><span>Вкус:</span> ${taste}</div>
-        ${memory ? tr`<div class="taste"><span>Помнит о твоём кафе:</span></div><ul class="memory">${memory}</ul>` : ''}
+        ${memory ? tr`<div class="taste"><span>Помнит о твоём заведении:</span></div><ul class="memory">${memory}</ul>` : ''}
         ${this.tieLine(r)}
       </div>`;
   }

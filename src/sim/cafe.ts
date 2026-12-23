@@ -53,7 +53,7 @@ export type RejectReason =
   | 'company';
 
 export const REJECT_LABEL: Record<RejectReason, string> = {
-  'not-open': L('Кафе ещё не открыто'),
+  'not-open': L('Заведение ещё не открыто'),
   closed: L('Закрыто'),
   expensive: L('Дорого'),
   'off-route': L('Не по пути'),
@@ -62,7 +62,7 @@ export const REJECT_LABEL: Record<RejectReason, string> = {
   'no-time': L('Не дождался'),
   mood: L('Не сегодня'),
   'out-of-stock': L('Нет в наличии'),
-  unaware: L('Не знает о кафе'),
+  unaware: L('Не знает о заведении'),
   rival: L('Ушёл к конкуренту'),
   taste: L('Не\u00a0его вкус'),
   'no-staff': L('Некому обслужить'),

@@ -1,5 +1,6 @@
 import { recordVkFailure, type VkStage } from './vkDiagnostics';
 import { prepareYandexSdk } from './yandexSdk';
+import { YandexSaveSync } from './yandexSave';
 // Площадка, где запущена игра. Сайт — как раньше. Сборки для площадок (npm run build:yandex / build:vk /
 // build:crazygames) подключают их SDK: «игра загружена», разметка геймплея (идёт / стоит), пауза по просьбе
 // площадки и облачное сохранение, где оно есть. На площадках нет внешних ссылок, переноса файлом и испытания.
@@ -55,6 +56,8 @@ interface Cloud {
 }
 
 let ya: YaSdk | null = null;
+let yaSave: YandexSaveSync | undefined;
+export const yandexSync = () => yaSave;
 /** VK Bridge (только в сборке для ВКонтакте): облако, приглашения друзей */
 let vkBridge: typeof import('@vkontakte/vk-bridge').default | null = null;
 let cg: CgSdk | null = null;
@@ -95,10 +98,10 @@ async function initYandex(): Promise<void> {
   ya.on('game_api_pause', () => onPause?.());
   ya.on('game_api_resume', () => onResume?.());
   const player = await ya.getPlayer();
-  cloud = {
-    read: () => player.getData(['save', 'savedAt']),
-    write: (save, savedAt, urgent) => void player.setData({ save, savedAt }, urgent).catch(() => {}),
-  };
+  if (new URLSearchParams(location.search).has('seed')) return;
+  yaSave = new YandexSaveSync(player, localStorage, SAVE_KEY, json => {
+    try { return !!City.restore(JSON.parse(json)); } catch { return false; }
+  }, () => window.dispatchEvent(new Event('ya-cloud-change')));
 }
 
 async function initCrazyGames(): Promise<void> {
@@ -311,6 +314,15 @@ async function initVk(): Promise<void> {
  * (если оно новее, чем в этом браузере). Ошибки SDK игру не ломают: она идёт с местным сохранением.
  */
 export async function initPlatform(): Promise<void> {
+  if (PLATFORM === 'yandex') {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([initYandex(), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error('Yandex init timeout')), 8000); })]);
+      cloudSave = await yaSave?.start() ?? null;
+    } catch { /* local only; no writer without verified start */ }
+    finally { clearTimeout(timer); }
+    return;
+  }
   if (PLATFORM === 'web') {
     // Сайт: облако — если игрок вошёл через Telegram (в Mini App — сам)
     try {
@@ -335,7 +347,7 @@ export async function initPlatform(): Promise<void> {
   if (PLATFORM === 'vk') updateVkCloudStatus('pending');
   try {
     // SDK может не ответить (игра открыта вне площадки) — ждём не дольше 6 секунд и играем без него
-    const init = PLATFORM === 'yandex' ? initYandex() : PLATFORM === 'crazygames' ? initCrazyGames() : initVk();
+    const init = PLATFORM === 'crazygames' ? initCrazyGames() : initVk();
     await Promise.race([init, new Promise((_, reject) => setTimeout(() => reject(new Error('init timeout')), PLATFORM === 'vk' ? 12000 : 6000))]);
     if (!cloud) {
       if (PLATFORM === 'vk') updateVkCloudStatus('failed');
@@ -413,6 +425,7 @@ let lastCloud = 0;
 
 /** Записали игру в браузер: отметить время и раз в минуту (и при сворачивании) — в облако */
 export function savedLocally(json: string, urgent = false, day = 0, manual = false): void {
+  if (PLATFORM === 'yandex') { void yaSave?.record(json, urgent); return; }
   const now = Date.now();
   try {
     localStorage.setItem(STAMP, String(now));
@@ -440,6 +453,12 @@ export function savedLocally(json: string, urgent = false, day = 0, manual = fal
 
 /** «Начать заново»: стереть и облачное сохранение, иначе на другом устройстве вернётся старая игра */
 export async function clearCloud(): Promise<boolean> {
+  if (PLATFORM === 'yandex') {
+    if (!yaSave) return false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try { return await Promise.race([yaSave.reset(), new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(false), 15000); })]); }
+    finally { clearTimeout(timer); }
+  }
   if (PLATFORM !== 'vk') {
     cloud?.write(null, Date.now(), true);
     return true;
