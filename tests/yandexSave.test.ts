@@ -146,3 +146,41 @@ it('transfers a real kiosk City serialization to another simulated device', asyn
   expect(copy.main.cash).toBe(city.main.cash);
   expect(copy.main.cafe.premisesId).toBe('kiosk');
 });
+
+it('keeps confirmed price on delayed stale read at equal simulation time', async () => {
+  const r = rig(json(2264, 160)), stale = r.remote(), a = r.device();
+  await a.sync.start();
+  expect(await a.save(json(2264, 150))).toBe(true);
+  const b = r.device(a.storage);
+  vi.mocked(r.player.getData).mockImplementationOnce(async () => {
+    await new Promise(resolve => setTimeout(resolve, 10));
+    return { ...stale };
+  });
+  expect(await b.sync.start()).toBe(json(2264, 150));
+  expect(b.sync.status).toBe('conflict');
+  expect(await b.save(json(2264, 150))).toBe(false);
+  expect(await r.device(a.storage).sync.start()).toBe(json(2264, 150));
+});
+
+it('does not report success for unchanged local bytes after another device wrote', async () => {
+  const r = rig(json(2264, 160)), pc = r.device(), phone = r.device();
+  await pc.sync.start();
+  await phone.sync.start();
+  expect(await phone.save(json(2264, 150))).toBe(true);
+  expect(await pc.save(json(2264, 160))).toBe(false);
+  expect(pc.sync.status).toBe('conflict');
+  expect(await r.device().sync.start()).toBe(json(2264, 150));
+});
+
+it('does not silently choose between divergent legacy copies or tied revisions', async () => {
+  const r = rig(json(2264, 150)), a = r.device();
+  a.storage.setItem(key, json(2205, 160));
+  expect(await a.sync.start()).toBe(json(2205, 160));
+  expect(a.sync.status).toBe('conflict');
+  const b = r.device();
+  await b.sync.start();
+  r.replace({ save: compressToBase64(json(2264, 160)), savedAt: 1 });
+  const restarted = r.device(b.storage);
+  expect(await restarted.sync.start()).toBe(json(2264, 150));
+  expect(restarted.sync.status).toBe('conflict');
+});

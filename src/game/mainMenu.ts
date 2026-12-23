@@ -193,7 +193,10 @@ export function initMenu(h: MenuHooks, openNow: boolean): void {
       openMenu();
     });
   }
-  if (openNow) openMenu();
+  document.dispatchEvent(new Event('menu-ready'));
+  const pending = document.documentElement.dataset.pendingMenu === '1';
+  delete document.documentElement.dataset.pendingMenu;
+  if (openNow || pending) openMenu();
 }
 
 /** Меню открыто (обучение ждёт, пока его закроют) */

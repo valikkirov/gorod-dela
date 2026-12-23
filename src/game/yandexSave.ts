@@ -92,10 +92,15 @@ export class YandexSaveSync {
       const journal = packed ? this.getJournal(packed) : undefined;
       this.base = remote;
       if (raw && !local) this.put(this.key + ':ya-before-load', raw);
+      // Never lower the confirmed revision, even when a cached response has identical bytes.
+      if (journal && remote.savedAt < journal.base.savedAt) {
+        this.set('conflict');
+        return local;
+      }
       if (packed === remote.save) {
         if (packed) this.writeJournal(packed, remote);
         this.storage.removeItem(this.key + ':ya-conflict');
-        this.set('saved');
+        this.set(packed ? 'saved' : 'ready');
         return local;
       }
       if (this.storage.getItem(this.key + ':ya-conflict')) {
@@ -111,9 +116,9 @@ export class YandexSaveSync {
       }
       // Чистая прежняя реплика, либо новое устройство: облако можно загрузить.
       const clean = !!journal && journal.local === journal.base.save;
-      const cloudAhead = !!(local && cloudJson && !journal &&
-        progresses(cloudJson, local) && vkProgress(cloudJson).time > vkProgress(local).time);
-      if (!local || (clean && cloudJson && progresses(cloudJson, local)) || cloudAhead) {
+      // Without a journal, divergent legacy copies need explicit resolution.
+      const newer = clean && remote.savedAt > journal.base.savedAt;
+      if (!local || (newer && cloudJson && progresses(cloudJson, local))) {
         if (local) this.put(this.key + ':ya-before-load', local);
         if (cloudJson) {
           this.put(this.key, cloudJson);
@@ -148,7 +153,7 @@ export class YandexSaveSync {
     this.pending = packed;
     this.urgentPending ||= urgent;
     if (this.inFlight) return this.inFlight.then(() => this.pending === undefined && this.status === 'saved');
-    if (this.base.save === packed) {
+    if (this.base.save === packed && !this.urgentPending && this.status === 'saved') {
       this.pending = undefined;
       this.urgentPending = false;
       this.set('saved');
@@ -190,6 +195,12 @@ export class YandexSaveSync {
     try {
       const remote = await this.read();
       if (!this.base || !same(remote, this.base)) { this.set('conflict'); return false; }
+      // An explicit save must revalidate even a byte-identical local copy.
+      if (remote.save === packed) {
+        if (this.pending === packed) this.pending = undefined;
+        this.set(this.pending ? 'ready' : 'saved');
+        return !this.pending;
+      }
       const next = decode(packed);
       if (!next || !this.validate(next) || (remote.save && !progresses(next, decode(remote.save)))) {
         this.set('conflict'); return false;

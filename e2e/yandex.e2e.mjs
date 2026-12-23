@@ -73,3 +73,31 @@ test('SDK locale is used on first launch and manual Russian survives reload', as
   await expect(page.locator('.main-menu h2')).toHaveText('Город дела');
   expect(await page.pageErrors()).toEqual([]);
 });
+
+test('stale SDK snapshot cannot roll back confirmed price on reload', async ({ context }) => {
+  const cloud = {};
+  const page = await device(context, cloud);
+  await page.evaluate(() => {
+    window.sim.openCafe('kiosk');
+    window.sim.setPrice('americano', 160);
+  });
+  await save(page);
+  const stale = { ...cloud };
+  await page.evaluate(() => window.sim.setPrice('americano', 150));
+  await save(page);
+  const expected = await snapshot(page);
+  expect(expected[2]).toBe(150);
+  expect(cloud.savedAt).toBeGreaterThan(stale.savedAt);
+  await page.close();
+  Object.assign(cloud, stale);
+  const next = await context.newPage();
+  await next.goto(origin + '/?season=off&lang=ru');
+  const panel = next.locator('.main-menu .vk-sync');
+  await expect(panel).toContainText('Копии различаются');
+  await expect(panel).not.toContainText('Копия подтверждена SDK');
+  expect(await snapshot(next)).toEqual(expected);
+  await next.reload();
+  await expect(panel).toContainText('Копии различаются');
+  expect(await snapshot(next)).toEqual(expected);
+  expect(cloud).toEqual(stale);
+});

@@ -12,6 +12,12 @@
       // Одна игра — один адрес: сохранения в браузере привязаны к адресу. Основной — www.gorod-dela.ru
       // (бакет Selectel привязан к www), голый домен ведёт на него
       if (location.hostname === 'gorod-dela.ru') location.replace('https://www.gorod-dela.ru' + location.pathname + location.search + location.hash);
+      // Web: the menu is visible while the asynchronous game entry is still loading.
+      function rememberMenu(event) {
+        if (event.target.closest?.('#menu-btn, #menu-top')) document.documentElement.dataset.pendingMenu = '1';
+      }
+      document.addEventListener('click', rememberMenu, true);
+      document.addEventListener('menu-ready', () => document.removeEventListener('click', rememberMenu, true), { once: true });
     </script>
   </head>
   <body>
