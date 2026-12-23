@@ -24,7 +24,10 @@ export function saveGame(city: City, key = KEY, urgent = false): void {
   const json = JSON.stringify(city.serialize());
   if (key === KEY && PLATFORM !== 'yandex') savedLocally(json, urgent, city.main.today);
   try {
+    const dated = key === KEY && PLATFORM === 'yandex' && localStorage.getItem(key) !== json;
+    if (dated) localStorage.removeItem(key + ':ya-local-date');
     localStorage.setItem(key, json);
+    if (dated) localStorage.setItem(key + ':ya-local-date', String(Date.now()));
   } catch {
     // Приватный режим или переполнено — игра идёт дальше без сохранения
   }

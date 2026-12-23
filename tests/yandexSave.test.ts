@@ -184,3 +184,80 @@ it('does not silently choose between divergent legacy copies or tied revisions',
   expect(await restarted.sync.start()).toBe(json(2264, 150));
   expect(restarted.sync.status).toBe('conflict');
 });
+
+describe('explicit Yandex conflict resolution', () => {
+  async function conflict() {
+    const r = rig(json(2264, 160)), a = r.device();
+    await a.sync.start();
+    const local = json(2264, 150);
+    r.replace({ save: compressToBase64(json(2300, 140)), savedAt: 42 });
+    expect(await a.save(local)).toBe(false);
+    return { r, a, local, review: await a.sync.read() };
+  }
+  it('backs up the displaced cloud before uploading and verifies it on a new device', async () => {
+    const { r, a, local, review } = await conflict();
+    const write = r.player.setData;
+    r.player.setData = async (data, flush) => {
+      expect(JSON.parse(a.storage.getItem(key + ':ya-before-upload')!)).toEqual(review);
+      return write(data, flush);
+    };
+    expect(await a.sync.resolveConflict('upload', review, local)).toBe(true);
+    expect(a.sync.status).toBe('saved');
+    expect(await r.device().sync.start()).toBe(local);
+    expect(await r.device(a.storage).sync.start()).toBe(local);
+  });
+  for (const direction of ['upload', 'download'] as const) {
+    it(direction + ' refuses a second conflict or changed local city', async () => {
+      const { r, a, local, review } = await conflict();
+      expect(await a.sync.resolveConflict(direction, review, local, () => false)).toBe(false);
+      r.replace({ ...review, savedAt: 43 });
+      expect(await a.sync.resolveConflict(direction, review, local)).toBe(false);
+      expect(a.sync.status).toBe('conflict');
+      expect(a.storage.getItem(key)).toBe(local);
+      expect(r.player.setData).not.toHaveBeenCalled();
+    });
+    it(direction + ' stops when backup storage fails', async () => {
+      const { r, a, local, review } = await conflict();
+      vi.spyOn(a.storage, 'setItem').mockImplementation(() => { throw Error('quota'); });
+      expect(await a.sync.resolveConflict(direction, review, local)).toBe(false);
+      expect(r.player.setData).not.toHaveBeenCalled();
+      expect(a.storage.getItem(key)).toBe(local);
+    });
+  }
+  it('does not confirm a lost acknowledgement or retry automatically', async () => {
+    const { r, a, local, review } = await conflict();
+    vi.mocked(r.player.setData).mockRejectedValueOnce(Error('offline'));
+    expect(await a.sync.resolveConflict('upload', review, local)).toBe(false);
+    expect(a.sync.status).toBe('unavailable');
+    expect(await a.save(local)).toBe(false);
+    expect(r.player.setData).toHaveBeenCalledTimes(1);
+  });
+  it('does not trust acknowledged writes with stale readback', async () => {
+    const { r, a, local, review } = await conflict();
+    vi.mocked(r.player.setData).mockResolvedValueOnce(undefined);
+    expect(await a.sync.resolveConflict('upload', review, local)).toBe(false);
+    expect(a.sync.status).toBe('conflict');
+    expect(await a.save(local)).toBe(false);
+  });
+});
+
+it('never downloads an empty cloud over a local city', async () => {
+  const r = rig(json(2264, 150)), a = r.device();
+  const local = (await a.sync.start())!;
+  r.replace({ save: null, savedAt: 2 });
+  await a.sync.recheck();
+  expect(await a.sync.installCloud(r.remote(), local)).toBe(false);
+  expect(a.storage.getItem(key)).toBe(local);
+  expect(a.sync.status).toBe('conflict');
+});
+
+it('refuses to replace a local copy changed in another tab since comparison', async () => {
+  const r = rig(json(2264, 150)), a = r.device();
+  const local = (await a.sync.start())!;
+  r.replace({ save: compressToBase64(json(2300, 140)), savedAt: 2 });
+  await a.sync.recheck();
+  const compared = a.sync.localSnapshot();
+  a.storage.setItem(key, json(2400, 130));
+  expect(await a.sync.resolveConflict('download', r.remote(), local, () => true, compared)).toBe(false);
+  expect(a.storage.getItem(key)).toBe(json(2400, 130));
+});

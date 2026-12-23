@@ -246,22 +246,69 @@ export class YandexSaveSync {
     } catch { this.set('failed'); return false; }
     // Даже после неясного результата сброса текущая сессия не записывает старый город.
   }
-  async installCloud(expected: YaSnapshot, current: string): Promise<boolean> {
-    if (this.status !== 'conflict' || this.resetting) return false;
-    const fresh = await this.read();
-    if (!same(fresh, expected)) return false;
-    this.put(this.key + ':ya-before-load', current);
-    if (fresh.save) {
-      const json = decode(fresh.save);
-      this.put(this.key, json);
-      this.writeJournal(fresh.save, fresh);
-    } else {
-      this.storage.removeItem(this.key);
-      if (this.storage.getItem(this.key) !== null) throw Error('Local removal failed');
-      this.storage.removeItem(this.key + ':ya-journal');
-    }
-    this.storage.removeItem(this.key + ':ya-conflict');
-    this.resetting = true;
-    return true;
+  private resolving = false;
+
+  localSnapshot(): string | null {
+    return this.storage.getItem(this.key);
+  }
+
+  localDate(json: string): number | undefined {
+    const packed = encode(json);
+    const journal = this.getJournal(packed);
+    if (journal?.base.save === packed) return journal.base.savedAt;
+    try {
+      if (this.storage.getItem(this.key) === json) {
+        return Number(this.storage.getItem(this.key + ':ya-local-date')) || undefined;
+      }
+    } catch { /* no reliable timestamp */ }
+    return undefined;
+  }
+
+  installCloud(expected: YaSnapshot, current: string): Promise<boolean> {
+    return this.resolveConflict('download', expected, current);
+  }
+
+  async resolveConflict(direction: 'upload' | 'download', expected: YaSnapshot, current: string,
+    unchanged: () => boolean = () => true, comparedLocal?: string | null): Promise<boolean> {
+    if (this.status !== 'conflict' || this.resetting || this.resolving || this.inFlight) return false;
+    this.resolving = true;
+    let submitted = false;
+    try {
+      const local = this.localSnapshot();
+      if (comparedLocal !== undefined && local !== comparedLocal && local !== current) return false;
+      const fresh = await this.read();
+      if (!same(fresh, expected) || !unchanged() || local !== this.storage.getItem(this.key)) return false;
+      if (direction === 'upload') {
+        if (!this.validate(current)) return false;
+        vkProgress(current);
+        // Explicit replacement may select an earlier game. Preserve the displaced cloud envelope.
+        this.put(this.key + ':ya-before-upload', JSON.stringify(fresh));
+        this.put(this.key, current);
+        const savedAt = Math.max(this.now(), fresh.savedAt + 1, (this.base?.savedAt ?? 0) + 1);
+        if (!Number.isSafeInteger(savedAt)) return false;
+        const next = { save: encode(current), savedAt };
+        submitted = true;
+        await this.write(next);
+        if (!same(await this.read(), next) || !unchanged() || this.storage.getItem(this.key) !== current) return false;
+        this.writeJournal(next.save, next);
+        this.storage.removeItem(this.key + ':ya-conflict');
+        this.base = next;
+        this.pending = undefined;
+        this.urgentPending = false;
+        this.set('saved');
+      } else {
+        if (!fresh.save) return false;
+        this.put(this.key + ':ya-before-load', current);
+        this.writeJournal(fresh.save, fresh);
+        this.put(this.key, decode(fresh.save));
+        this.storage.removeItem(this.key + ':ya-conflict');
+        this.resetting = true;
+      }
+      return true;
+    } catch {
+      // A submitted write may still arrive. Do not retry against an unknown base.
+      if (submitted) { this.base = undefined; this.set('unavailable'); }
+      return false;
+    } finally { this.resolving = false; }
   }
 }

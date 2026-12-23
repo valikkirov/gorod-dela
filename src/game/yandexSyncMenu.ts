@@ -10,8 +10,6 @@ import type { YaSnapshot } from './yandexSave';
 
 export function yandexSyncMenu(city: City, open: () => void) {
   let busy = false, message = '';
-  let preview: YaSnapshot | undefined;
-  let original = '';
   const refresh = () => {
     const box = document.querySelector<HTMLElement>('.main-menu .vk-sync');
     if (!box) return;
@@ -34,47 +32,92 @@ export function yandexSyncMenu(city: City, open: () => void) {
     button.className = 'secondary';
     button.disabled = busy || status === 'unavailable' || status === 'writing';
     button.textContent = conflict
-      ? preview ? L('Загрузить облачную копию') : L('Сравнить копии')
+      ? L('Сравнить копии')
       : L('Сохранить в облако');
     button.onclick = () => void act();
     box.replaceChildren(header, note, button);
-    if (preview && !busy) {
-      const cancel = document.createElement('button');
-      cancel.className = 'link';
-      cancel.textContent = L('Отмена');
-      cancel.onclick = () => { preview = undefined; message = ''; refresh(); };
-      box.append(cancel);
-    }
   };
-  async function act() {
+  type Direction = 'upload' | 'download';
+  function compare(remote: YaSnapshot, original: string, local: string | null) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'ya-compare';
+    dialog.setAttribute('aria-label', L('Сравнить копии'));
+    const heading = document.createElement('strong');
+    heading.textContent = L('Сравнить копии');
+    dialog.append(heading);
+    function card(label: string, json: string | null, date?: number) {
+      const section = document.createElement('section');
+      const title = document.createElement('b');
+      title.textContent = label;
+      section.append(title);
+      if (json) {
+        const p = vkProgress(json);
+        section.append(document.createElement('br'), tr`день ${p.day}, ${formatClock(p.time)} · ${formatMoney(p.cash)}`);
+      } else section.append(document.createElement('br'), L('Нет сохранённого города'));
+      if (date && Number.isFinite(new Date(date).getTime())) {
+        const stamp = document.createElement('small');
+        stamp.textContent = L('Сохранено') + ' · ' + new Date(date).toLocaleString(document.documentElement.lang);
+        section.append(stamp);
+      }
+      dialog.append(section);
+    }
+    card(L('На устройстве:'), original, yandexSync()?.localDate(original));
+    card(L('В облаке:'), remote.save ? decompressFromBase64(remote.save) : null, remote.savedAt);
+    const actions = document.createElement('div');
+    dialog.append(actions);
+    function button(id: string, label: string, click: () => void) {
+      const el = document.createElement('button');
+      el.dataset.ya = id;
+      el.className = id === 'confirm' ? 'primary' : 'secondary';
+      el.textContent = label;
+      el.onclick = click;
+      actions.append(el);
+      return el;
+    }
+    const cancel = () => button('cancel', L('Отмена'), () => dialog.close());
+    function confirm(direction: Direction) {
+      heading.textContent = direction === 'upload'
+        ? L('Заменить облачную копию данными устройства?')
+        : L('Заменить игру на устройстве облачной копией?');
+      actions.replaceChildren();
+      actions.append(L('Резервная копия останется на этом устройстве.'));
+      button('confirm', L('Подтвердить замену'), () => {
+        dialog.close();
+        void act({ direction, original, remote, local });
+      });
+      cancel().focus();
+    }
+    button('upload', L('Сохранить копию с устройства в облако'), () => confirm('upload'));
+    button('download', L('Загрузить облачную копию'), () => confirm('download')).disabled = !remote.save;
+    cancel();
+    dialog.onclose = () => dialog.remove();
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+  async function act(choice?: { direction: Direction; original: string; remote: YaSnapshot; local: string | null }) {
     const sync = yandexSync();
     if (!sync || busy) return;
     busy = true;
     message = '';
     refresh();
     try {
-      if (sync.status === 'conflict') {
-        const json = JSON.stringify(city.serialize());
-        if (preview && original === json && await sync.installCloud(preview, json)) {
+      if (choice) {
+        const { direction, original, remote } = choice;
+        const ok = await sync.resolveConflict(direction, remote, original, () => JSON.stringify(city.serialize()) === original, choice.local);
+        if (!ok) {
+          message = sync.status === 'unavailable' ? '' : L('Замена не подтверждена. Сравни копии ещё раз.');
+        } else if (direction === 'download') {
           window.dispatchEvent(new Event('gorod-dela:reset'));
           location.reload();
-          return;
         }
-        preview = await sync.read();
-        original = json;
-        const here = vkProgress(json);
-        const remote = preview.save ? vkProgress(decompressFromBase64(preview.save)) : null;
-        const describe = (p: typeof here) => tr`день ${p.day}, ${formatClock(p.time)} · ${formatMoney(p.cash)}`;
-        message = L('На устройстве:') + ' ' + describe(here) + '. ' + L('В облаке:') + ' ' +
-          (remote ? describe(remote) : L('Нет сохранённого города')) + '. ' +
-          L('Загрузка заменит местную игру; текущая копия останется в резерве на устройстве.');
+      } else if (sync.status === 'conflict') {
+        compare(await sync.read(), JSON.stringify(city.serialize()), sync.localSnapshot());
       } else {
         saveGame(city, undefined, true);
         const ok = await sync.record(JSON.stringify(city.serialize()), true);
         message = yandexSync()?.status === 'conflict' ? '' : ok ? L('Копия подтверждена SDK.') : L('Запись ещё не подтверждена. Проверь статус через несколько секунд.');
       }
     } catch {
-      preview = undefined;
       message = L('Не удалось подтвердить операцию. Местная игра сохранена, если доступно хранилище.');
     } finally { busy = false; refresh(); }
   }

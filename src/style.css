@@ -4720,3 +4720,23 @@ dialog.paper {
 }
 details.first-steps summary {font-weight:700;cursor:pointer;line-height:26px}
 .main-menu .menu-extras .foot-tile {margin-top:8px;width:100%}
+
+.ya-compare {
+  width: min(400px, 92vw);
+  max-height: 90dvh;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 18px;
+  border: 1px solid #d59b60;
+  border-radius: 18px;
+  background: #fffaf1;
+  color: #482f20;
+  line-height: 1.4;
+}
+.ya-compare::backdrop { background: rgb(34 23 16 / 55%); }
+.ya-compare strong { font-size: 1.12em; }
+.ya-compare section { margin: 10px 0; padding: 12px; background: #f3eddf; border-radius: 12px; }
+.ya-compare section + section { background: #e6f0ed; }
+.ya-compare small { display: block; margin-top: 4px; }
+.ya-compare > div { display: grid; gap: 8px; }
+.ya-compare button { min-height: 44px; white-space: normal; }

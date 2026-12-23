@@ -52,15 +52,28 @@ test('synthetic phone and desktop: price, time and confirmed cloud transfer', as
     await pc.evaluate(() => window.sim.setPrice('americano', 140));
     await save(pc);
     await phone.evaluate(() => window.sim.setPrice('americano', 130));
-    if (!await phone.locator('.main-menu .vk-sync [data-conflict], .main-menu .vk-sync[data-conflict]').count()) {
-      if (!(await phone.locator('.main-menu .vk-sync').innerText()).includes('Копии различаются')) await syncButton(phone).click();
+    const panel = phone.locator('.main-menu .vk-sync');
+    if (await panel.getAttribute('data-conflict') === null) {
+      await panel.getByText('Сохранить в облако', { exact: true }).click({ timeout: 3000 }).catch(() => {});
     }
-    await expect(phone.locator('.main-menu .vk-sync')).toContainText('Копии различаются');
-    if (!(await phone.locator('.main-menu .vk-sync').innerText()).includes('На устройстве:')) await syncButton(phone).click();
-    await expect(phone.locator('.main-menu .vk-sync')).toContainText('На устройстве:');
-    await Promise.all([phone.waitForEvent('framenavigated', f => f === phone.mainFrame()), syncButton(phone).click()]);
+    await expect(panel).toHaveAttribute('data-conflict', '');
+    await syncButton(phone).click();
+    const dialog = phone.locator('.ya-compare');
+    await expect(dialog.locator('section')).toHaveCount(2);
+    await expect(dialog.locator('section').first()).toContainText('На устройстве:');
+    await expect(dialog.locator('section').last()).toContainText('В облаке:');
+    await expect(dialog.locator('section').last()).toContainText('Сохранено');
+    const before = { ...cloud };
+    await dialog.locator('[data-ya=cancel]').click();
+    await expect(dialog).toHaveCount(0);
+    expect(cloud).toEqual(before);
+    await syncButton(phone).click();
+    await dialog.locator('[data-ya=download]').click();
+    expect((await snapshot(phone))[2]).toBe(130);
+    await Promise.all([phone.waitForEvent('framenavigated', f => f === phone.mainFrame()), dialog.locator('[data-ya=confirm]').click()]);
     await expect(phone.locator('[data-menu=play]')).toBeVisible();
     expect((await snapshot(phone))[2]).toBe(140);
+    expect(await phone.evaluate(() => localStorage.getItem('gorod-dela:save:ya-before-load'))).toContain('"price":130');
     expect(await phone.pageErrors()).toEqual([]);
     expect(await pc.pageErrors()).toEqual([]);
   } finally { await desktop.close(); await mobile.close(); }
@@ -100,4 +113,22 @@ test('stale SDK snapshot cannot roll back confirmed price on reload', async ({ c
   await expect(panel).toContainText('Копии различаются');
   expect(await snapshot(next)).toEqual(expected);
   expect(cloud).toEqual(stale);
+  const action = id => next.locator('[data-ya=' + id + ']').click();
+  await syncButton(next).click();
+  await action('upload');
+  await action('cancel');
+  expect(cloud).toEqual(stale);
+  await syncButton(next).click();
+  await action('upload');
+  cloud.savedAt++;
+  await action('confirm');
+  await expect(panel).toContainText('Замена не подтверждена');
+  expect(cloud.save).toBe(stale.save);
+  const displaced = { ...cloud };
+  await syncButton(next).click();
+  await action('upload');
+  await action('confirm');
+  await expect(panel).toContainText('Копия подтверждена SDK');
+  expect(await next.evaluate(() => JSON.parse(localStorage.getItem('gorod-dela:save:ya-before-upload')))).toEqual(displaced);
+  expect(cloudGame(cloud).cafe.menu.find(item => item.id === 'americano').price).toBe(150);
 });
