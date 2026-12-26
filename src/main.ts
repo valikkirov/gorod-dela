@@ -13,6 +13,7 @@ import { checkFriends, invitesOn } from './game/invite';
 import { Hud } from './game/hud';
 import { StreetScene, type SceneHooks } from './game/StreetScene';
 import { SkyScene } from './game/sky';
+import { awaitRecovery } from './game/saveRecovery';
 import { autosave, loadGame } from './game/save';
 import { coachDone, coachSale, coachSignal, resetCoach, startCoach } from './game/coach';
 import { effectiveGameSpeed, type CoachPace } from './game/coachPace';
@@ -67,6 +68,9 @@ const params = new URLSearchParams(location.search);
 const challenge = isChallenge();
 const saveKey = PLATFORM === 'yandex' && params.has('seed') ? saveKeyFor(challenge) + ':ya-seed' : saveKeyFor(challenge);
 const restored = params.has('seed') ? null : loadGame(saveKey);
+if (PLATFORM === 'yandex' && !challenge && !params.has('seed') && !restored) {
+  await awaitRecovery(saveKey, yandexSync(), () => JSON.stringify(new City(new Simulation(1)).serialize()), gameReady);
+}
 const city = restored ??
   new City(new Simulation(challenge ? CHALLENGE.seed : Number(params.get('seed') ?? 1)));
 if (PLATFORM === 'vk' && !restored && !challenge && !params.has('seed')) city.runId = newVkRunId();

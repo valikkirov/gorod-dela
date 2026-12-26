@@ -22,6 +22,13 @@ const progresses = (newer: string, older: string) => {
 export class YandexSaveSync {
   status: YaSaveStatus = 'unavailable';
   private base?: YaSnapshot;
+  private recoverable?: YaSnapshot;
+  get recoveryCloud() { return !!this.recoverable; }
+  async verifiedRecovery(): Promise<string | null> {
+    const expected = this.recoverable;
+    if (!expected?.save || !same(expected, await this.read())) return null;
+    return decode(expected.save);
+  }
   private pending?: string;
   private urgentPending = false;
   private attempts: number[] = [];
@@ -88,10 +95,14 @@ export class YandexSaveSync {
       const remote = await this.read();
       const raw = this.storage.getItem(this.key);
       const local = raw && this.validate(raw) ? raw : null;
+      if (raw !== null && !local) {
+        // Neither the normal download path nor an empty SDK response may replace this slot.
+        if (remote.save) this.recoverable = remote;
+        return null;
+      }
       const packed = local ? encode(local) : null;
       const journal = packed ? this.getJournal(packed) : undefined;
       this.base = remote;
-      if (raw && !local) this.put(this.key + ':ya-before-load', raw);
       // Never lower the confirmed revision, even when a cached response has identical bytes.
       if (journal && remote.savedAt < journal.base.savedAt) {
         this.set('conflict');
@@ -104,6 +115,7 @@ export class YandexSaveSync {
         return local;
       }
       if (this.storage.getItem(this.key + ':ya-conflict')) {
+        if (!local && remote.save) this.recoverable = remote;
         this.set('conflict');
         return local;
       }
@@ -237,6 +249,7 @@ export class YandexSaveSync {
       const remote = await this.read();
       if (!same(remote, this.base)) { this.set('conflict'); return false; }
       const current = this.storage.getItem(this.key);
+      if (current !== null && !this.validate(current)) return false;
       if (current) this.put(this.key + ':ya-before-reset', current);
       await this.write({ save: null, savedAt: Math.max(this.now(), remote.savedAt + 1) });
       this.storage.removeItem(this.key + ':ya-journal');
@@ -275,6 +288,7 @@ export class YandexSaveSync {
     let submitted = false;
     try {
       const local = this.localSnapshot();
+      if (local !== null && !this.validate(local)) return false;
       if (comparedLocal !== undefined && local !== comparedLocal && local !== current) return false;
       const fresh = await this.read();
       if (!same(fresh, expected) || !unchanged() || local !== this.storage.getItem(this.key)) return false;

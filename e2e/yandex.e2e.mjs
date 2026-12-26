@@ -184,3 +184,66 @@ test('stale SDK snapshot cannot roll back confirmed price on reload', async ({ c
   expect(await next.evaluate(() => JSON.parse(localStorage.getItem('gorod-dela:save:ya-before-upload')))).toEqual(displaced);
   expect(cloudGame(cloud).cafe.menu.find(item => item.id === 'americano').price).toBe(150);
 });
+
+for (const fault of ['both', 'quota', 'cloud-recovery']) test('005 protects damaged local save: ' + fault, async ({context}, testInfo) => {
+  const state = fault === 'cloud-recovery' ? {} : {save:'corrupt-remote',savedAt:1};
+  if (fault === 'cloud-recovery') {
+    const source = await context.browser().newContext();
+    try {
+      const first = await device(source, state);
+      await first.evaluate(() => { window.sim.openCafe('kiosk'); window.sim.setPrice('americano',150); });
+      await save(first);
+    } finally { await source.close(); }
+  }
+  const expected = {...state};
+  await context.addInitScript(fault => {
+    if (!sessionStorage.getItem('prepared')) {
+      localStorage.setItem('gorod-dela:save','corrupt-local');
+      sessionStorage.setItem('prepared','1');
+    }
+    if (fault === 'quota') {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(k,v) {
+        if (k.includes(':ya-damaged:')) throw new DOMException('Full','QuotaExceededError');
+        return set.call(this,k,v);
+      };
+    }
+  },fault);
+  // Same isolated SDK as device(), with a recovery dialog instead of the play menu.
+  await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  await context.exposeFunction('readRecovery', () => ({...state}));
+  await context.exposeFunction('writeRecovery', data => Object.assign(state,data));
+  await context.addInitScript(lang => {
+    window.YaGames = {init:async()=>({
+      environment:{i18n:{lang}}, features:{LoadingAPI:{ready(){}},GameplayAPI:{start(){},stop(){}}}, on(){},
+      getPlayer:async()=>({getData:()=>window.readRecovery(),setData:data=>window.writeRecovery(data)}),
+    })};
+  },fault === 'quota' ? 'en' : 'ru');
+  const page = await context.newPage();
+  await page.goto(origin+'/?season=off');
+  const accept = page.locator('[data-recover]');
+  await expect(accept).toBeVisible();
+  await testInfo.attach('recovery-'+fault,{body:await page.screenshot(),contentType:'image/png'});
+  const local = () => page.evaluate(()=>localStorage.getItem('gorod-dela:save'));
+  if (fault === 'both') {
+    await page.waitForTimeout(6200);
+    await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+    expect(await local()).toBe('corrupt-local');
+    await page.reload();
+    await expect(accept).toBeVisible();
+  }
+  expect(await local()).toBe('corrupt-local');
+  expect(state).toEqual(expected);
+  await expect(accept).toHaveAttribute('data-recover',fault === 'cloud-recovery' ? 'cloud' : 'new');
+  await accept.click();
+  if (fault === 'quota') {
+    await expect(page.locator('.save-recovery')).toContainText('Replacement cancelled');
+    expect(await local()).toBe('corrupt-local');
+  } else {
+    await expect(page.locator('[data-menu=play]')).toBeVisible();
+    expect(await page.evaluate(()=>localStorage.getItem('gorod-dela:save:ya-damaged:1'))).toBe('corrupt-local');
+    expect(JSON.parse(await local()).city).toBe(1);
+    if (fault === 'cloud-recovery') expect((await snapshot(page))[2]).toBe(150);
+  }
+  if (fault !== 'cloud-recovery') expect(state).toEqual(expected);
+});

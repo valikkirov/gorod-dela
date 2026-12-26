@@ -261,3 +261,44 @@ it('refuses to replace a local copy changed in another tab since comparison', as
   expect(await a.sync.resolveConflict('download', r.remote(), local, () => true, compared)).toBe(false);
   expect(a.storage.getItem(key)).toBe(json(2400, 130));
 });
+
+describe('GD-YA-FIX-005 startup matrix', () => {
+  const valid = json(2205,160);
+  for (const raw of [null, '', 'broken', valid]) {
+    for (const cloud of ['absent','damaged','same','different','offline'] as const) {
+      it('local ' + String(raw) + ', SDK ' + cloud, async () => {
+        const remote = cloud === 'different' ? json(2205,140) : cloud === 'same' ? valid : null;
+        const r = rig(remote), storage = new Memory();
+        if (raw !== null) storage.setItem(key,raw);
+        if (cloud === 'damaged') r.replace({save:'bad',savedAt:5});
+        if (cloud === 'offline') vi.mocked(r.player.getData).mockRejectedValue(Error('offline'));
+        const bad = raw !== null && raw !== valid;
+        const blocked = bad || cloud === 'damaged' || cloud === 'offline';
+        for (let launch=0; launch<2; launch++) {
+          const {sync} = r.device(storage);
+          const result = await sync.start();
+          expect(result).toBe(blocked ? null : raw ?? remote);
+          expect(storage.getItem(key)).toBe(raw ?? remote);
+          expect(sync.recoveryCloud).toBe(bad && !!remote);
+          if (blocked || (raw === valid && cloud === 'different')) {
+            expect(sync.status).toBe(blocked ? 'unavailable' : 'conflict');
+            expect(await sync.record(valid,true)).toBe(false);
+            expect(await sync.reset()).toBe(false);
+          }
+          expect(r.player.setData).not.toHaveBeenCalled();
+        }
+      });
+    }
+  }
+  it('refuses a revised or unavailable recovery source', async () => {
+    const r = rig(valid), a = r.device();
+    a.storage.setItem(key,'broken');
+    await a.sync.start();
+    expect(await a.sync.verifiedRecovery()).toBe(valid);
+    r.replace({save:compressToBase64(valid),savedAt:12});
+    expect(await a.sync.verifiedRecovery()).toBeNull();
+    vi.mocked(r.player.getData).mockRejectedValueOnce(Error('offline'));
+    await expect(a.sync.verifiedRecovery()).rejects.toThrow();
+    expect(a.storage.getItem(key)).toBe('broken');
+  });
+});

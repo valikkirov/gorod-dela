@@ -1,5 +1,13 @@
 // Английский перевод: ключ — русский текст из кода (src/sim/i18n.ts). Собран scripts/i18n/build.mjs
 export const EN: Record<string, string> = {
+ "Замена отменена. Проверьте свободное место и доступность сохранений.": "Replacement cancelled. Check your storage space and access to saved games.",
+ "Начать новую игру": "Start a new game",
+ "Сохранить копию и восстановить": "Back up and restore",
+ "Повторить проверку": "Check again",
+ "Не удалось проверить облако. Можно повторить проверку или начать новую местную игру.": "Cloud data could not be verified. Retry or start a new local game.",
+ "Местное сохранение повреждено. Восстановить игру не удалось. Перед новой игрой сохраним исходные данные отдельно.": "The local save is damaged. Recovery failed. We will back up the original data before starting a new game.",
+ "Местное сохранение повреждено. Можно сохранить его резервную копию и загрузить игру из облака.": "The local save is damaged. You can back it up and restore your cloud game.",
+ "Хранилище недоступно. Запись остановлена.": "Storage is unavailable. Saving is paused.",
  "Район и конкуренты": "District and competitors",
  "Маленькое дело. Живая улица.": "A small business. A living street.",
  "Обучение с начала": "Replay the tutorial",

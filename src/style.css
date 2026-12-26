@@ -4740,3 +4740,15 @@ details.first-steps summary {font-weight:700;cursor:pointer;line-height:26px}
 .ya-compare small { display: block; margin-top: 4px; }
 .ya-compare > div { display: grid; gap: 8px; }
 .ya-compare button { min-height: 44px; white-space: normal; }
+
+.save-recovery {
+  max-width: min(28rem, 90vw);
+  border: 0;
+  border-radius: 1rem;
+  background: #fffaf0;
+  color: #38291e;
+  padding: 1.4rem;
+  line-height: 1.45;
+}
+.save-recovery::backdrop { background: #231b16aa; }
+.save-recovery button { display: block; width: 100%; margin-top: .75rem; min-height: 44px; }

@@ -1,3 +1,4 @@
+import { restoreYandex } from './saveRecovery';
 import { recordVkFailure, type VkStage } from './vkDiagnostics';
 import { prepareYandexSdk } from './yandexSdk';
 import { YandexSaveSync } from './yandexSave';
@@ -99,9 +100,8 @@ async function initYandex(): Promise<void> {
   ya.on('game_api_resume', () => onResume?.());
   const player = await ya.getPlayer();
   if (new URLSearchParams(location.search).has('seed')) return;
-  yaSave = new YandexSaveSync(player, localStorage, SAVE_KEY, json => {
-    try { return !!City.restore(JSON.parse(json)); } catch { return false; }
-  }, () => window.dispatchEvent(new Event('ya-cloud-change')));
+  yaSave = new YandexSaveSync(player, localStorage, SAVE_KEY, json => !!restoreYandex(json),
+    () => window.dispatchEvent(new Event('ya-cloud-change')));
 }
 
 async function initCrazyGames(): Promise<void> {

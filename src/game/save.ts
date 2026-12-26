@@ -1,3 +1,4 @@
+import { restoreYandex } from './saveRecovery';
 import { City, type CitySave } from '../sim/city';
 import type { SaveData } from '../sim/simulation';
 import { clearCloud, IS_PORTAL, PLATFORM, savedLocally, takeCloudSave } from './platform';
@@ -13,20 +14,35 @@ export function loadGame(key = KEY): City | null {
     // Облачное сохранение (площадка или аккаунт на сайте), если его надо взять вместо местного
     const raw = (key === KEY ? takeCloudSave() : null) ?? localStorage.getItem(key);
     if (!raw) return null;
+    if (PLATFORM === 'yandex') return restoreYandex(raw);
     return City.restore(JSON.parse(raw) as CitySave | SaveData);
   } catch {
-    // Повреждённое сохранение или недоступное хранилище — начинаем заново
+    // На Яндексе при неудаче до запуска записи срабатывает awaitRecovery.
     return null;
   }
 }
 
+// Recheck a changed slot (e.g. another tab) before autosave or manual save.
+const verified = new Map<string, string>();
+function writable(key: string): boolean {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null || verified.get(key) === raw) return true;
+    if (!restoreYandex(raw)) return false;
+    verified.set(key, raw);
+    return true;
+  } catch { return false; }
+}
+
 export function saveGame(city: City, key = KEY, urgent = false): void {
+  if (PLATFORM === 'yandex' && !writable(key)) return;
   const json = JSON.stringify(city.serialize());
   if (key === KEY && PLATFORM !== 'yandex') savedLocally(json, urgent, city.main.today);
   try {
     const dated = key === KEY && PLATFORM === 'yandex' && localStorage.getItem(key) !== json;
     if (dated) localStorage.removeItem(key + ':ya-local-date');
     localStorage.setItem(key, json);
+    if (PLATFORM === 'yandex') verified.set(key, json);
     if (dated) localStorage.setItem(key + ':ya-local-date', String(Date.now()));
   } catch {
     // Приватный режим или переполнено — игра идёт дальше без сохранения
@@ -102,6 +118,7 @@ export async function importSave(file: File, key = KEY): Promise<string | null> 
     return L('Это не файл игры');
   }
   if (parsed.tag !== FILE_TAG || !parsed.data) return L('Это не файл игры');
+  if (PLATFORM === 'yandex' && !writable(key)) return L('Замена отменена. Проверьте свободное место и доступность сохранений.');
   if (!City.restore(parsed.data)) return L('Файл от слишком старой версии игры');
   // Останавливаем автосохранение, чтобы текущая игра не записалась поверх загруженной
   window.dispatchEvent(new Event('gorod-dela:reset'));
