@@ -256,7 +256,7 @@ export const PLACES: Place[] = [
   {
     id: 'metro',
     kind: 'metro',
-    name: L('Метро «Кленовая»'),
+    name: 'Метро «Кленовая»',
     territoryId: KLENOVAYA,
     side: 'center',
     rect: { x: 280, y: 10, w: 160, h: 78 },
@@ -272,7 +272,7 @@ export const PLACES: Place[] = [
     // Киоск у выхода из метро — второе помещение под бизнес
     id: 'kiosk',
     kind: 'cafe',
-    name: L('Киоск у метро'),
+    name: 'Киоск у метро',
     territoryId: KLENOVAYA,
     side: 'left',
     rect: { x: 140, y: 4, w: 120, h: 72 },
@@ -280,18 +280,18 @@ export const PLACES: Place[] = [
     front: { x: SIDEWALK.leftX, y: 90 },
     indoor: true,
   },
-  building('home-1', 'home', L('Дом 1'), 'left', 100, 268, 204),
-  building('cafe', 'cafe', L('Твоё кафе'), 'left', 308, 496, 204),
-  building('home-2', 'home', L('Дом 2'), 'left', 536, 704, 204),
-  building('office-north', 'office', L('Офис «Север»'), 'left', 744, 952, 193),
-  building('office-bc', 'office', L('Бизнес-центр'), 'right', 100, 348, 58),
-  building('shop', 'shop', L('Продукты'), 'right', 388, 526, 32),
-  building('home-3', 'home', L('Дом 3'), 'right', 566, 734, 36),
+  building('home-1', 'home', 'Дом 1', 'left', 100, 268, 204),
+  building('cafe', 'cafe', 'Твоё кафе', 'left', 308, 496, 204),
+  building('home-2', 'home', 'Дом 2', 'left', 536, 704, 204),
+  building('office-north', 'office', 'Офис «Север»', 'left', 744, 952, 193),
+  building('office-bc', 'office', 'Бизнес-центр', 'right', 100, 348, 58),
+  building('shop', 'shop', 'Продукты', 'right', 388, 526, 32),
+  building('home-3', 'home', 'Дом 3', 'right', 566, 734, 36),
   {
     // Остановка автобуса у сквера: сюда пересаживаются с метро
     id: 'bus',
     kind: 'bus',
-    name: L('Остановка'),
+    name: 'Остановка',
     territoryId: KLENOVAYA,
     side: 'center',
     rect: { x: 466, y: 976, w: 108, h: 64 },
@@ -302,7 +302,7 @@ export const PLACES: Place[] = [
   {
     id: 'park',
     kind: 'park',
-    name: L('Сквер'),
+    name: 'Сквер',
     territoryId: SADOVAYA_ID,
     side: 'center',
     rect: SQUARE,
@@ -315,16 +315,16 @@ export const PLACES: Place[] = [
     ],
     indoor: false,
   },
-  bigPark(L('Большой сквер'), SADOVAYA_ID),
+  bigPark('Большой сквер', SADOVAYA_ID),
   // Садовая, северная сторона
-  sadovaya('home-4', 'home', L('Дом 4'), 900, 240, 168, 117),
-  sadovaya('home-5', 'home', L('Дом 5'), 1180, 240, 168, 120),
+  sadovaya('home-4', 'home', 'Дом 4', 900, 240, 168, 117),
+  sadovaya('home-5', 'home', 'Дом 5', 1180, 240, 168, 120),
   // Садовая, южная сторона: школа, второй выход метро, помещение, дома. Между ними проходы во двор
-  sadovayaSouth('school', 'school', L('Школа'), 20, 240, 167, 118, 280),
-  { ...sadovayaSouth('metro-2', 'metro', L('Метро «Кленовая», выход на Садовую'), 300, 160, 82, 78, 480), decor: true, closed: true },
-  { ...sadovayaSouth('premises-2', 'vacant', L('Помещение на Садовой'), 500, 240, 152, 201, 760), decor: true },
-  sadovayaSouth('home-6', 'home', L('Дом 6'), 780, 240, 155, 206, 1040),
-  sadovayaSouth('home-7', 'home', L('Дом 7'), 1060, 240, 168, 201, 1320),
+  sadovayaSouth('school', 'school', 'Школа', 20, 240, 167, 118, 280),
+  { ...sadovayaSouth('metro-2', 'metro', 'Метро «Кленовая», выход на Садовую', 300, 160, 82, 78, 480), decor: true, closed: true },
+  { ...sadovayaSouth('premises-2', 'vacant', 'Помещение на Садовой', 500, 240, 152, 201, 760), decor: true },
+  sadovayaSouth('home-6', 'home', 'Дом 6', 780, 240, 155, 206, 1040),
+  sadovayaSouth('home-7', 'home', 'Дом 7', 1060, 240, 168, 201, 1320),
 ];
 
 // ——— Деловой квартал: вторая карта, «за железной дорогой», туда едут на метро ———
@@ -397,43 +397,49 @@ function alley(name: string, territoryId: string): Place {
 }
 
 export const DELOVOY_PLACES: Place[] = [
-  { ...METRO_PLACE, name: L('Метро «Деловая»'), territoryId: PROSPEKT },
+  { ...METRO_PLACE, name: 'Метро «Деловая»', territoryId: PROSPEKT },
   // Конкурент по утреннему кофе встаёт сюда; пока свободно — просто киоск
-  { ...KIOSK_PLACE, name: L('Киоск у\u00a0метро'), territoryId: PROSPEKT },
-  building('bc-alfa', 'office', L('БЦ «Альфа»'), 'left', 100, 268, 200, PROSPEKT),
-  building('bistro', 'cafe', L('Помещение под\u00a0бистро'), 'left', 308, 496, 204, PROSPEKT),
-  building('cowork', 'office', L('Коворкинг «Улей»'), 'left', 536, 704, 183, PROSPEKT),
+  { ...KIOSK_PLACE, name: 'Киоск у\u00a0метро', territoryId: PROSPEKT },
+  building('bc-alfa', 'office', 'БЦ «Альфа»', 'left', 100, 268, 200, PROSPEKT),
+  building('bistro', 'cafe', 'Помещение под\u00a0бистро', 'left', 308, 496, 204, PROSPEKT),
+  building('cowork', 'office', 'Коворкинг «Улей»', 'left', 536, 704, 183, PROSPEKT),
   // «Меридиан» — вперёд, к Садовой; за ним — БЦ «Восток», переехавший с площади (там теперь мэрия)
-  building('bc-meridian', 'office', L('БЦ «Меридиан»'), 'left', 832, 1040, 117, PROSPEKT),
+  building('bc-meridian', 'office', 'БЦ «Меридиан»', 'left', 832, 1040, 117, PROSPEKT),
   // Вход сбоку, над крышей «Меридиана»; сотрудники — новые жители (word.ts, TURNOVER.newOffices)
   (() => {
-    const p = building('bc-vostok', 'office', L('БЦ «Восток»'), 'left', 701, 890, 117, PROSPEKT);
+    const p = building('bc-vostok', 'office', 'БЦ «Восток»', 'left', 701, 890, 117, PROSPEKT);
     p.door = { x: 250, y: 856 };
     p.front = { x: sidewalkX('left'), y: 856 };
     return p;
   })(),
-  building('bc-tower', 'office', L('Башня «Деловая»'), 'right', 100, 348, 32, PROSPEKT),
-  building('shop', 'shop', L('Магазин «Перекус»'), 'right', 388, 526, 25, PROSPEKT),
-  building('apart-1', 'home', L('Апартаменты «Сити»'), 'right', 566, 734, 45, PROSPEKT),
+  building('bc-tower', 'office', 'Башня «Деловая»', 'right', 100, 348, 32, PROSPEKT),
+  building('shop', 'shop', 'Магазин «Перекус»', 'right', 388, 526, 25, PROSPEKT),
+  building('apart-1', 'home', 'Апартаменты «Сити»', 'right', 566, 734, 45, PROSPEKT),
   { ...BUS_PLACE, territoryId: PROSPEKT },
   // Вместо маленького сквера — старые дома купеческого квартала, вместо большого — площадь с памятником
-  building('house-1', 'home', L('Особняк Гордеева'), 'right', 770, 880, 70, PEREULOK),
-  sadovaya('house-2', 'home', L('Доходный дом'), 590, 120, 140, 60, PEREULOK),
-  sadovaya('house-3', 'home', L('Дом с\u00a0арками'), 730, 130, 140, 65, PEREULOK),
+  building('house-1', 'home', 'Особняк Гордеева', 'right', 770, 880, 70, PEREULOK),
+  sadovaya('house-2', 'home', 'Доходный дом', 590, 120, 140, 60, PEREULOK),
+  sadovaya('house-3', 'home', 'Дом с\u00a0арками', 730, 130, 140, 65, PEREULOK),
   // Здания и аллея — раньше площади: нажатие выбирает первое место под пальцем
-  plazaBuilding('tax', 'office', L('Налоговая инспекция'), 760, 280, 140, PEREULOK),
-  plazaBuilding('accounting', 'office', L('Бухгалтерия «Баланс»'), 1100, 260, 130, PEREULOK),
-  alley(L('Аллея'), PEREULOK),
-  bigPark(L('Площадь Гордеева'), PEREULOK),
+  plazaBuilding('tax', 'office', 'Налоговая инспекция', 760, 280, 140, PEREULOK),
+  plazaBuilding('accounting', 'office', 'Бухгалтерия «Баланс»', 1100, 260, 130, PEREULOK),
+  alley('Аллея', PEREULOK),
+  bigPark('Площадь Гордеева', PEREULOK),
   // Бывший БЦ «Восток» — мэрия (mayor.ts): здесь же работают её сотрудники
-  sadovaya('bc-east', 'office', L('Мэрия'), 900, 240, 168, 120, PEREULOK),
-  sadovaya('bc-bank', 'office', L('Банк и\u00a0офисы'), 1180, 240, 168, 120, PEREULOK),
-  sadovayaSouth('school', 'school', L('Институт экономики'), 20, 240, 167, 118, 280, PEREULOK),
-  { ...sadovayaSouth('metro-2', 'metro', L('Метро «Деловая», второй выход'), 300, 160, 82, 78, 480, PEREULOK), decor: true, closed: true },
-  { ...sadovayaSouth('gym', 'vacant', L('Фитнес-клуб'), 500, 240, 152, 201, 760, PEREULOK), decor: true },
-  sadovayaSouth('apart-2', 'home', L('Жилой дом'), 780, 240, 180, 196, 1040, PEREULOK),
-  sadovayaSouth('bc-glass', 'office', L('БЦ «Стекло»'), 1060, 240, 175, 160, 1320, PEREULOK),
+  sadovaya('bc-east', 'office', 'Мэрия', 900, 240, 168, 120, PEREULOK),
+  sadovaya('bc-bank', 'office', 'Банк и\u00a0офисы', 1180, 240, 168, 120, PEREULOK),
+  sadovayaSouth('school', 'school', 'Институт экономики', 20, 240, 167, 118, 280, PEREULOK),
+  { ...sadovayaSouth('metro-2', 'metro', 'Метро «Деловая», второй выход', 300, 160, 82, 78, 480, PEREULOK), decor: true, closed: true },
+  { ...sadovayaSouth('gym', 'vacant', 'Фитнес-клуб', 500, 240, 152, 201, 760, PEREULOK), decor: true },
+  sadovayaSouth('apart-2', 'home', 'Жилой дом', 780, 240, 180, 196, 1040, PEREULOK),
+  sadovayaSouth('bc-glass', 'office', 'БЦ «Стекло»', 1060, 240, 175, 160, 1320, PEREULOK),
 ];
+
+// Places (including spread copies) keep their source key. The accessor is display-only.
+for (const p of [...PLACES, ...DELOVOY_PLACES]) {
+  const key = p.name;
+  Object.defineProperty(p, 'name', { enumerable: true, get: () => L(key) });
+}
 
 export type DistrictId = 'klenovaya' | 'delovoy';
 
@@ -447,8 +453,8 @@ export interface District {
 }
 
 export const DISTRICTS: Record<DistrictId, District> = {
-  klenovaya: { id: 'klenovaya', name: L('Кленовая'), streets: [L('Кленовая'), L('Садовая')], places: PLACES },
-  delovoy: { id: 'delovoy', name: L('Деловой квартал'), streets: [L('Деловой проспект'), L('Банковский переулок')], places: DELOVOY_PLACES },
+  klenovaya: { id: 'klenovaya', get name() { return L('Кленовая'); }, get streets() { return [L('Кленовая'), L('Садовая')] as [string, string]; }, places: PLACES },
+  delovoy: { id: 'delovoy', get name() { return L('Деловой квартал'); }, get streets() { return [L('Деловой проспект'), L('Банковский переулок')] as [string, string]; }, places: DELOVOY_PLACES },
 };
 
 const BY_ID: Record<DistrictId, Map<string, Place>> = {

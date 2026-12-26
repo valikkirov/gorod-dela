@@ -41,8 +41,8 @@ export const LOAN = {
 };
 
 export const LOAN_LABEL: Record<LoanSource, string> = {
-  bank: L('Банк'),
-  private: L('Частный заём'),
+  get bank() { return L('Банк'); },
+  get private() { return L('Частный заём'); },
 };
 
 export interface Loan {

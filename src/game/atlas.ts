@@ -154,6 +154,7 @@ export const ATLASES: Record<string, { url: string; frames: Frames }> = {
   },
   ground: { url: groundUrl, frames: PROP_FRAMES },
   buildings: { url: buildingsUrl, frames: BUILDING_FRAMES },
+  'buildings-en': { url: buildingsEnUrl, frames: BUILDING_FRAMES },
   lights: { url: lightsUrl, frames: LIGHT_FRAMES },
   // Бесшовные текстуры земли: рисуются узором, кадр — вся картинка
   'tex-grass': { url: texGrassUrl, frames: { 'tex-grass': TEXTURE_FRAMES['tex-grass'] } },
@@ -183,7 +184,8 @@ export const ATLASES: Record<string, { url: string; frames: Frames }> = {
 /** Новогодний сезон: трава, плитка, лес и крыши — в снегу. Вызывать до загрузки сцены */
 export function useWinter(): void {
   // Те же имена кадров, кадры выше на сугробы: здания стоят низом, встают на то же место
-  ATLASES.buildings = { url: englishSigns ? buildingsWinterEnUrl : buildingsWinterUrl, frames: BUILDING_WINTER_FRAMES };
+  ATLASES.buildings = { url: buildingsWinterUrl, frames: BUILDING_WINTER_FRAMES };
+  ATLASES['buildings-en'] = { url: buildingsWinterEnUrl, frames: BUILDING_WINTER_FRAMES };
   ATLASES['tex-grass'].url = texGrassWinterUrl;
   ATLASES['tex-sidewalk'].url = texSidewalkWinterUrl;
   ATLASES['tex-forest'].url = texForestWinterUrl;
@@ -197,9 +199,8 @@ export const isWinter = (): boolean => winter;
 let englishSigns = false;
 
 /** Игра на английском: вывески на зданиях по-английски (scripts/en_signs.py). Вызывать до загрузки сцены */
-export function useEnglishSigns(): void {
-  englishSigns = true;
-  ATLASES.buildings.url = winter ? buildingsWinterEnUrl : buildingsEnUrl;
+export function useEnglishSigns(enabled = true): void {
+  englishSigns = enabled;
 }
 /** Зимний кадр вместо летнего, если он есть и сейчас сезон */
 export function seasonal(frame: string): string {
@@ -252,10 +253,10 @@ export function walkerFrame(kind: ResidentKind, hero: HeroId | null, facing: Fac
 
 /** В каком атласе лежит кадр — спрайты из разных наборов можно смешивать */
 const FRAME_TEXTURE = new Map<string, string>();
-for (const [key, atlas] of Object.entries(ATLASES)) for (const name of Object.keys(atlas.frames)) FRAME_TEXTURE.set(name, key);
+for (const [key, atlas] of Object.entries(ATLASES)) if (key !== 'buildings-en') for (const name of Object.keys(atlas.frames)) FRAME_TEXTURE.set(name, key);
 
 export function textureOf(frame: string): string {
   const key = FRAME_TEXTURE.get(frame);
   if (!key) throw new Error(`Нет кадра ${frame} в атласах`);
-  return key;
+  return key === 'buildings' && englishSigns ? 'buildings-en' : key;
 }

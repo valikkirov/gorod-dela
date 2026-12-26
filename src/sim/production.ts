@@ -13,13 +13,13 @@ export const RUNS: readonly RunId[] = ['morning', 'day'];
 export const PRODUCTION = {
   /** Изделия: название и себестоимость сырья за штуку */
   products: {
-    bread: { name: L('Хлеб'), cost: 20 },
-    bun: { name: L('Булочки и пирожки'), cost: 25 },
-    croissant: { name: L('Круассаны и слойки'), cost: 30 },
+    bread: { get name() { return L('Хлеб'); }, cost: 20 },
+    bun: { get name() { return L('Булочки и пирожки'); }, cost: 25 },
+    croissant: { get name() { return L('Круассаны и слойки'); }, cost: 30 },
   } as Record<BakeId, { name: string; cost: number }>,
   /** Когда готова закладка: утренняя к открытию и привозу, дневная — к обеду */
   runAt: { morning: hm(6), day: hm(13) } as Record<RunId, number>,
-  runName: { morning: L('Утро, к 6:00'), day: L('День, к 13:00') } as Record<RunId, string>,
+  runName: { get morning() { return L('Утро, к 6:00'); }, get day() { return L('День, к 13:00'); } } as Record<RunId, string>,
   /** Сколько штук печь печёт за одну закладку */
   perOven: 40,
   /** Вторая печь: цена и потолок */

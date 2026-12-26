@@ -2,7 +2,7 @@
 // Только шаблоны по журналу дня (DayReport) — ничего не выдумывается и ничего не хранится:
 // хроника собирается заново из отчётов, поэтому сохранению она не нужна.
 import type { DayReport, RejectReason } from './cafe';
-import { getLang, L, num, tr } from './i18n';
+import { getLang, L, num, tr, verbatim, historicalText } from './i18n';
 import { periodByIndex } from './periods';
 import type { DistrictId } from './world';
 
@@ -34,8 +34,8 @@ export const CHRONICLE_STORIES = 4;
 const LOST_NEWS = 7;
 
 export const CHRONICLE_TITLE: Record<DistrictId, string> = {
-  klenovaya: L('Новости Кленовой'),
-  delovoy: L('Вести Делового квартала'),
+  get klenovaya() { return L('Новости Кленовой'); },
+  get delovoy() { return L('Вести Делового квартала'); },
 };
 
 /** Почему уходили — заголовок и пояснение; причины «фона» (не по пути, не знал) в газету не попадают */
@@ -68,7 +68,8 @@ function times(n: number): string {
 }
 
 /** Метка события, решённого по умолчанию: такие в хронику не берём, если есть живые */
-const AUTO = tr` (не\u00a0успели решить)`;
+const AUTO_RU = ' (не\u00a0успели решить)';
+const AUTO_EN = ' (no decision made)';
 
 function hoursOf(days: DayReport[], pick: (r: DayReport) => number[] | undefined): number[] {
   const out = new Array<number>(24).fill(0);
@@ -99,13 +100,13 @@ function candidates(days: DayReport[], prevDays: DayReport[], names: ChronicleNa
   const add = (score: number, key: string, s: ChronicleStory) => out.push([score, key, s]);
 
   // Знакомые лица: новости о постоянных гостях — как есть, это уже живые истории
-  const news = days.flatMap((r) => r.news ?? []);
+  const news = days.flatMap((r) => (r.news ?? []).map(historicalText));
   if (news.length) add(9, 'news', { icon: '👋', title: L('Знакомые лица'), text: `${news.slice(-2).join('. ')}.`.replace(/\.\.$/, '.') });
 
   // Случай недели: что случилось и что выбрал владелец; решённое самим — интереснее, чем по умолчанию
   const events = days.flatMap((r) => r.events ?? []);
-  const live = events.filter((e) => !e.endsWith(AUTO));
-  if (live.length) add(8, 'event', { icon: '📌', title: L('Случай недели'), text: live[live.length - 1] });
+  const live = events.filter((e) => !e.endsWith(AUTO_RU) && !e.endsWith(AUTO_EN));
+  if (live.length) add(8, 'event', { icon: '📌', title: L('Случай недели'), text: historicalText(live[live.length - 1]) });
 
   // Главная причина, по которой уходили
   const lost: Partial<Record<RejectReason, number>> = {};
@@ -123,7 +124,7 @@ function candidates(days: DayReport[], prevDays: DayReport[], names: ChronicleNa
   if (company >= 3)
     add(6, 'company', {
       icon: '☕',
-      title: tr`${names.cafe}\u00a0—\u00a0место встречи`,
+      title: tr`${verbatim(names.cafe)}\u00a0—\u00a0место встречи`,
       text: tr`За\u00a0неделю постоянные гости ${times(company)} приводили с\u00a0собой знакомых.`,
     });
 
@@ -165,8 +166,8 @@ function candidates(days: DayReport[], prevDays: DayReport[], names: ChronicleNa
     const changed = was && was[0] !== hit[0];
     add(changed ? 5 : 4, `hit:${hit[0]}`, {
       icon: '⭐',
-      title: changed ? tr`Новый хит\u00a0—\u00a0${name}` : tr`Хит недели\u00a0—\u00a0${name}`,
-      text: changed ? tr`${num(hit[1])} за\u00a0неделю, обогнали «${names.item(was[0])}».` : tr`${num(hit[1])} за\u00a0неделю\u00a0—\u00a0больше всего в\u00a0меню.`,
+      title: changed ? tr`Новый хит\u00a0—\u00a0${verbatim(name)}` : tr`Хит недели\u00a0—\u00a0${verbatim(name)}`,
+      text: changed ? tr`${num(hit[1])} за\u00a0неделю, обогнали «${verbatim(names.item(was[0]))}».` : tr`${num(hit[1])} за\u00a0неделю\u00a0—\u00a0больше всего в\u00a0меню.`,
     });
   }
 

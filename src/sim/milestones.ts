@@ -53,14 +53,14 @@ export const calmDay = (r: DayReport): boolean =>
 export const MILESTONES: Milestone[] = [
   {
     id: 'hundred',
-    title: L('Первая сотня гостей'),
-    hint: L('Обслужить 100 гостей'),
+    get title() { return L('Первая сотня гостей'); },
+    get hint() { return L('Обслужить 100 гостей'); },
     progress: (c) => [c.reports.reduce((s, r) => s + r.guests, 0), 100],
   },
   {
     id: 'week-plus',
-    title: L('Неделя в\u00a0плюсе'),
-    hint: L('Прибыль за\u00a0последние 7 дней больше нуля'),
+    get title() { return L('Неделя в\u00a0плюсе'); },
+    get hint() { return L('Прибыль за\u00a0последние 7 дней больше нуля'); },
     progress: (c) => {
       const w = lastWeek(c.reports);
       return [w && weekProfit(w) > 0 ? 1 : 0, 1];
@@ -72,14 +72,14 @@ export const MILESTONES: Milestone[] = [
   },
   {
     id: 'no-queue',
-    title: L('Без очереди'),
-    hint: L('Будний день от\u00a030 гостей, и\u00a0никто не\u00a0ушёл из‑за очереди'),
+    get title() { return L('Без очереди'); },
+    get hint() { return L('Будний день от\u00a030 гостей, и\u00a0никто не\u00a0ушёл из‑за очереди'); },
     progress: (c) => [c.reports.some(calmDay) ? 1 : 0, 1],
   },
   {
     id: 'no-waste',
-    title: L('Бережливость'),
-    hint: L('За\u00a0неделю списали меньше 10\u00a0% закупленного'),
+    get title() { return L('Бережливость'); },
+    get hint() { return L('За\u00a0неделю списали меньше 10\u00a0% закупленного'); },
     progress: (c) => {
       const w = lastWeek(c.reports);
       return [w && wasteShare(w) < WASTE_SHARE ? 1 : 0, 1];
@@ -91,20 +91,20 @@ export const MILESTONES: Milestone[] = [
   },
   {
     id: 'regulars',
-    title: L('Свои люди'),
-    hint: L('40 постоянных гостей: привыкли к\u00a0кафе и\u00a0заходили на\u00a0этой неделе'),
+    get title() { return L('Свои люди'); },
+    get hint() { return L('40 постоянных гостей: привыкли к\u00a0кафе и\u00a0заходили на\u00a0этой неделе'); },
     progress: (c) => [c.loyal, 40],
   },
   {
     id: 'cushion',
-    title: L('Вложения вернулись'),
-    hint: L('В\u00a0кассе больше, чем было до\u00a0открытия'),
+    get title() { return L('Вложения вернулись'); },
+    get hint() { return L('В\u00a0кассе больше, чем было до\u00a0открытия'); },
     progress: (c) => [Math.max(0, Math.round(c.cash)), c.startCash],
   },
   {
     id: 'known',
-    title: L('Узнаваемое место'),
-    hint: L('О\u00a0кафе знают 80\u00a0% жителей'),
+    get title() { return L('Узнаваемое место'); },
+    get hint() { return L('О\u00a0кафе знают 80\u00a0% жителей'); },
     progress: (c) => [c.aware, Math.ceil(c.population * 0.8)],
   },
 ];
@@ -131,54 +131,54 @@ export interface Upgrade {
 export const UPGRADES: Upgrade[] = [
   {
     id: 'machine',
-    name: L('Вторая кофемашина'),
+    get name() { return L('Вторая кофемашина'); },
     cost: 60_000,
-    effect: L('Заказ готовится быстрее: 3\u00a0мин вместо 4, с\u00a0бариста\u00a0— 1,5 вместо 2'),
+    get effect() { return L('Заказ готовится быстрее: 3\u00a0мин вместо 4, с\u00a0бариста\u00a0— 1,5 вместо 2'); },
     unlock: 'hundred',
     premises: ['cafe', 'kiosk'],
   },
   {
     id: 'showcase',
-    name: L('Холодильная витрина'),
+    get name() { return L('Холодильная витрина'); },
     cost: 40_000,
-    effect: L('Скоропорт хранится на\u00a0день дольше'),
+    get effect() { return L('Скоропорт хранится на\u00a0день дольше'); },
     unlock: 'week-plus',
     premises: ['cafe', 'kiosk'],
   },
   // Стойка киоска
   {
     id: 'terminal',
-    name: L('Терминал для карт'),
+    get name() { return L('Терминал для карт'); },
     cost: 5_000,
-    effect: L('Оплата быстрее: на\u00a0гостя −15\u00a0% времени, очередь короче'),
+    get effect() { return L('Оплата быстрее: на\u00a0гостя −15\u00a0% времени, очередь короче'); },
     premises: ['kiosk'],
   },
   {
     id: 'board',
-    name: L('Меню-доска с\u00a0подсветкой'),
+    get name() { return L('Меню-доска с\u00a0подсветкой'); },
     cost: 5_000,
-    effect: L('Прохожие замечают киоск в\u00a01,5 раза чаще, вечером\u00a0— вдвое. Меню видно издалека: заходят охотнее'),
+    get effect() { return L('Прохожие замечают киоск в\u00a01,5 раза чаще, вечером\u00a0— вдвое. Меню видно издалека: заходят охотнее'); },
     premises: ['kiosk'],
   },
   {
     id: 'pastry',
-    name: L('Витринка с\u00a0выпечкой на\u00a0стойке'),
+    get name() { return L('Витринка с\u00a0выпечкой на\u00a0стойке'); },
     cost: 6_000,
-    effect: L('Выпечка на\u00a0виду: примерно 1\u00a0из\u00a07 гостей докупает её к\u00a0кофе или чаю'),
+    get effect() { return L('Выпечка на\u00a0виду: примерно 1\u00a0из\u00a07 гостей докупает её к\u00a0кофе или чаю'); },
     premises: ['kiosk'],
   },
   {
     id: 'shelves',
-    name: L('Полки с\u00a0зерном и\u00a0цветок'),
+    get name() { return L('Полки с\u00a0зерном и\u00a0цветок'); },
     cost: 4_000,
-    effect: L('Киоск выглядит обжитым: заходят чуть охотнее, постоянными становятся быстрее'),
+    get effect() { return L('Киоск выглядит обжитым: заходят чуть охотнее, постоянными становятся быстрее'); },
     premises: ['kiosk'],
   },
   {
     id: 'awning',
-    name: L('Навес над\u00a0окном'),
+    get name() { return L('Навес над\u00a0окном'); },
     cost: 6_000,
-    effect: L('Снаружи. Без навеса в\u00a0дождь у\u00a0окна не\u00a0стоят в\u00a0очереди больше трёх человек'),
+    get effect() { return L('Снаружи. Без навеса в\u00a0дождь у\u00a0окна не\u00a0стоят в\u00a0очереди больше трёх человек'); },
     premises: ['kiosk'],
   },
 ];

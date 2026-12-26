@@ -19,6 +19,7 @@ import {
   type StyleId,
 } from '../sim/interior';
 import { formatMoney } from '../sim/economy';
+import { menuItemLabel } from '../sim/cafe';
 import type { ResidentKind } from '../sim/residents';
 import type { Simulation } from '../sim/simulation';
 import cafeRoomUrl from './art/hall3/room.webp';
@@ -196,48 +197,48 @@ function thumb(id: FurnitureId): string {
 }
 
 const SLOT_TITLE: Record<string, string> = {
-  rug: L('Пол в\u00a0центре'),
-  'wall-1': L('Стена над диваном'),
-  'wall-2': L('Стена повыше'),
-  corner: L('У\u00a0стены слева'),
-  shelf: L('У\u00a0стены справа'),
-  nook: L('Угол у\u00a0окна'),
-  window: L('Под окном'),
-  'small-1': L('Угол у\u00a0входа в\u00a0зал'),
-  'table-1': L('Стол у\u00a0стойки'),
-  'table-2': L('Стол слева'),
-  'table-3': L('Стол в\u00a0центре'),
-  'table-4': L('Стол у\u00a0витрины'),
-  walls: L('Стены'),
-  floor: L('Пол'),
-  feature: L('Акцент на\u00a0стене'),
-  touch: L('Деталь'),
-  tree: L('Угол у\u00a0двери'),
-  garland: L('Окно'),
-  'b-tree': L('Угол у\u00a0двери'),
-  'b-garland': L('Окно'),
-  'b-wall-l': L('Стена слева'),
-  'b-wall-c': L('Над раздачей'),
-  'b-wall-r': L('Стена справа'),
-  'b-corner': L('Угол у\u00a0раздачи'),
-  'b-window': L('Под окном'),
-  'b-center': L('Центр зала'),
-  'b-side': L('У\u00a0правой стены'),
-  'b-door': L('У\u00a0двери'),
-  'b-front-1': L('Столик слева'),
-  'b-front-2': L('Столик справа'),
+  get rug() { return L('Пол в\u00a0центре'); },
+  get 'wall-1'() { return L('Стена над диваном'); },
+  get 'wall-2'() { return L('Стена повыше'); },
+  get corner() { return L('У\u00a0стены слева'); },
+  get shelf() { return L('У\u00a0стены справа'); },
+  get nook() { return L('Угол у\u00a0окна'); },
+  get window() { return L('Под окном'); },
+  get 'small-1'() { return L('Угол у\u00a0входа в\u00a0зал'); },
+  get 'table-1'() { return L('Стол у\u00a0стойки'); },
+  get 'table-2'() { return L('Стол слева'); },
+  get 'table-3'() { return L('Стол в\u00a0центре'); },
+  get 'table-4'() { return L('Стол у\u00a0витрины'); },
+  get walls() { return L('Стены'); },
+  get floor() { return L('Пол'); },
+  get feature() { return L('Акцент на\u00a0стене'); },
+  get touch() { return L('Деталь'); },
+  get tree() { return L('Угол у\u00a0двери'); },
+  get garland() { return L('Окно'); },
+  get 'b-tree'() { return L('Угол у\u00a0двери'); },
+  get 'b-garland'() { return L('Окно'); },
+  get 'b-wall-l'() { return L('Стена слева'); },
+  get 'b-wall-c'() { return L('Над раздачей'); },
+  get 'b-wall-r'() { return L('Стена справа'); },
+  get 'b-corner'() { return L('Угол у\u00a0раздачи'); },
+  get 'b-window'() { return L('Под окном'); },
+  get 'b-center'() { return L('Центр зала'); },
+  get 'b-side'() { return L('У\u00a0правой стены'); },
+  get 'b-door'() { return L('У\u00a0двери'); },
+  get 'b-front-1'() { return L('Столик слева'); },
+  get 'b-front-2'() { return L('Столик справа'); },
 };
 
 const LIKE_LABEL: Record<ResidentKind, string> = {
-  office: L('офисным'),
-  student: L('студентам'),
-  pensioner: L('пенсионерам'),
-  shopkeeper: L('продавцам'),
-  remote: L('фрилансерам'),
-  youth: L('молодёжи'),
-  nightworker: L('ночной смене'),
-  passenger: L('пассажирам'),
-  visitor: L('гостям района'),
+  get office() { return L('офисным'); },
+  get student() { return L('студентам'); },
+  get pensioner() { return L('пенсионерам'); },
+  get shopkeeper() { return L('продавцам'); },
+  get remote() { return L('фрилансерам'); },
+  get youth() { return L('молодёжи'); },
+  get nightworker() { return L('ночной смене'); },
+  get passenger() { return L('пассажирам'); },
+  get visitor() { return L('гостям района'); },
 };
 
 function pct(v: number, of: number): string {
@@ -279,7 +280,7 @@ const esc = (t: string): string => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', 
 
 function menuBoard(sim: Simulation | null): string {
   const items = sim ? sim.cafe.menu : [];
-  const rows = items.map((m) => `<li><span>${esc(m.name)}</span><b>${m.price}</b></li>`).join('');
+  const rows = items.map((m) => `<li><span>${esc(menuItemLabel(m))}</span><b>${money(m.price)}</b></li>`).join('');
   const style = `left:${pct(BOARD.x, HALL_ROOM.w)};top:${pct(BOARD.y, HALL_ROOM.h)};width:${pct(BOARD.w, HALL_ROOM.w)};height:${pct(BOARD.h, HALL_ROOM.h)}`;
   return tr`<div class="hall-board" style="${style}" aria-label="Меню на доске"><ul>${rows}</ul></div>`;
 }
@@ -293,15 +294,15 @@ function bistroBoard(sim: Simulation): string {
   const lunch = menu.find((m) => m.id === 'lunch');
   const rest = menu.filter((m) => m !== lunch).sort((a, b) => Number(b.kind === 'lunch') - Number(a.kind === 'lunch'))
     .slice(0, 6);
-  const head = `<p class="board-head"><span>${esc(lunch ? lunch.name : L('Меню'))}</span>${lunch ? `<b>${lunch.price}</b>` : ''}</p>`;
-  const rows = rest.map((m) => `<li><span>${esc(m.name)}</span><b>${m.price}</b></li>`).join('');
+  const head = `<p class="board-head"><span>${esc(lunch ? menuItemLabel(lunch) : L('Меню'))}</span>${lunch ? `<b>${money(lunch.price)}</b>` : ''}</p>`;
+  const rows = rest.map((m) => `<li><span>${esc(menuItemLabel(m))}</span><b>${money(m.price)}</b></li>`).join('');
   const b = BISTRO_BOARD;
   const style = `left:${pct(b.x, HALL_ROOM.w)};top:${pct(b.y, HALL_ROOM.h)};width:${pct(b.w, HALL_ROOM.w)};height:${pct(b.h, HALL_ROOM.h)}`;
   return tr`<div class="hall-board bistro" style="${style}" aria-label="Меню на доске">${head}<ul>${rows}</ul></div>`;
 }
 
 /** Бариста за стойкой — отдельный слой размером с комнату (scripts/cut_hall.py): только когда он на смене */
-const baristaLayer = tr`<img class="hall-barista" src="${art('barista')}" alt="Бариста за стойкой">`;
+const baristaLayer = () => tr`<img class="hall-barista" src="${art('barista')}" alt="Бариста за стойкой">`;
 
 /** Миниатюра комплектации: тот же зал из тех же кусков, без кнопок и гостей */
 function miniHall(layout: Partial<Record<string, FurnitureId>>): string {
@@ -369,7 +370,7 @@ export function hallTab(sim: Simulation, selected: string | null): string {
     <div class="hall" style="background-image:url(${roomUrl})">${
       finishHtml(layout) +
       friendsHtml(hall.friends) +
-      (kind === 'cafe' ? `${menuBoard(sim)}${sim.cafe.baristas > 0 ? baristaLayer : ''}` : layout['b-wall-r'] === 'menuboard' ? bistroBoard(sim) : '')
+      (kind === 'cafe' ? `${menuBoard(sim)}${sim.cafe.baristas > 0 ? baristaLayer() : ''}` : layout['b-wall-r'] === 'menuboard' ? bistroBoard(sim) : '')
     }${things}</div>
     <button class="share-hall" data-action="share-hall">📸 Показать свой зал</button>
     ${contestOn() ? contestBlock() : ''}
@@ -389,18 +390,18 @@ export function hallTab(sim: Simulation, selected: string | null): string {
 }
 
 const ANNEX_TITLE: Record<string, string> = {
-  'x-sofa': L('Диван у\u00a0стены'),
-  'x-shelf': L('Шкаф у\u00a0стены'),
-  'x-plant': L('Угол у\u00a0прохода'),
-  'x-bar': L('Под окном'),
-  'x-table-4': L('Стол слева'),
-  'x-table-2': L('Стол справа'),
-  'xb-palm': L('Угол у\u00a0прохода'),
-  'xb-tv': L('Стена'),
-  'xb-booth': L('Кабинка у\u00a0стены'),
-  'xb-center': L('Центр зала'),
-  'xb-front': L('Столик слева'),
-  'xb-window': L('Под окном'),
+  get 'x-sofa'() { return L('Диван у\u00a0стены'); },
+  get 'x-shelf'() { return L('Шкаф у\u00a0стены'); },
+  get 'x-plant'() { return L('Угол у\u00a0прохода'); },
+  get 'x-bar'() { return L('Под окном'); },
+  get 'x-table-4'() { return L('Стол слева'); },
+  get 'x-table-2'() { return L('Стол справа'); },
+  get 'xb-palm'() { return L('Угол у\u00a0прохода'); },
+  get 'xb-tv'() { return L('Стена'); },
+  get 'xb-booth'() { return L('Кабинка у\u00a0стены'); },
+  get 'xb-center'() { return L('Центр зала'); },
+  get 'xb-front'() { return L('Столик слева'); },
+  get 'xb-window'() { return L('Под окном'); },
 };
 
 /** Летняя веранда: купить в любой сезон, работает в июне — августе без дождя */
@@ -489,10 +490,10 @@ export function hallPicker(sim: Simulation, selected: string): { title: string; 
 }
 
 const AUDIENCE_LABEL: Record<StyleId, string> = {
-  home: L('всем понемногу'),
-  loft: L('молодёжи, фрилансерам и\u00a0студентам'),
-  scandi: L('офисным и\u00a0фрилансерам'),
-  classic: L('пенсионерам и\u00a0гостям района'),
+  get home() { return L('всем понемногу'); },
+  get loft() { return L('молодёжи, фрилансерам и\u00a0студентам'); },
+  get scandi() { return L('офисным и\u00a0фрилансерам'); },
+  get classic() { return L('пенсионерам и\u00a0гостям района'); },
 };
 
 /** Стиль зала: какой сейчас, сколько элементов у каждого, кому нравится и сколько таких вокруг */

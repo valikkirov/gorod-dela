@@ -24,7 +24,7 @@ import type { RejectReason } from '../sim/cafe';
 import type { WantKind } from '../sim/demand';
 import { iconUrl } from './icons';
 
-import { L, tr } from '../sim/i18n';
+import { L, tr, verbatim } from '../sim/i18n';
 export interface SceneHooks {
   /** Точка, которую показывает сцена (её район — карта) */
   sim: Simulation;
@@ -62,19 +62,19 @@ export const DISTRICT_X: Record<DistrictId, number> = { klenovaya: 0, delovoy: W
 
 const REASON_SHORT: Record<RejectReason, string> = {
   'not-open': '',
-  closed: L('закрыто'),
-  expensive: L('дорого'),
-  'off-route': L('не по пути'),
-  'no-item': L('нет в меню'),
-  queue: L('очередь'),
-  'no-time': L('не дождался'),
-  mood: L('не сегодня'),
-  'out-of-stock': L('кончилось'),
-  unaware: L('не знает о заведении'),
-  rival: L('к конкуренту'),
-  taste: L('не его вкус'),
-  'no-staff': L('некому обслужить'),
-  company: L('компания против'),
+  get closed() { return L('закрыто'); },
+  get expensive() { return L('дорого'); },
+  get 'off-route'() { return L('не по пути'); },
+  get 'no-item'() { return L('нет в меню'); },
+  get queue() { return L('очередь'); },
+  get 'no-time'() { return L('не дождался'); },
+  get mood() { return L('не сегодня'); },
+  get 'out-of-stock'() { return L('кончилось'); },
+  get unaware() { return L('не знает о заведении'); },
+  get rival() { return L('к конкуренту'); },
+  get taste() { return L('не его вкус'); },
+  get 'no-staff'() { return L('некому обслужить'); },
+  get company() { return L('компания против'); },
 };
 
 const FONT = 'Inter, system-ui, sans-serif';
@@ -566,6 +566,17 @@ export class StreetScene extends Phaser.Scene {
 
   private at(id: string): Place {
     return place(id, this.district);
+  }
+
+  /** Both language atlases are preloaded. Swap textures on existing sprites, without touching the camera or scene lifecycle. */
+  refreshLanguage(): void {
+    if (!this.sys.isActive()) return;
+    for (const obj of this.children.list) {
+      if (obj instanceof Phaser.GameObjects.Image && ['buildings', 'buildings-en'].includes(obj.texture.key)) {
+        const frame = String(obj.frame.name);
+        obj.setTexture(textureOf(frame), frame);
+      }
+    }
   }
 
   preload(): void {
@@ -1269,7 +1280,7 @@ export class StreetScene extends Phaser.Scene {
       // Своя точка переехала сюда — фасад «кафе/бистро в этом помещении»
       const movedHere = mine && (owner ?? sim) === sim && sim.site === shop.place.id && art.moved ? art.moved : null;
       const frame = ncFrame ?? movedHere ?? (theirs ? art.rival : mine ? art.open : art.rent);
-      if (shop.sprite.frame.name !== frame) shop.sprite.setTexture(textureOf(frame), frame);
+      if (shop.sprite.frame.name !== frame || shop.sprite.texture.key !== textureOf(frame)) shop.sprite.setTexture(textureOf(frame), frame);
       const lights = this.windowLights.find((w) => w.place === shop.place)?.image;
       const lightFrame = ncFrame ? `${ncFrame}-lights` : movedHere ? `${movedHere}-lights` : theirs ? `${art.rival}-lights` : art.lights;
       if (lights && lights.frame.name !== lightFrame) lights.setTexture(textureOf(lightFrame), lightFrame);
@@ -1278,7 +1289,7 @@ export class StreetScene extends Phaser.Scene {
       const bakeryFree = shop.place.id === PREMISES.bakery.placeId && this.hooks.city.unlocked && !owner && !nc && this.district === PREMISES.bakery.district;
       const rentable = (!cafe.opened && PREMISES[shop.place.id as PremisesId]?.district === this.district) || bakeryFree;
       // Свободная пекарня — с приглашением и ценой, чтобы её было видно с карты
-      const name = mine ? ownCafe.title : annex ? tr`${cafe.title} · второй зал` : theirs ? them!.t.name : held ? L('🔑 Держишь за\u00a0собой') : bakeryFree ? L('🥐 Сдаётся под пекарню') : rentable ? L('Сдаётся') : '';
+      const name = mine ? ownCafe.title : annex ? tr`${verbatim(cafe.title)} · второй зал` : theirs ? them!.t.name : held ? L('🔑 Держишь за\u00a0собой') : bakeryFree ? L('🥐 Сдаётся под пекарню') : rentable ? L('Сдаётся') : '';
       const opening = owner ? owner.grandOpening : sim.grandOpening;
       const status = mine ? (ownOpen ? (opening ? L('🎀 открытие!') : L('открыто')) : L('закрыто')) : theirs ? tr`конкурент · ${theirsOpen ? L('открыто') : L('закрыто')}` : bakeryFree ? tr`открыть · ${formatMoney(PREMISES.bakery.openingCost)}` : rentable ? shop.place.name : '';
       shop.name.setText(name).setVisible(name !== '');

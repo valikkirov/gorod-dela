@@ -6,7 +6,7 @@ import { ECONOMY, formatMoney } from './economy';
 import type { ResidentKind } from './residents';
 import { WEATHER_LABEL } from './weather';
 
-import { L, tr } from './i18n';
+import { L, tr, localizedList } from './i18n';
 const NB = ' ';
 const money = formatMoney;
 
@@ -25,50 +25,50 @@ const ACTIONABLE: RejectReason[] = [
 ];
 
 const REASON_WHY: Record<RejectReason, string> = {
-  'not-open': tr`заведение ещё не открыто`,
-  closed: tr`было закрыто`,
-  expensive: L('дорого'),
-  'off-route': tr`не по пути`,
-  'no-item': tr`не нашли нужного в меню`,
-  queue: L('очередь'),
-  'no-time': tr`не дождались заказа`,
-  mood: tr`не сегодня`,
-  'out-of-stock': L('кончились продукты'),
-  unaware: tr`не знали о заведении`,
-  rival: tr`ушли к конкуренту`,
-  taste: tr`не их вкус`,
-  'no-staff': tr`некому было обслужить`,
-  company: tr`компания решила иначе`,
+  get 'not-open'() { return tr`заведение ещё не открыто`; },
+  get closed() { return tr`было закрыто`; },
+  get expensive() { return L('дорого'); },
+  get 'off-route'() { return tr`не по пути`; },
+  get 'no-item'() { return tr`не нашли нужного в меню`; },
+  get queue() { return L('очередь'); },
+  get 'no-time'() { return tr`не дождались заказа`; },
+  get mood() { return tr`не сегодня`; },
+  get 'out-of-stock'() { return L('кончились продукты'); },
+  get unaware() { return tr`не знали о заведении`; },
+  get rival() { return tr`ушли к конкуренту`; },
+  get taste() { return tr`не их вкус`; },
+  get 'no-staff'() { return tr`некому было обслужить`; },
+  get company() { return tr`компания решила иначе`; },
 };
 
 /** Кому: «Студентам дорого» */
 const KIND_DATIVE: Record<ResidentKind, string> = {
-  office: L('Офисным'),
-  student: L('Студентам'),
-  pensioner: L('Пенсионерам'),
-  shopkeeper: L('Продавцам'),
-  remote: L('Фрилансерам'),
-  youth: L('Молодёжи'),
-  nightworker: tr`Ночной смене`,
-  passenger: L('Пассажирам'),
-  visitor: tr`Гостям района`,
+  get office() { return L('Офисным'); },
+  get student() { return L('Студентам'); },
+  get pensioner() { return L('Пенсионерам'); },
+  get shopkeeper() { return L('Продавцам'); },
+  get remote() { return L('Фрилансерам'); },
+  get youth() { return L('Молодёжи'); },
+  get nightworker() { return tr`Ночной смене`; },
+  get passenger() { return L('Пассажирам'); },
+  get visitor() { return tr`Гостям района`; },
 };
 
 /** «чаще всего офисные» */
 const KIND_GENITIVE_PL: Record<ResidentKind, string> = {
-  office: L('офисные'),
-  student: L('студенты'),
-  pensioner: L('пенсионеры'),
-  shopkeeper: L('продавцы'),
-  remote: L('фрилансеры'),
-  youth: L('молодёжь'),
-  nightworker: tr`ночная смена`,
-  passenger: L('пассажиры'),
-  visitor: tr`гости района`,
+  get office() { return L('офисные'); },
+  get student() { return L('студенты'); },
+  get pensioner() { return L('пенсионеры'); },
+  get shopkeeper() { return L('продавцы'); },
+  get remote() { return L('фрилансеры'); },
+  get youth() { return L('молодёжь'); },
+  get nightworker() { return tr`ночная смена`; },
+  get passenger() { return L('пассажиры'); },
+  get visitor() { return tr`гости района`; },
 };
 
 /** «в прошлый понедельник», «в прошлую среду», «в прошлое воскресенье» */
-const LAST_WEEKDAY = [
+const LAST_WEEKDAY = localizedList(() => [
   L('в прошлый понедельник'),
   L('в прошлый вторник'),
   L('в прошлую среду'),
@@ -76,7 +76,7 @@ const LAST_WEEKDAY = [
   L('в прошлую пятницу'),
   L('в прошлую субботу'),
   L('в прошлое воскресенье'),
-].map((s) => s.replace(/ /g, NB));
+].map((s) => s.replace(/ /g, NB)));
 
 export interface Comparison {
   report: DayReport;

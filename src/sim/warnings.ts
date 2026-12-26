@@ -6,10 +6,10 @@ import { ECONOMY, formatMoney } from './economy';
 import { ingredient, recipeOf, type IngredientId } from './stock';
 import { windowOn } from './cafe';
 
-import { L, tr } from './i18n';
+import { L, tr, localizedList, decimal } from './i18n';
 
 /** «в субботу» — день недели в винительном падеже */
-const WEEKDAY_ACC = [L('в понедельник'), L('во вторник'), L('в среду'), L('в четверг'), L('в пятницу'), L('в субботу'), L('в воскресенье')];
+const WEEKDAY_ACC = localizedList(() => [L('в понедельник'), L('во вторник'), L('в среду'), L('в четверг'), L('в пятницу'), L('в субботу'), L('в воскресенье')]);
 
 /** Через сколько дней приедет заказ, сделанный в эту минуту: поставка в 6:00 */
 export function deliveryInDays(minuteOfDay: number): number {
@@ -111,7 +111,7 @@ export function staffWarnings(cafe: Cafe): string[] {
   } else if (over.length) {
     const hours = Math.ceil(most / 30) / 2;
     out.push(
-      tr`${cap(daysText(over))} без бариста точка открыта дольше, чем ты можешь стоять сам (${ECONOMY.ownerHours} ч): до ${String(hours).replace('.', ',')} ч в день гостей некому обслужить`,
+      tr`${cap(daysText(over))} без бариста точка открыта дольше, чем ты можешь стоять сам (${ECONOMY.ownerHours} ч): до ${decimal(hours, 1, 0)} ч в день гостей некому обслужить`,
     );
   }
   // Свои часы владельца вместе с персоналом тоже идут в его ECONOMY.ownerHours: не останется на то время, когда он один

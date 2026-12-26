@@ -1,4 +1,5 @@
 import { L } from '../sim/i18n';
+import { LANGUAGE_CHANGE } from './lang';
 
 /** Переносим те же кнопки с обработчиками. Шапка меняет высоту при переносах,
  * повороте и смене масштаба, поэтому размер листа считаем от её нижней границы. */
@@ -19,6 +20,7 @@ export function initMobileControls(): void {
   toggle.setAttribute('aria-controls', tools.id);
   toggle.title = L('Карта и звук');
   toggle.setAttribute('aria-label', toggle.title);
+  window.addEventListener(LANGUAGE_CHANGE, () => { toggle.title = L('Карта и звук'); toggle.setAttribute('aria-label', toggle.title); });
   toggle.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>';
   const expand = (open: boolean) => {
     tools.hidden = mobile.matches && !open;

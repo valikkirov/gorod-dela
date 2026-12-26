@@ -3,6 +3,7 @@
 import { BUS_LABEL, sound, type Bus } from './sound';
 
 import { L, tr } from '../sim/i18n';
+import { LANGUAGE_CHANGE } from './lang';
 const NB = ' ';
 
 export function initSoundPanel(): void {
@@ -35,6 +36,7 @@ export function initSoundPanel(): void {
     btn.setAttribute('aria-label', L('Настройки звука'));
   };
   render();
+  window.addEventListener(LANGUAGE_CHANGE, () => { panel.setAttribute('aria-label', L('Настройки звука')); render(); });
 
   btn.addEventListener('click', (ev) => {
     ev.stopPropagation();

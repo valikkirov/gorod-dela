@@ -1,15 +1,14 @@
 import type { IngredientId } from '../sim/stock';
 import type { DayReport } from '../sim/cafe';
 import { L } from '../sim/i18n';
-import { MARINA, ZINAIDA, LESHA } from '../sim/regulars';
 import type { HeroId } from '../sim/heroes';
 
 export function mentor(step: string): { id: HeroId; name: string } {
   if (step === 'resident' || step === 'card' || step === 'guess' || step === 'memory')
-    return { id: 'zinaida', name: ZINAIDA };
+    return { id: 'zinaida', name: L('Зинаида Петровна') };
   if (step === 'open' || step === 'speed' || step === 'venue') return { id: 'architect', name: L('Архитектор') };
-  if (['menu', 'price', 'reaction', 'guest', 'first'].includes(step)) return { id: 'lesha', name: LESHA };
-  return { id: 'marina', name: MARINA };
+  if (['menu', 'price', 'reaction', 'guest', 'first'].includes(step)) return { id: 'lesha', name: L('Лёша Ковалёв') };
+  return { id: 'marina', name: L('Марина Орлова') };
 }
 
 /** Упоминаем только то, что есть в отчёте. Причину решения покупателя не придумываем. */

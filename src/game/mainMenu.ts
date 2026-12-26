@@ -3,7 +3,7 @@
 // Пока меню открыто, игра стоит.
 import { L, tr } from '../sim/i18n';
 import { getLang } from '../sim/i18n';
-import { switchLang } from './lang';
+import { LANGUAGE_CHANGE, switchLang } from './lang';
 import { canInviteFriends, inviteFriends, PLATFORM } from './platform';
 import { sendInvite } from './invite';
 import { applyUiScale, settings, UI_SCALES, type UiScale } from './settings';
@@ -182,12 +182,19 @@ export function openMenu(): void {
 export function initMenu(h: MenuHooks, openNow: boolean): void {
   hooks = h;
   applyUiScale();
-  const mainLabel = L('Главное меню');
-  document.getElementById('menu-btn')!.textContent = mainLabel;
-  document.getElementById('menu-top')!.textContent = '☰ ' + mainLabel;
+  const updateLabels = () => {
+    const mainLabel = L('Главное меню');
+    document.getElementById('menu-btn')!.textContent = mainLabel;
+    document.getElementById('menu-top')!.textContent = '☰ ' + mainLabel;
+    for (const id of ['menu-btn', 'menu-top']) {
+      document.getElementById(id)?.setAttribute('aria-label', mainLabel);
+      document.getElementById(id)?.setAttribute('title', mainLabel);
+    }
+  };
+  updateLabels();
+  window.addEventListener(LANGUAGE_CHANGE, () => { updateLabels(); render(); });
   // Кнопка меню: на компьютере — в шапке, на телефоне — в строке управления
   for (const id of ['menu-btn', 'menu-top']) {
-    document.getElementById(id)?.setAttribute('aria-label', mainLabel);
     document.getElementById(id)?.addEventListener('click', (ev) => {
       ev.stopPropagation();
       openMenu();

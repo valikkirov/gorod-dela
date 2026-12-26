@@ -19,7 +19,7 @@ import { effectiveGameSpeed, type CoachPace } from './game/coachPace';
 import { vkSyncMenu } from './game/vkSync';
 import { yandexSyncMenu } from './game/yandexSyncMenu';
 import { initMenu, openMenu, onMenuClosed } from './game/mainMenu';
-import { switchLang } from './game/lang';
+import { LANGUAGE_CHANGE, switchLang } from './game/lang';
 import { Simulation } from './sim/simulation';
 import { City } from './sim/city';
 import type { DistrictId } from './sim/world';
@@ -44,24 +44,21 @@ if (IS_VK_QA) document.documentElement.classList.add('vk-qa');
 if (PLATFORM !== 'crazygames') initMetrika();
 // Telegram только на сайте
 if (!IS_PORTAL) void initTelegram();
-// Логотип в шапке (на компьютере): знак и надпись на языке игры
-{
+// Static chrome is refreshed in place; click handlers are registered exactly once.
+function refreshLanguageChrome(): void {
+  const en = getLang() === 'en';
   const brand = document.querySelector('#brand');
-  const en = getLang() === 'en';
   if (brand) brand.innerHTML = `<img src="${en ? logoEn : logoRu}" alt="${en ? 'Cornerstone Cafe' : 'Город дела'}" height="56" />`;
-}
-// Переключатель языка — рядом с кнопкой меню: в шапке на компьютере, над кнопками карты на телефоне. Подпись — язык,
-// на который переключаем (во ВКонтакте игра только на русском). Выбрать язык можно и в самом меню
-if (PLATFORM !== 'vk') {
-  const en = getLang() === 'en';
-  for (const btn of document.querySelectorAll<HTMLButtonElement>('.lang-switch')) {
+  if (PLATFORM !== 'vk') for (const btn of document.querySelectorAll<HTMLButtonElement>('.lang-switch')) {
     btn.innerHTML = `<span aria-hidden="true">🌐</span>${en ? 'RU' : 'EN'}`;
     btn.title = en ? 'Русский' : 'English';
     btn.setAttribute('aria-label', btn.title);
     btn.hidden = false;
-    btn.addEventListener('click', switchLang);
   }
 }
+refreshLanguageChrome();
+for (const btn of document.querySelectorAll<HTMLButtonElement>('.lang-switch')) btn.addEventListener('click', switchLang);
+window.addEventListener(LANGUAGE_CHANGE, refreshLanguageChrome);
 // Площадка (Яндекс, ВКонтакте, CrazyGames): SDK и облачное сохранение — до загрузки игры (на сайте — сразу)
 await initPlatform();
 
@@ -88,7 +85,6 @@ if (PLATFORM === 'vk' && !restored && !challenge && !params.has('seed')) city.ru
 if (params.has('delovoy')) city.openDistrict();
 const saveOnPause = autosave(city, saveKey);
 if (PLATFORM === 'yandex') {
-  window.addEventListener('gorod-dela:before-language', () => saveOnPause());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void yandexSync()?.recheck(); });
   window.addEventListener('focus', () => void yandexSync()?.recheck());
 }
@@ -200,6 +196,12 @@ const hooksFor = (sim: Simulation, host?: StreetScene): SceneHooks => ({
 });
 game.scene.add('street', scene, true, hooksFor(city.main));
 game.scene.add('sky', sky, true);
+window.addEventListener(LANGUAGE_CHANGE, () => {
+  useEnglishSigns(getLang() === 'en');
+  scene.refreshLanguage();
+  neighbor?.refreshLanguage();
+  hud.refreshLanguage();
+});
 
 /** Деловой квартал на карте: своя сцена поверх Кленовой, камеру ведёт Кленовая */
 function addNeighbor(sim: Simulation): void {

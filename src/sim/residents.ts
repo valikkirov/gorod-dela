@@ -17,15 +17,15 @@ export type ResidentKind =
   | 'visitor';
 
 export const KIND_LABEL: Record<ResidentKind, string> = {
-  office: L('Офисный сотрудник'),
-  student: L('Студент'),
-  pensioner: L('Пенсионер'),
-  shopkeeper: L('Продавец'),
-  remote: L('Фрилансер'),
-  youth: L('Молодёжь'),
-  nightworker: L('Ночная смена'),
-  passenger: L('Пассажир'),
-  visitor: L('Гость района'),
+  get office() { return L('Офисный сотрудник'); },
+  get student() { return L('Студент'); },
+  get pensioner() { return L('Пенсионер'); },
+  get shopkeeper() { return L('Продавец'); },
+  get remote() { return L('Фрилансер'); },
+  get youth() { return L('Молодёжь'); },
+  get nightworker() { return L('Ночная смена'); },
+  get passenger() { return L('Пассажир'); },
+  get visitor() { return L('Гость района'); },
 };
 
 /** Не живут и не работают на улице — только проходят или приезжают отдохнуть */
@@ -34,13 +34,13 @@ export const OUTSIDERS: ResidentKind[] = ['passenger', 'visitor'];
 export type Activity = 'home' | 'work' | 'study' | 'lunch' | 'groceries' | 'walk' | 'night';
 
 export const ACTIVITY_LABEL: Record<Activity, string> = {
-  home: L('Дома'),
-  work: L('На работе'),
-  study: L('На учёбе'),
-  lunch: L('Обед'),
-  groceries: L('За продуктами'),
-  walk: L('Прогулка'),
-  night: L('Вечер с друзьями'),
+  get home() { return L('Дома'); },
+  get work() { return L('На работе'); },
+  get study() { return L('На учёбе'); },
+  get lunch() { return L('Обед'); },
+  get groceries() { return L('За продуктами'); },
+  get walk() { return L('Прогулка'); },
+  get night() { return L('Вечер с друзьями'); },
 };
 
 export interface ScheduleEntry {

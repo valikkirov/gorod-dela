@@ -1,7 +1,7 @@
 // Календарь сезонов (дорожная карта, пункт 5): игровой год. Месяц — игровая неделя (7 дней),
 // год — 84 дня, около 3,5 часа игры. Игра начинается в апреле: до лета две недели.
 // Новый год и конкурс остаются по настоящему календарю игрока (holiday.ts).
-import { L } from './i18n';
+import { L, localizedList } from './i18n';
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 
@@ -23,7 +23,7 @@ export const VERANDA = {
   sitWant: 1.1,
 } as const;
 
-export const MONTHS = [
+export const MONTHS = localizedList(() => [
   L('январь'),
   L('февраль'),
   L('март'),
@@ -36,13 +36,13 @@ export const MONTHS = [
   L('октябрь'),
   L('ноябрь'),
   L('декабрь'),
-] as const;
+] as const);
 
 export const SEASON_NAME: Record<Season, string> = {
-  spring: L('весна'),
-  summer: L('лето'),
-  autumn: L('осень'),
-  winter: L('зима'),
+  get spring() { return L('весна'); },
+  get summer() { return L('лето'); },
+  get autumn() { return L('осень'); },
+  get winter() { return L('зима'); },
 };
 
 export const SEASON_ICON: Record<Season, string> = { spring: '🌱', summer: '☀️', autumn: '🍂', winter: '❄️' };

@@ -18,7 +18,7 @@ export interface Challenge {
 }
 
 /** Текущее испытание. Новое на следующей неделе — увеличить id и сменить seed */
-export const CHALLENGE: Challenge = { id: 2, seed: 20261015, days: 14, title: L('Испытание недели №2') };
+export const CHALLENGE: Challenge = { id: 2, seed: 20261015, days: 14, get title() { return L('Испытание недели №2'); } };
 
 /** Превью веток лежат в папке preview/ того же сайта: их игры хранятся отдельно и не трогают настоящую */
 // Основной ключ, метки времени и облако обязаны использовать один namespace.

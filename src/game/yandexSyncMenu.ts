@@ -1,5 +1,5 @@
 import type { City } from '../sim/city';
-import { L, tr } from '../sim/i18n';
+import { L, tr, historicalText } from '../sim/i18n';
 import { formatClock } from '../sim/clock';
 import { formatMoney } from '../sim/economy';
 import { yandexSync } from './platform';
@@ -20,7 +20,7 @@ export function yandexSyncMenu(city: City, open: () => void) {
     const header = document.createElement('strong');
     header.textContent = L('Облако Яндекс Игр');
     const note = document.createElement('span');
-    note.textContent = message || ({
+    note.textContent = (message ? historicalText(message) : '') || ({
       unavailable: L('Облако недоступно. Проверь связь и открой игру заново.'),
       ready: L('Есть изменения. Перед сменой устройства дождись подтверждения.'),
       writing: L('Записываем в облако…'),

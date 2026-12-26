@@ -40,8 +40,8 @@ export function heldInMetro(r: Resident, entry: ScheduleEntry, minute: number): 
 
 /** «Ходит к вам на Кленовой» */
 const DISTRICT_AT: Record<DistrictId, string> = {
-  klenovaya: L('на\u00a0Кленовой'),
-  delovoy: L('в\u00a0Деловом квартале'),
+  get klenovaya() { return L('на\u00a0Кленовой'); },
+  get delovoy() { return L('в\u00a0Деловом квартале'); },
 };
 
 /** Пары «Кленовая — квартал»: по порядку жителей, одинаково при одном seed */

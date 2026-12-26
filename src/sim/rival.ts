@@ -49,8 +49,8 @@ export interface RivalMove {
 /** Ключ — помещение игрока; конкурент занимает другое */
 export const RIVALS: Record<PremisesId, RivalTemplate> = {
   cafe: {
-    name: L('«Кофе на бегу»'),
-    pitch: L('Сетевой киоск у метро: дешёвый кофе с собой, только утро и день'),
+    get name() { return L('«Кофе на бегу»'); },
+    get pitch() { return L('Сетевой киоск у метро: дешёвый кофе с собой, только утро и день'); },
     premises: 'kiosk',
     placeId: 'kiosk',
     prices: { americano: 120, cappuccino: 170, latte: 180, croissant: 120 },
@@ -59,8 +59,8 @@ export const RIVALS: Record<PremisesId, RivalTemplate> = {
     seats: false,
   },
   kiosk: {
-    name: L('Столовая «Ложка»'),
-    pitch: L('Недорогие обеды и кофе, работает днём, с залом'),
+    get name() { return L('Столовая «Ложка»'); },
+    get pitch() { return L('Недорогие обеды и кофе, работает днём, с залом'); },
     premises: 'cafe',
     placeId: 'cafe',
     prices: { americano: 130, soup: 200, lunch: 330, sandwich: 220, tea: 150 },
@@ -69,8 +69,8 @@ export const RIVALS: Record<PremisesId, RivalTemplate> = {
     seats: true,
   },
   bistro: {
-    name: L('«Зерно и\u00a0пар»'),
-    pitch: L('Киоск у\u00a0метро «Деловая»: быстрый кофе и\u00a0сэндвичи для офисных, утро и\u00a0день'),
+    get name() { return L('«Зерно и\u00a0пар»'); },
+    get pitch() { return L('Киоск у\u00a0метро «Деловая»: быстрый кофе и\u00a0сэндвичи для офисных, утро и\u00a0день'); },
     premises: 'kiosk',
     placeId: 'kiosk',
     prices: { americano: 120, cappuccino: 170, latte: 180, croissant: 120, sandwich: 210 },
@@ -92,8 +92,8 @@ export type NewcomerKind = 'patisserie' | 'canteen' | 'trendy';
 
 export const NEWCOMERS: Record<NewcomerKind, Omit<RivalTemplate, 'placeId'>> = {
   patisserie: {
-    name: L('Кондитерская «Сладкая жизнь»'),
-    pitch: L('Десерты и\u00a0выпечка к\u00a0кофе, уютный зал, до\u00a0вечера'),
+    get name() { return L('Кондитерская «Сладкая жизнь»'); },
+    get pitch() { return L('Десерты и\u00a0выпечка к\u00a0кофе, уютный зал, до\u00a0вечера'); },
     premises: 'cafe',
     prices: { croissant: 140, syrniki: 240, tea: 160, cappuccino: 210, latte: 220, cocoa: 200 },
     openAt: hm(9),
@@ -102,8 +102,8 @@ export const NEWCOMERS: Record<NewcomerKind, Omit<RivalTemplate, 'placeId'>> = {
     pull: 0.9,
   },
   canteen: {
-    name: L('Столовая «Щи да каша»'),
-    pitch: L('Дешёвые обеды на\u00a0подносе, днём, с\u00a0залом'),
+    get name() { return L('Столовая «Щи да каша»'); },
+    get pitch() { return L('Дешёвые обеды на\u00a0подносе, днём, с\u00a0залом'); },
     premises: 'cafe',
     prices: { soup: 190, lunch: 300, tea: 140, americano: 120, sandwich: 200 },
     openAt: hm(8),
@@ -112,8 +112,8 @@ export const NEWCOMERS: Record<NewcomerKind, Omit<RivalTemplate, 'placeId'>> = {
     pull: 0.85,
   },
   trendy: {
-    name: L('Кофейня «Третья волна»'),
-    pitch: L('Модный кофе дороже твоего, но\u00a0туда идут за\u00a0атмосферой'),
+    get name() { return L('Кофейня «Третья волна»'); },
+    get pitch() { return L('Модный кофе дороже твоего, но\u00a0туда идут за\u00a0атмосферой'); },
     premises: 'cafe',
     prices: { americano: 190, cappuccino: 260, latte: 270, raf: 330, croissant: 190 },
     openAt: hm(8),

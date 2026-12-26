@@ -71,10 +71,10 @@ export interface HallStyle {
 }
 
 export const STYLES: HallStyle[] = [
-  { id: 'home', name: L('Как дома'), audience: 'all' },
-  { id: 'loft', name: L('Лофт'), audience: ['youth', 'remote', 'student'] },
-  { id: 'scandi', name: L('Скандинавский'), audience: ['office', 'remote'] },
-  { id: 'classic', name: L('Классика'), audience: ['pensioner', 'visitor'] },
+  { id: 'home', get name() { return L('Как дома'); }, audience: 'all' },
+  { id: 'loft', get name() { return L('Лофт'); }, audience: ['youth', 'remote', 'student'] },
+  { id: 'scandi', get name() { return L('Скандинавский'); }, audience: ['office', 'remote'] },
+  { id: 'classic', get name() { return L('Классика'); }, audience: ['pensioner', 'visitor'] },
 ];
 
 export const hallStyle = (id: StyleId): HallStyle => STYLES.find((s) => s.id === id)!;
@@ -98,60 +98,60 @@ export interface Furniture {
 }
 
 export const FURNITURE: Furniture[] = [
-  { id: 'table2', name: L('Столик на двоих'), seats: 2, cozy: 0, cost: 1_500, likes: [] },
-  { id: 'table4', name: L('Стол на четверых'), seats: 4, cozy: 0, cost: 2_500, likes: ['office'] },
-  { id: 'sofa', name: L('Мягкий диван'), seats: 2, cozy: 2, cost: 4_000, likes: ['pensioner'] },
-  { id: 'bar', name: L('Стойка у окна с розетками'), seats: 3, cozy: 0, cost: 3_000, likes: ['remote', 'student'] },
-  { id: 'bookshelf', name: L('Книжный шкаф'), seats: 0, cozy: 2, cost: 2_500, likes: ['pensioner', 'student'] },
-  { id: 'games', name: L('Полка с настолками'), seats: 0, cozy: 1, cost: 2_000, likes: ['youth'] },
-  { id: 'monstera', name: L('Большая монстера'), seats: 0, cozy: 2, cost: 1_200, likes: [] },
-  { id: 'plant', name: L('Цветок в горшке'), seats: 0, cozy: 1, cost: 500, likes: [] },
-  { id: 'floorlamp', name: L('Торшер'), seats: 0, cozy: 1, cost: 1_000, likes: [] },
-  { id: 'picture', name: L('Картина'), seats: 0, cozy: 1, cost: 800, likes: [] },
-  { id: 'clock', name: L('Часы'), seats: 0, cozy: 1, cost: 600, likes: [] },
-  { id: 'rug', name: L('Коврик'), seats: 0, cozy: 1, cost: 800, likes: [] },
+  { id: 'table2', get name() { return L('Столик на двоих'); }, seats: 2, cozy: 0, cost: 1_500, likes: [] },
+  { id: 'table4', get name() { return L('Стол на четверых'); }, seats: 4, cozy: 0, cost: 2_500, likes: ['office'] },
+  { id: 'sofa', get name() { return L('Мягкий диван'); }, seats: 2, cozy: 2, cost: 4_000, likes: ['pensioner'] },
+  { id: 'bar', get name() { return L('Стойка у окна с розетками'); }, seats: 3, cozy: 0, cost: 3_000, likes: ['remote', 'student'] },
+  { id: 'bookshelf', get name() { return L('Книжный шкаф'); }, seats: 0, cozy: 2, cost: 2_500, likes: ['pensioner', 'student'] },
+  { id: 'games', get name() { return L('Полка с настолками'); }, seats: 0, cozy: 1, cost: 2_000, likes: ['youth'] },
+  { id: 'monstera', get name() { return L('Большая монстера'); }, seats: 0, cozy: 2, cost: 1_200, likes: [] },
+  { id: 'plant', get name() { return L('Цветок в горшке'); }, seats: 0, cozy: 1, cost: 500, likes: [] },
+  { id: 'floorlamp', get name() { return L('Торшер'); }, seats: 0, cozy: 1, cost: 1_000, likes: [] },
+  { id: 'picture', get name() { return L('Картина'); }, seats: 0, cozy: 1, cost: 800, likes: [] },
+  { id: 'clock', get name() { return L('Часы'); }, seats: 0, cozy: 1, cost: 600, likes: [] },
+  { id: 'rug', get name() { return L('Коврик'); }, seats: 0, cozy: 1, cost: 800, likes: [] },
   // Отделка: стены и пол есть всегда, их можно только заменить
-  { id: 'walls-home', name: L('Обои в\u00a0мелкий цветок'), seats: 0, cozy: 0, cost: 6_000, likes: [], style: 'home' },
-  { id: 'walls-loft', name: L('Красный кирпич'), seats: 0, cozy: 0, cost: 6_000, likes: [], style: 'loft' },
-  { id: 'walls-scandi', name: L('Белая штукатурка'), seats: 0, cozy: 0, cost: 5_500, likes: [], style: 'scandi' },
-  { id: 'walls-classic', name: L('Зелёные панели с\u00a0молдингами'), seats: 0, cozy: 0, cost: 7_000, likes: [], style: 'classic' },
-  { id: 'floor-home', name: L('Тёплый паркет'), seats: 0, cozy: 0, cost: 5_000, likes: [], style: 'home' },
-  { id: 'floor-loft', name: L('Бетонный пол'), seats: 0, cozy: 0, cost: 5_000, likes: [], style: 'loft' },
-  { id: 'floor-scandi', name: L('Светлый дуб'), seats: 0, cozy: 0, cost: 5_500, likes: [], style: 'scandi' },
-  { id: 'floor-classic', name: L('Шахматная плитка'), seats: 0, cozy: 0, cost: 6_000, likes: [], style: 'classic' },
+  { id: 'walls-home', get name() { return L('Обои в\u00a0мелкий цветок'); }, seats: 0, cozy: 0, cost: 6_000, likes: [], style: 'home' },
+  { id: 'walls-loft', get name() { return L('Красный кирпич'); }, seats: 0, cozy: 0, cost: 6_000, likes: [], style: 'loft' },
+  { id: 'walls-scandi', get name() { return L('Белая штукатурка'); }, seats: 0, cozy: 0, cost: 5_500, likes: [], style: 'scandi' },
+  { id: 'walls-classic', get name() { return L('Зелёные панели с\u00a0молдингами'); }, seats: 0, cozy: 0, cost: 7_000, likes: [], style: 'classic' },
+  { id: 'floor-home', get name() { return L('Тёплый паркет'); }, seats: 0, cozy: 0, cost: 5_000, likes: [], style: 'home' },
+  { id: 'floor-loft', get name() { return L('Бетонный пол'); }, seats: 0, cozy: 0, cost: 5_000, likes: [], style: 'loft' },
+  { id: 'floor-scandi', get name() { return L('Светлый дуб'); }, seats: 0, cozy: 0, cost: 5_500, likes: [], style: 'scandi' },
+  { id: 'floor-classic', get name() { return L('Шахматная плитка'); }, seats: 0, cozy: 0, cost: 6_000, likes: [], style: 'classic' },
   // Фирменные вещи стилей
-  { id: 'neon', name: L('Неоновая надпись'), seats: 0, cozy: 1, cost: 3_000, likes: [], style: 'loft' },
-  { id: 'pendants', name: L('Лампы-лампочки над столами'), seats: 0, cozy: 1, cost: 2_500, likes: [], style: 'loft' },
-  { id: 'rack', name: L('Белый стеллаж с\u00a0посудой'), seats: 0, cozy: 1, cost: 3_000, likes: [], style: 'scandi' },
-  { id: 'paperlamp', name: L('Бумажный абажур'), seats: 0, cozy: 1, cost: 2_000, likes: [], style: 'scandi' },
-  { id: 'mirror', name: L('Зеркало в\u00a0раме'), seats: 0, cozy: 1, cost: 3_000, likes: [], style: 'classic' },
-  { id: 'chandelier', name: L('Люстра'), seats: 0, cozy: 1, cost: 3_500, likes: [], style: 'classic' },
-  { id: 'samovar', name: L('Полка с\u00a0самоваром'), seats: 0, cozy: 1, cost: 4_000, likes: [], style: 'home' },
-  { id: 'tree', name: L('Ёлка с\u00a0игрушками'), seats: 0, cozy: 2, cost: 4_000, likes: [] },
-  { id: 'garland', name: L('Гирлянда на\u00a0окне'), seats: 0, cozy: 1, cost: 1_500, likes: [] },
-  { id: 'cat', name: L('Кот на\u00a0подоконнике'), seats: 0, cozy: 1, cost: 4_000, likes: [], style: 'home' },
+  { id: 'neon', get name() { return L('Неоновая надпись'); }, seats: 0, cozy: 1, cost: 3_000, likes: [], style: 'loft' },
+  { id: 'pendants', get name() { return L('Лампы-лампочки над столами'); }, seats: 0, cozy: 1, cost: 2_500, likes: [], style: 'loft' },
+  { id: 'rack', get name() { return L('Белый стеллаж с\u00a0посудой'); }, seats: 0, cozy: 1, cost: 3_000, likes: [], style: 'scandi' },
+  { id: 'paperlamp', get name() { return L('Бумажный абажур'); }, seats: 0, cozy: 1, cost: 2_000, likes: [], style: 'scandi' },
+  { id: 'mirror', get name() { return L('Зеркало в\u00a0раме'); }, seats: 0, cozy: 1, cost: 3_000, likes: [], style: 'classic' },
+  { id: 'chandelier', get name() { return L('Люстра'); }, seats: 0, cozy: 1, cost: 3_500, likes: [], style: 'classic' },
+  { id: 'samovar', get name() { return L('Полка с\u00a0самоваром'); }, seats: 0, cozy: 1, cost: 4_000, likes: [], style: 'home' },
+  { id: 'tree', get name() { return L('Ёлка с\u00a0игрушками'); }, seats: 0, cozy: 2, cost: 4_000, likes: [] },
+  { id: 'garland', get name() { return L('Гирлянда на\u00a0окне'); }, seats: 0, cozy: 1, cost: 1_500, likes: [] },
+  { id: 'cat', get name() { return L('Кот на\u00a0подоконнике'); }, seats: 0, cozy: 1, cost: 4_000, likes: [], style: 'home' },
   // Бистро: зал для обеда офисных — больше мест, уют скромнее
-  { id: 'stools', name: L('Стойка у\u00a0окна с\u00a0табуретами'), seats: 3, cozy: 0, cost: 3_000, likes: ['office', 'remote'] },
-  { id: 'ficus', name: L('Фикусы в\u00a0кадках'), seats: 0, cozy: 2, cost: 2_000, likes: [] },
-  { id: 'commune', name: L('Общий стол с\u00a0лавками'), seats: 6, cozy: 0, cost: 5_000, likes: ['office', 'student'] },
-  { id: 'pair4', name: L('Два стола на\u00a0четверых'), seats: 8, cozy: 0, cost: 6_500, likes: ['office'] },
-  { id: 'booth', name: L('Кабинка с\u00a0диванами'), seats: 4, cozy: 2, cost: 6_000, likes: ['pensioner', 'visitor'] },
-  { id: 'cooler', name: L('Кулер с\u00a0водой и\u00a0цветы'), seats: 0, cozy: 1, cost: 2_500, likes: ['office'] },
-  { id: 'palm', name: L('Пальма в\u00a0кадке'), seats: 0, cozy: 2, cost: 1_800, likes: [] },
-  { id: 'coatstand', name: L('Вешалка у\u00a0двери'), seats: 0, cozy: 1, cost: 1_200, likes: ['office', 'pensioner'] },
-  { id: 'herbs', name: L('Полка с\u00a0цветами'), seats: 0, cozy: 1, cost: 1_000, likes: [] },
-  { id: 'poster', name: L('Постер с\u00a0едой'), seats: 0, cozy: 1, cost: 800, likes: ['youth', 'student'] },
-  { id: 'menuboard', name: L('Доска бизнес-ланча'), seats: 0, cozy: 1, cost: 1_500, likes: ['office'] },
-  { id: 'tv', name: L('Телевизор с\u00a0новостями'), seats: 0, cozy: 1, cost: 4_000, likes: ['pensioner', 'shopkeeper'] },
+  { id: 'stools', get name() { return L('Стойка у\u00a0окна с\u00a0табуретами'); }, seats: 3, cozy: 0, cost: 3_000, likes: ['office', 'remote'] },
+  { id: 'ficus', get name() { return L('Фикусы в\u00a0кадках'); }, seats: 0, cozy: 2, cost: 2_000, likes: [] },
+  { id: 'commune', get name() { return L('Общий стол с\u00a0лавками'); }, seats: 6, cozy: 0, cost: 5_000, likes: ['office', 'student'] },
+  { id: 'pair4', get name() { return L('Два стола на\u00a0четверых'); }, seats: 8, cozy: 0, cost: 6_500, likes: ['office'] },
+  { id: 'booth', get name() { return L('Кабинка с\u00a0диванами'); }, seats: 4, cozy: 2, cost: 6_000, likes: ['pensioner', 'visitor'] },
+  { id: 'cooler', get name() { return L('Кулер с\u00a0водой и\u00a0цветы'); }, seats: 0, cozy: 1, cost: 2_500, likes: ['office'] },
+  { id: 'palm', get name() { return L('Пальма в\u00a0кадке'); }, seats: 0, cozy: 2, cost: 1_800, likes: [] },
+  { id: 'coatstand', get name() { return L('Вешалка у\u00a0двери'); }, seats: 0, cozy: 1, cost: 1_200, likes: ['office', 'pensioner'] },
+  { id: 'herbs', get name() { return L('Полка с\u00a0цветами'); }, seats: 0, cozy: 1, cost: 1_000, likes: [] },
+  { id: 'poster', get name() { return L('Постер с\u00a0едой'); }, seats: 0, cozy: 1, cost: 800, likes: ['youth', 'student'] },
+  { id: 'menuboard', get name() { return L('Доска бизнес-ланча'); }, seats: 0, cozy: 1, cost: 1_500, likes: ['office'] },
+  { id: 'tv', get name() { return L('Телевизор с\u00a0новостями'); }, seats: 0, cozy: 1, cost: 4_000, likes: ['pensioner', 'shopkeeper'] },
   // Отделка бистро: стиль — стены и пол вместе
-  { id: 'bwalls-home', name: L('Белый кафель и\u00a0тёплая краска'), seats: 0, cozy: 0, cost: 5_000, likes: [], style: 'home' },
-  { id: 'bwalls-loft', name: L('Красный кирпич'), seats: 0, cozy: 0, cost: 7_000, likes: [], style: 'loft' },
-  { id: 'bwalls-scandi', name: L('Штукатурка и\u00a0светлые рейки'), seats: 0, cozy: 0, cost: 6_500, likes: [], style: 'scandi' },
-  { id: 'bwalls-classic', name: L('Мятные стены с\u00a0хромом'), seats: 0, cozy: 0, cost: 7_500, likes: [], style: 'classic' },
-  { id: 'bfloor-home', name: L('Светлая плитка'), seats: 0, cozy: 0, cost: 4_500, likes: [], style: 'home' },
-  { id: 'bfloor-loft', name: L('Бетонный пол'), seats: 0, cozy: 0, cost: 6_000, likes: [], style: 'loft' },
-  { id: 'bfloor-scandi', name: L('Светлый дуб'), seats: 0, cozy: 0, cost: 6_500, likes: [], style: 'scandi' },
-  { id: 'bfloor-classic', name: L('Шахматная плитка'), seats: 0, cozy: 0, cost: 7_000, likes: [], style: 'classic' },
+  { id: 'bwalls-home', get name() { return L('Белый кафель и\u00a0тёплая краска'); }, seats: 0, cozy: 0, cost: 5_000, likes: [], style: 'home' },
+  { id: 'bwalls-loft', get name() { return L('Красный кирпич'); }, seats: 0, cozy: 0, cost: 7_000, likes: [], style: 'loft' },
+  { id: 'bwalls-scandi', get name() { return L('Штукатурка и\u00a0светлые рейки'); }, seats: 0, cozy: 0, cost: 6_500, likes: [], style: 'scandi' },
+  { id: 'bwalls-classic', get name() { return L('Мятные стены с\u00a0хромом'); }, seats: 0, cozy: 0, cost: 7_500, likes: [], style: 'classic' },
+  { id: 'bfloor-home', get name() { return L('Светлая плитка'); }, seats: 0, cozy: 0, cost: 4_500, likes: [], style: 'home' },
+  { id: 'bfloor-loft', get name() { return L('Бетонный пол'); }, seats: 0, cozy: 0, cost: 6_000, likes: [], style: 'loft' },
+  { id: 'bfloor-scandi', get name() { return L('Светлый дуб'); }, seats: 0, cozy: 0, cost: 6_500, likes: [], style: 'scandi' },
+  { id: 'bfloor-classic', get name() { return L('Шахматная плитка'); }, seats: 0, cozy: 0, cost: 7_000, likes: [], style: 'classic' },
 ];
 
 /** Название стиля в зале этого вида */
@@ -159,10 +159,10 @@ export const styleName = (id: StyleId, kind: HallKind): string => (kind === 'bis
 
 /** Как стиль называется в бистро: та же аудитория, своё оформление */
 export const BISTRO_STYLE_NAME: Record<StyleId, string> = {
-  home: L('Столовая'),
-  loft: L('Индустриальный'),
-  scandi: L('Офисный минимализм'),
-  classic: L('Ретро-закусочная'),
+  get home() { return L('Столовая'); },
+  get loft() { return L('Индустриальный'); },
+  get scandi() { return L('Офисный минимализм'); },
+  get classic() { return L('Ретро-закусочная'); },
 };
 
 export const furniture = (id: FurnitureId): Furniture => FURNITURE.find((f) => f.id === id)!;
@@ -267,20 +267,20 @@ export interface Preset {
 export const PRESETS: Preset[] = [
   {
     id: 'standard',
-    name: L('Стандарт'),
-    hint: L('Два столика. Входит в открытие'),
+    get name() { return L('Стандарт'); },
+    get hint() { return L('Два столика. Входит в открытие'); },
     layout: { 'table-1': 'table2', 'table-2': 'table2' },
   },
   {
     id: 'cozy',
-    name: L('Уют'),
-    hint: L('Диван, картина, цветы и коврик'),
+    get name() { return L('Уют'); },
+    get hint() { return L('Диван, картина, цветы и коврик'); },
     layout: { 'table-1': 'table2', 'table-2': 'table2', corner: 'sofa', 'wall-1': 'picture', nook: 'plant', rug: 'rug' },
   },
   {
     id: 'comfort',
-    name: L('Комфорт'),
-    hint: L('Больше мест, стойка с розетками для ноутбуков'),
+    get name() { return L('Комфорт'); },
+    get hint() { return L('Больше мест, стойка с розетками для ноутбуков'); },
     layout: {
       'table-1': 'table2',
       'table-2': 'table4',
@@ -295,8 +295,8 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'premium',
-    name: L('Премиум'),
-    hint: L('Полный зал: книжный шкаф, диван, стойка и все столы'),
+    get name() { return L('Премиум'); },
+    get hint() { return L('Полный зал: книжный шкаф, диван, стойка и все столы'); },
     layout: {
       'table-1': 'table2',
       'table-2': 'table4',
@@ -317,20 +317,20 @@ export const PRESETS: Preset[] = [
 export const BISTRO_PRESETS: Preset[] = [
   {
     id: 'standard',
-    name: L('Стандарт'),
-    hint: L('Два столика у\u00a0раздачи. Входит в\u00a0открытие'),
+    get name() { return L('Стандарт'); },
+    get hint() { return L('Два столика у\u00a0раздачи. Входит в\u00a0открытие'); },
     layout: { 'b-front-1': 'table2', 'b-front-2': 'table2' },
   },
   {
     id: 'cozy',
-    name: L('Обед'),
-    hint: L('Общий стол на\u00a0шестерых, доска бизнес-ланча и\u00a0кулер'),
+    get name() { return L('Обед'); },
+    get hint() { return L('Общий стол на\u00a0шестерых, доска бизнес-ланча и\u00a0кулер'); },
     layout: { 'b-front-1': 'table2', 'b-front-2': 'table2', 'b-center': 'commune', 'b-wall-r': 'menuboard', 'b-corner': 'cooler' },
   },
   {
     id: 'comfort',
-    name: L('Комфорт'),
-    hint: L('Стойка у\u00a0окна, кабинка с\u00a0диванами, вешалка и\u00a0часы'),
+    get name() { return L('Комфорт'); },
+    get hint() { return L('Стойка у\u00a0окна, кабинка с\u00a0диванами, вешалка и\u00a0часы'); },
     layout: {
       'b-front-1': 'table2',
       'b-front-2': 'table2',
@@ -345,8 +345,8 @@ export const BISTRO_PRESETS: Preset[] = [
   },
   {
     id: 'premium',
-    name: L('Премиум'),
-    hint: L('Полный зал: два стола на\u00a0четверых, кабинка, телевизор и\u00a0цветы'),
+    get name() { return L('Премиум'); },
+    get hint() { return L('Полный зал: два стола на\u00a0четверых, кабинка, телевизор и\u00a0цветы'); },
     layout: {
       'b-front-1': 'table2',
       'b-front-2': 'table2',

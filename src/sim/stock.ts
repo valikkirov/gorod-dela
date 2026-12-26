@@ -30,20 +30,20 @@ export interface Ingredient {
 }
 
 export const INGREDIENTS: readonly Ingredient[] = [
-  { id: 'beans', name: L('Кофейное зерно'), unitCost: 30, shelfDays: null },
-  { id: 'milk', name: L('Молоко'), unitCost: 20, shelfDays: 3 },
-  { id: 'bakery', name: L('Выпечка'), unitCost: 60, shelfDays: 1 },
-  { id: 'oven', name: L('Своя выпечка'), unitCost: 25, shelfDays: 1 },
-  { id: 'kitchen', name: L('Продукты для кухни'), unitCost: 80, shelfDays: 2 },
-  { id: 'drinks', name: L('Чай и лимонад'), unitCost: 20, shelfDays: null },
-  { id: 'bar', name: L('Пиво и сидр'), unitCost: 110, shelfDays: null },
-  { id: 'syrup', name: L('Сиропы'), unitCost: 10, shelfDays: null },
-  { id: 'chocolate', name: L('Шоколад'), unitCost: 15, shelfDays: null },
-  { id: 'honey', name: L('Мёд'), unitCost: 12, shelfDays: null },
-  { id: 'spices', name: L('Специи'), unitCost: 5, shelfDays: null },
-  { id: 'berries', name: L('Ягоды'), unitCost: 25, shelfDays: 2 },
-  { id: 'cheese', name: L('Сыр'), unitCost: 25, shelfDays: 4 },
-  { id: 'ham', name: L('Ветчина'), unitCost: 35, shelfDays: 3 },
+  { id: 'beans', get name() { return L('Кофейное зерно'); }, unitCost: 30, shelfDays: null },
+  { id: 'milk', get name() { return L('Молоко'); }, unitCost: 20, shelfDays: 3 },
+  { id: 'bakery', get name() { return L('Выпечка'); }, unitCost: 60, shelfDays: 1 },
+  { id: 'oven', get name() { return L('Своя выпечка'); }, unitCost: 25, shelfDays: 1 },
+  { id: 'kitchen', get name() { return L('Продукты для кухни'); }, unitCost: 80, shelfDays: 2 },
+  { id: 'drinks', get name() { return L('Чай и лимонад'); }, unitCost: 20, shelfDays: null },
+  { id: 'bar', get name() { return L('Пиво и сидр'); }, unitCost: 110, shelfDays: null },
+  { id: 'syrup', get name() { return L('Сиропы'); }, unitCost: 10, shelfDays: null },
+  { id: 'chocolate', get name() { return L('Шоколад'); }, unitCost: 15, shelfDays: null },
+  { id: 'honey', get name() { return L('Мёд'); }, unitCost: 12, shelfDays: null },
+  { id: 'spices', get name() { return L('Специи'); }, unitCost: 5, shelfDays: null },
+  { id: 'berries', get name() { return L('Ягоды'); }, unitCost: 25, shelfDays: 2 },
+  { id: 'cheese', get name() { return L('Сыр'); }, unitCost: 25, shelfDays: 4 },
+  { id: 'ham', get name() { return L('Ветчина'); }, unitCost: 35, shelfDays: 3 },
 ];
 
 /** Добавки: на складе по нулям, пока игрок не придумает блюдо */

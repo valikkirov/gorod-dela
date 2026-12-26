@@ -4,11 +4,11 @@ import { L } from './i18n';
 export type AwareSource = 'start' | 'walk' | 'flyers' | 'social' | 'word';
 
 export const AWARE_LABEL: Record<AwareSource, string> = {
-  start: L('Соседи с открытия'),
-  walk: L('Заметили, проходя мимо'),
-  flyers: L('Листовки у метро'),
-  social: L('Соцсети'),
-  word: L('Сарафан — рассказали знакомые'),
+  get start() { return L('Соседи с открытия'); },
+  get walk() { return L('Заметили, проходя мимо'); },
+  get flyers() { return L('Листовки у метро'); },
+  get social() { return L('Соцсети'); },
+  get word() { return L('Сарафан — рассказали знакомые'); },
 };
 
 export const MARKETING = {

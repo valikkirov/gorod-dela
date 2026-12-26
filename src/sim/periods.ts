@@ -3,7 +3,7 @@
 import { foodLine, type DayReport, type RejectReason } from './cafe';
 import { formatMoney } from './economy';
 
-import { getLang, L, tr } from './i18n';
+import { getLang, L, tr, localizedList } from './i18n';
 const NB = ' ';
 const money = formatMoney;
 
@@ -30,7 +30,7 @@ export function periodByIndex(kind: PeriodKind, index: number): Period {
 }
 
 /** Статьи расходов в порядке показа */
-export const COST_LINES = [
+export const COST_LINES = localizedList(() => [
   ['purchases', L('Расход на продукты')],
   ['rent', L('Аренда')],
   ['utilities', L('Коммуналка')],
@@ -39,7 +39,7 @@ export const COST_LINES = [
   ['marketing', L('Маркетинг')],
   ['other', L('События')],
   ['interest', L('Проценты по кредиту')],
-] as const;
+] as const);
 export type CostKey = (typeof COST_LINES)[number][0];
 
 export interface ItemResult {

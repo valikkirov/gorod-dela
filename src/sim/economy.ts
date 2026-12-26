@@ -84,9 +84,9 @@ export const PREMISES: Record<PremisesId, Premises> = {
   cafe: {
     id: 'cafe',
     placeId: 'cafe',
-    name: L('Кафе'),
-    mine: L('Твоё кафе'),
-    about: L('30\u00a0м² с\u00a0залом на\u00a0первой линии. Любое меню, гости сидят и\u00a0дозаказывают'),
+    get name() { return L('Кафе'); },
+    get mine() { return L('Твоё кафе'); },
+    get about() { return L('30\u00a0м² с\u00a0залом на\u00a0первой линии. Любое меню, гости сидят и\u00a0дозаказывают'); },
     rentPerDay: ECONOMY.rentPerDay,
     utilitiesPerDay: 200,
     utilitiesPerHour: 30,
@@ -99,9 +99,9 @@ export const PREMISES: Record<PremisesId, Premises> = {
   kiosk: {
     id: 'kiosk',
     placeId: 'kiosk',
-    name: L('Киоск у\u00a0метро'),
-    mine: L('Твой киоск'),
-    about: L('8\u00a0м² прямо у\u00a0выхода из\u00a0метро. Только навынос: кофе, выпечка, чай, без\u00a0кухни и\u00a0бара'),
+    get name() { return L('Киоск у\u00a0метро'); },
+    get mine() { return L('Твой киоск'); },
+    get about() { return L('8\u00a0м² прямо у\u00a0выхода из\u00a0метро. Только навынос: кофе, выпечка, чай, без\u00a0кухни и\u00a0бара'); },
     rentPerDay: 1_100,
     utilitiesPerDay: 100,
     utilitiesPerHour: 15,
@@ -114,10 +114,9 @@ export const PREMISES: Record<PremisesId, Premises> = {
   bistro: {
     id: 'bistro',
     placeId: 'bistro',
-    name: L('Бистро'),
-    mine: L('Твоё бистро'),
-    about:
-      L('45\u00a0м² в\u00a0деловом квартале: кухня уже стоит, обеды идут с\u00a0раздачи вдвое быстрее. Без\u00a0бара\u00a0— после\u00a019:00 квартал пустеет'),
+    get name() { return L('Бистро'); },
+    get mine() { return L('Твоё бистро'); },
+    get about() { return L('45\u00a0м² в\u00a0деловом квартале: кухня уже стоит, обеды идут с\u00a0раздачи вдвое быстрее. Без\u00a0бара\u00a0— после\u00a019:00 квартал пустеет'); },
     rentPerDay: 3_000,
     utilitiesPerDay: 300,
     utilitiesPerHour: 40,
@@ -135,9 +134,9 @@ export const PREMISES: Record<PremisesId, Premises> = {
   bakery: {
     id: 'bakery',
     placeId: 'premises-2',
-    name: L('Пекарня на\u00a0Садовой'),
-    mine: L('Твоя пекарня'),
-    about: L('20\u00a0м² с\u00a0печью на\u00a0Садовой. Каждое утро печёшь партию: хлеб, булочки, пирожки\u00a0— втрое дешевле поставщика, но к\u00a0ночи непроданное списывается. Кофе и\u00a0чай навынос'),
+    get name() { return L('Пекарня на\u00a0Садовой'); },
+    get mine() { return L('Твоя пекарня'); },
+    get about() { return L('20\u00a0м² с\u00a0печью на\u00a0Садовой. Каждое утро печёшь партию: хлеб, булочки, пирожки\u00a0— втрое дешевле поставщика, но к\u00a0ночи непроданное списывается. Кофе и\u00a0чай навынос'); },
     rentPerDay: 700,
     utilitiesPerDay: 150,
     utilitiesPerHour: 20,
@@ -165,8 +164,8 @@ export interface Equipment {
 }
 
 export const EQUIPMENT: Record<EquipmentId, Equipment> = {
-  stove: { id: 'stove', name: L('Плита и\u00a0вытяжка'), kinds: ['lunch'], cost: 25_000, utilitiesPerHour: 12 },
-  tap: { id: 'tap', name: L('Пивной кран и\u00a0холодильник'), kinds: ['bar'], cost: 20_000, utilitiesPerHour: 6 },
+  stove: { id: 'stove', get name() { return L('Плита и\u00a0вытяжка'); }, kinds: ['lunch'], cost: 25_000, utilitiesPerHour: 12 },
+  tap: { id: 'tap', get name() { return L('Пивной кран и\u00a0холодильник'); }, kinds: ['bar'], cost: 20_000, utilitiesPerHour: 6 },
 };
 
 /** Какое оборудование нужно для категории (null — входит в открытие) */

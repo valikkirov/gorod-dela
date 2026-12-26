@@ -1,13 +1,15 @@
 // Перевод игры. Ключ — русский текст, как он написан в коде: L('Склад') и tr`Гостей: ${n}` (в ключе — «Гостей: {0}»).
 // По-русски всё возвращается как есть. По-английски — из словаря (src/i18n/en.ts, его подставляет setLang),
 // а русские значения внутри шаблонов (названия мест, блюд) переводятся по тому же словарю; чего в словаре
-// нет (имена жителей) — транслитерация. Язык выбирают до запуска игры (src/game/lang.ts) и не меняют на ходу.
+// нет (имена жителей) — транслитерация. Язык может меняться без перезапуска (src/game/lang.ts).
 // Модуль без DOM: симуляция остаётся детерминированной, от языка зависят только тексты.
 
 export type Lang = 'ru' | 'en';
 
 let lang: Lang = 'ru';
 let dict: Record<string, string> = {};
+let revision = 0;
+let reverse: Record<string, string> = {};
 /** Ключи, которых не нашлось в словаре — для проверки перевода (window.missingTr) */
 export const missing = new Set<string>();
 
@@ -17,8 +19,76 @@ export function getLang(): Lang {
 
 export function setLang(l: Lang, dictionary: Record<string, string> = {}): void {
   lang = l;
-  dict = {};
-  for (const [k, v] of Object.entries(dictionary)) dict[norm(k)] = v;
+  revision++;
+  dict = Object.create(null);
+  reverse = Object.create(null);
+  for (const [k, v] of Object.entries(dictionary)) {
+    dict[norm(k)] = v;
+    reverse[norm(v)] ??= k;
+  }
+  missing.clear();
+}
+
+/** Static collections of labels must resolve in the current locale, not at module import. */
+export function localizedList<T extends readonly unknown[]>(factory: () => T): T {
+  let cache = factory();
+  let current = revision;
+  const target = [...cache];
+  for (let i = 0; i < target.length; i++) Object.defineProperty(target, i, {
+    enumerable: true,
+    get() {
+      if (current !== revision) { cache = factory(); current = revision; }
+      return cache[i];
+    },
+  });
+  return target as unknown as T;
+}
+
+/** Display an existing known label from an older save; never use for user-entered names. */
+export function knownLabel(s: string): string {
+  return lang === 'en' ? dict[norm(s)] ?? s : reverse[norm(s)] ?? s;
+}
+
+// Legacy reports store already-rendered text. Match complete known templates, never arbitrary substrings.
+// A non-matching historical sentence is displayed as recorded rather than guessed or transliterated.
+let historyVersion = -1;
+let historyRules: { re: RegExp; source: number[]; target: string }[] = [];
+const regexEscape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export function historicalText(text: string): string {
+  const normalized = norm(text);
+  const exact = lang === 'en' ? dict[normalized] : reverse[normalized];
+  if (exact !== undefined) return exact;
+  if (historyVersion !== revision) {
+    historyVersion = revision;
+    historyRules = [];
+    for (const [ru, en] of Object.entries(dict)) {
+      const from = lang === 'en' ? ru : norm(en), target = lang === 'en' ? en : ru;
+      if (/[<>]/.test(from + target) || from.length > 240) continue;
+      const source = [...from.matchAll(/\{(\d+)\}/g)].map(m => Number(m[1]));
+      const dest = [...target.matchAll(/\{(\d+)\}/g)].map(m => Number(m[1]));
+      if (!source.length || new Set(source).size !== source.length || source.slice().sort().join() !== dest.slice().sort().join()) continue;
+      if (from.replace(/\{\d+\}/g, '').trim().length < 8) continue;
+      const pattern = from.split(/\{\d+\}/g).map(regexEscape).join('(.+?)');
+      historyRules.push({ re: new RegExp('^' + pattern + '$'), source, target });
+    }
+  }
+  for (const { re, source, target } of historyRules) {
+    const m = re.exec(normalized);
+    if (!m) continue;
+    // Values could contain player-chosen names. Preserve them verbatim.
+    return target.replace(/\{(\d+)\}/g, (_, i: string) => m[source.indexOf(Number(i)) + 1] ?? '');
+  }
+  return text;
+}
+
+/** Text entered by the player is not a translation key, even inside a translated template. */
+export function verbatim(s: string): { toString(): string } {
+  return { toString: () => s };
+}
+
+/** Locale-aware decimal quantities. No rounding of the underlying simulation state. */
+export function decimal(n: number, digits = 1, min = digits): string {
+  return n.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US', { minimumFractionDigits: min, maximumFractionDigits: digits });
 }
 
 const norm = (s: string): string => s.replace(/ /g, ' ');

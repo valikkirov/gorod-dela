@@ -16,7 +16,7 @@ export interface Weather {
 
 export type WindLevel = 0 | 1 | 2;
 
-export const WIND_LABEL: Record<WindLevel, string> = { 0: L('тихо'), 1: L('ветерок'), 2: L('ветрено') };
+export const WIND_LABEL: Record<WindLevel, string> = { get 0() { return L('тихо'); }, get 1() { return L('ветерок'); }, get 2() { return L('ветрено'); } };
 
 /**
  * Ветер в день: из seed и номера дня, без общего генератора погоды — так он не сдвигает
@@ -32,12 +32,12 @@ export function windFor(seed: number, day: number, kind: WeatherKind): WindLevel
 }
 
 export const WEATHER_LABEL: Record<WeatherKind, string> = {
-  sunny: L('Ясно'),
-  hot: L('Жара'),
-  cloudy: L('Пасмурно'),
-  rain: L('Дождь'),
-  snow: L('Снег'),
-  frost: L('Мороз'),
+  get sunny() { return L('Ясно'); },
+  get hot() { return L('Жара'); },
+  get cloudy() { return L('Пасмурно'); },
+  get rain() { return L('Дождь'); },
+  get snow() { return L('Снег'); },
+  get frost() { return L('Мороз'); },
 };
 
 export const WEATHER_ICON: Record<WeatherKind, string> = {
@@ -157,10 +157,10 @@ export const PARK_SKIP: Partial<Record<WeatherKind, number>> = { rain: 0.6, fros
 
 /** Подсказка в отчёте: что обычно меняет такая погода */
 export const WEATHER_HINT: Record<WeatherKind, string> = {
-  sunny: L('Обычный день, вечером больше гуляют'),
-  hot: L('Хотят лимонад и холодное пиво, горячий кофе — меньше'),
-  cloudy: L('Чуть больше берут кофе'),
-  rain: L('В сквер почти не ходят, зато прячутся в кафе: чай и кофе'),
-  snow: L('Снег: гуляют, а потом греются — горячие напитки и выпечка'),
-  frost: L('Мороз: на улице не задерживаются, греются горячим, пиво почти не берут'),
+  get sunny() { return L('Обычный день, вечером больше гуляют'); },
+  get hot() { return L('Хотят лимонад и холодное пиво, горячий кофе — меньше'); },
+  get cloudy() { return L('Чуть больше берут кофе'); },
+  get rain() { return L('В сквер почти не ходят, зато прячутся в кафе: чай и кофе'); },
+  get snow() { return L('Снег: гуляют, а потом греются — горячие напитки и выпечка'); },
+  get frost() { return L('Мороз: на улице не задерживаются, греются горячим, пиво почти не берут'); },
 };

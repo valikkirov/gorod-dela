@@ -1,7 +1,6 @@
 import type { DayReport } from '../sim/cafe';
 import { formatMoney } from '../sim/economy';
 import { L, tr } from '../sim/i18n';
-import { MARINA, LESHA, ZINAIDA } from '../sim/regulars';
 import type { HeroId } from '../sim/heroes';
 
 type Shift = Pick<DayReport, 'day' | 'opened' | 'dayOff' | 'profit' | 'writtenOff' | 'missed' | 'newAware' | 'noSeat' | 'currency'>;
@@ -20,15 +19,15 @@ export function neighborNote(reports: readonly Shift[], today: number): Note | u
   const amount = (n: number) => formatMoney(n, r.currency);
   const choices: Array<Note | undefined> = [
     (r.newAware?.word ?? 0) > 0 ? {
-      id: 'zinaida', name: ZINAIDA,
+      id: 'zinaida', name: L('Зинаида Петровна'),
       line: L('Вчера о вас узнали от знакомых. Вот так, за чашкой чая, и расходятся новости!'),
     } : undefined,
     (r.missed?.queue ?? 0) >= 3 ? {
-      id: 'lesha', name: LESHA,
+      id: 'lesha', name: L('Лёша Ковалёв'),
       line: L('Вчера из-за очереди ушли гости. У нас между парами десять минут, а кофе хочется горячим!'),
     } : undefined,
     turnaround || r.writtenOff > 0 ? {
-      id: 'marina', name: MARINA,
+      id: 'marina', name: L('Марина Орлова'),
       line: turnaround ? tr`После убытка вышли в плюс. Вчера заработали ${amount(r.profit)}.`
         : tr`Вчера списали продуктов на ${amount(r.writtenOff)}. Что осталось к закрытию?`,
     } : undefined,

@@ -6,7 +6,7 @@ import { KIOSK_FITS, milestone, upgrade, UPGRADE_EFFECT, type UpgradeId } from '
 import type { Simulation } from '../sim/simulation';
 import { namedIcon } from './icons';
 
-import { L, tr } from '../sim/i18n';
+import { L, tr, decimal } from '../sim/i18n';
 const NB = ' ';
 const money = formatMoney;
 
@@ -52,7 +52,7 @@ export function standTab(sim: Simulation, selected: UpgradeId | null): string {
   const minutes = cafe.serviceMinutes;
   const board = cafe.has('board') ? Math.round((UPGRADE_EFFECT.boardNotice - 1) * 100) : 0;
   const kpis = tr`<div class="kpis">
-      <div><small>На гостя</small><b>${minutes.toFixed(1).replace('.', ',')} мин</b></div>
+      <div><small>На гостя</small><b>${decimal(minutes)} мин</b></div>
       <div><small>Заметность</small><b>${board ? `+${board}${NB}%` : L('обычная')}</b></div>
       <div><small>Докупают</small><b>${cafe.has('pastry') ? tr`1 из ${Math.round(1 / UPGRADE_EFFECT.pastryChance)}` : '—'}</b></div>
     </div>`;

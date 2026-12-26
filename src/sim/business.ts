@@ -3,7 +3,7 @@
 // Касса и кредит общие: проценты — общий расход, а не расход точки; вложения и кредит — движение денег,
 // в прибыль не входят.
 import type { DayReport, RejectReason } from './cafe';
-import { tr } from './i18n';
+import { tr, verbatim, decimal } from './i18n';
 import { COST_LINES, summarize, type CostKey, type PeriodSummary } from './periods';
 import { formatMoney as money, PREMISES, type PremisesId } from './economy';
 import type { DistrictId } from './world';
@@ -181,9 +181,9 @@ export function businessNotes(b: Business, reason: (r: RejectReason) => string, 
       .map((r) => [r, r.operating - r.prevOperating!] as const)
       .filter(([, x]) => Math.abs(x) >= 100)
       .sort((a, c) => Math.abs(c[1]) - Math.abs(a[1]))
-      .map(([r, x]) => tr`${r.title} ${signed(x)}`);
+      .map(([r, x]) => tr`${verbatim(r.title)} ${signed(x)}`);
     if (Math.abs(d) >= 300 && parts.length) {
-      out.push([Math.abs(d), tr`Общая прибыль ${d > 0 ? tr`выросла` : tr`упала`} на ${money(Math.abs(d))}: ${parts.join(', ')}.`]);
+      out.push([Math.abs(d), tr`Общая прибыль ${d > 0 ? tr`выросла` : tr`упала`} на ${money(Math.abs(d))}: ${verbatim(parts.join(', '))}.`]);
     }
   }
   // Точка в минусе — что её тянет вниз; иначе — кто главный источник прибыли
@@ -192,22 +192,22 @@ export function businessNotes(b: Business, reason: (r: RejectReason) => string, 
     const cost = biggestCost(losing);
     out.push([
       Math.abs(losing.operating) * 1.5,
-      tr`${losing.title} в минусе: ${signed(losing.operating)}${cost ? tr` — больше всего ушло на ${cost[0].toLowerCase()} (${money(cost[1])})` : ''}.`,
+      tr`${verbatim(losing.title)} в минусе: ${signed(losing.operating)}${cost ? tr` — больше всего ушло на ${cost[0].toLowerCase()} (${money(cost[1])})` : ''}.`,
     ]);
   } else if (active.length > 1) {
     const lead = [...active].sort((a, c) => c.operating - a.operating)[0];
-    if (lead.share !== null && lead.share >= 55) out.push([lead.operating * 0.5, tr`${lead.title} — главный источник прибыли: ${String(lead.share).replace('.', ',')}${' '}% прибыли точек.`]);
+    if (lead.share !== null && lead.share >= 55) out.push([lead.operating * 0.5, tr`${verbatim(lead.title)} — главный источник прибыли: ${decimal(lead.share, 1, 0)} % прибыли точек.`]);
   }
   // Где больше всего теряем гостей и почему
   const leak = [...active].filter((r) => r.topLoss && r.topLoss[1] >= 10).sort((a, c) => c.topLoss![1] - a.topLoss![1])[0];
   if (leak) {
     const [why, n] = leak.topLoss!;
     const avg = leak.s.guests ? leak.s.revenue / leak.s.guests : 0;
-    out.push([n * avg * 0.5, tr`${leak.title}: ${n} гостей ушли, потому что ${reason(why)}.`]);
+    out.push([n * avg * 0.5, tr`${verbatim(leak.title)}: ${n} гостей ушли, потому что ${reason(why)}.`]);
   }
   // Новая точка работала не весь период — сравнивать с осторожностью
   const fresh = active.find((r) => r.partial !== null);
-  if (fresh && b.days > 1) out.push([0, tr`${fresh.title} работала ${fresh.partial} из ${b.days} дней периода — её итог неполный.`]);
+  if (fresh && b.days > 1) out.push([0, tr`${verbatim(fresh.title)} работала ${fresh.partial} из ${b.days} дней периода — её итог неполный.`]);
   return out
     .sort((a, c) => c[0] - a[0])
     .slice(0, max)

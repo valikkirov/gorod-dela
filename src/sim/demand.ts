@@ -12,11 +12,11 @@ import { L } from './i18n';
 export type WantKind = ItemKind;
 
 export const WANT_LABEL: Record<WantKind, string> = {
-  coffee: L('кофе'),
-  lunch: L('обед'),
-  tea: L('чай'),
-  snack: L('перекус'),
-  bar: L('выпить'),
+  get coffee() { return L('кофе'); },
+  get lunch() { return L('обед'); },
+  get tea() { return L('чай'); },
+  get snack() { return L('перекус'); },
+  get bar() { return L('выпить'); },
 };
 
 export interface Want {

@@ -18,11 +18,11 @@ export interface RegularNote {
 export type RegularStatus = 'unaware' | 'new' | 'visiting' | 'regular' | 'lost';
 
 export const STATUS_LABEL: Record<RegularStatus, string> = {
-  unaware: L('Не знает о заведении'),
-  new: L('Ещё не\u00a0заходил'),
-  visiting: L('Заходит'),
-  regular: L('Постоянный гость'),
-  lost: L('Перестал заходить'),
+  get unaware() { return L('Не знает о заведении'); },
+  get new() { return L('Ещё не\u00a0заходил'); },
+  get visiting() { return L('Заходит'); },
+  get regular() { return L('Постоянный гость'); },
+  get lost() { return L('Перестал заходить'); },
 };
 
 export interface Regular {
@@ -55,28 +55,28 @@ export const ZINAIDA = L('Зинаида Петровна');
 export const LESHA = L('Лёша Ковалёв');
 
 const PICKS: Pick[] = [
-  { kind: 'office', trait: L('Кофе по\u00a0дороге в\u00a0офис'), usual: 'coffee', local: true, name: MARINA, work: 'office-north' },
-  { kind: 'pensioner', trait: L('Любит тихие часы и\u00a0чай'), usual: 'tea', local: true, name: ZINAIDA, home: 'home-1' },
-  { kind: 'student', trait: L('Считает каждый рубль'), usual: 'snack', local: true, name: LESHA },
-  { kind: 'remote', trait: L('Сидит с\u00a0ноутбуком подолгу'), usual: 'coffee', local: true },
-  { kind: 'youth', trait: L('Вечером\u00a0— с\u00a0друзьями'), usual: 'bar', local: true },
-  { kind: 'passenger', trait: L('Пересадка, берёт с\u00a0собой'), usual: 'coffee', local: false },
+  { kind: 'office', get trait() { return L('Кофе по\u00a0дороге в\u00a0офис'); }, usual: 'coffee', local: true, name: MARINA, work: 'office-north' },
+  { kind: 'pensioner', get trait() { return L('Любит тихие часы и\u00a0чай'); }, usual: 'tea', local: true, name: ZINAIDA, home: 'home-1' },
+  { kind: 'student', get trait() { return L('Считает каждый рубль'); }, usual: 'snack', local: true, name: LESHA },
+  { kind: 'remote', get trait() { return L('Сидит с\u00a0ноутбуком подолгу'); }, usual: 'coffee', local: true },
+  { kind: 'youth', get trait() { return L('Вечером\u00a0— с\u00a0друзьями'); }, usual: 'bar', local: true },
+  { kind: 'passenger', get trait() { return L('Пересадка, берёт с\u00a0собой'); }, usual: 'coffee', local: false },
 ];
 
 /** Архитектор: автор игры живёт в ней сам — бюро в БЦ «Стекло», дом в деловом квартале */
 export const ARCHITECT = L('Валентин Киров');
 /** Какой герой этот житель (по имени — они одни такие в городе); null — обычный житель */
 export function heroOf(name: string): 'marina' | 'lesha' | 'zinaida' | 'architect' | null {
-  if (name === MARINA) return 'marina';
-  if (name === LESHA) return 'lesha';
-  if (name === ZINAIDA) return 'zinaida';
-  if (name === ARCHITECT) return 'architect';
+  if ([MARINA, 'Марина Орлова', 'Claire Vance'].includes(name)) return 'marina';
+  if ([LESHA, 'Лёша Ковалёв', 'Leo Miller'].includes(name)) return 'lesha';
+  if ([ZINAIDA, 'Зинаида Петровна', 'Mrs. Evelyn Finch'].includes(name)) return 'zinaida';
+  if ([ARCHITECT, 'Валентин Киров', 'Valentin Kirov'].includes(name)) return 'architect';
   return null;
 }
 
 const DISTRICT_PICKS: Partial<Record<DistrictId, Partial<Record<ResidentKind, Pick>>>> = {
   delovoy: {
-    office: { kind: 'office', trait: L('Архитектор: город построен по\u00a0его чертежам'), usual: 'lunch', local: true, name: ARCHITECT, work: 'bc-glass' },
+    office: { kind: 'office', get trait() { return L('Архитектор: город построен по\u00a0его чертежам'); }, usual: 'lunch', local: true, name: ARCHITECT, work: 'bc-glass' },
   },
 };
 

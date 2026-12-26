@@ -9,15 +9,15 @@ import { recipeCost, Stock, type IngredientId, type StockSave } from './stock';
 import type { ResidentKind } from './residents';
 import type { Weather } from './weather';
 
-import { L, tr } from './i18n';
+import { L, tr, localizedList } from './i18n';
 export type ItemKind = 'coffee' | 'snack' | 'lunch' | 'tea' | 'bar';
 
 export const KIND_TITLE: Record<ItemKind, string> = {
-  coffee: L('Кофе'),
-  snack: L('Выпечка и перекус'),
-  lunch: L('Обеды'),
-  tea: L('Чай и напитки'),
-  bar: L('Бар'),
+  get coffee() { return L('Кофе'); },
+  get snack() { return L('Выпечка и перекус'); },
+  get lunch() { return L('Обеды'); },
+  get tea() { return L('Чай и напитки'); },
+  get bar() { return L('Бар'); },
 };
 
 export interface MenuItem {
@@ -53,20 +53,20 @@ export type RejectReason =
   | 'company';
 
 export const REJECT_LABEL: Record<RejectReason, string> = {
-  'not-open': L('Заведение ещё не открыто'),
-  closed: L('Закрыто'),
-  expensive: L('Дорого'),
-  'off-route': L('Не по пути'),
-  'no-item': L('Нет нужного в меню'),
-  queue: L('Очередь'),
-  'no-time': L('Не дождался'),
-  mood: L('Не сегодня'),
-  'out-of-stock': L('Нет в наличии'),
-  unaware: L('Не знает о заведении'),
-  rival: L('Ушёл к конкуренту'),
-  taste: L('Не\u00a0его вкус'),
-  'no-staff': L('Некому обслужить'),
-  company: L('Компания решила иначе'),
+  get 'not-open'() { return L('Заведение ещё не открыто'); },
+  get closed() { return L('Закрыто'); },
+  get expensive() { return L('Дорого'); },
+  get 'off-route'() { return L('Не по пути'); },
+  get 'no-item'() { return L('Нет нужного в меню'); },
+  get queue() { return L('Очередь'); },
+  get 'no-time'() { return L('Не дождался'); },
+  get mood() { return L('Не сегодня'); },
+  get 'out-of-stock'() { return L('Нет в наличии'); },
+  get unaware() { return L('Не знает о заведении'); },
+  get rival() { return L('Ушёл к конкуренту'); },
+  get taste() { return L('Не\u00a0его вкус'); },
+  get 'no-staff'() { return L('Некому обслужить'); },
+  get company() { return L('Компания решила иначе'); },
 };
 
 /** Расход на продукты за день: продано по себестоимости + испортилось + продукты под заказ */
@@ -207,31 +207,31 @@ export const hours24 = (): number[] => new Array<number>(24).fill(0);
 /** Всё, что кафе может продавать. Цена — стартовая, игрок меняет её сам.
  *  Для ИП из алкоголя доступны только пиво и сидр; вино и крепкое — с лицензией ООО (позже). */
 export const CATALOG: readonly MenuItem[] = [
-  { id: 'americano', name: L('Американо'), kind: 'coffee', price: 150, cost: 30 },
-  { id: 'cappuccino', name: L('Капучино'), kind: 'coffee', price: 220, cost: 50 },
-  { id: 'latte', name: L('Латте'), kind: 'coffee', price: 230, cost: 55 },
-  { id: 'raf', name: L('Раф'), kind: 'coffee', price: 280, cost: 70 },
-  { id: 'croissant', name: L('Круассан'), kind: 'snack', price: 160, cost: 60 },
-  { id: 'sandwich', name: L('Сэндвич'), kind: 'snack', price: 250, cost: 100 },
-  { id: 'syrniki', name: L('Сырники'), kind: 'snack', price: 280, cost: 90 },
-  { id: 'soup', name: L('Суп дня'), kind: 'lunch', price: 250, cost: 80 },
-  { id: 'lunch', name: L('Бизнес-ланч'), kind: 'lunch', price: 390, cost: 160 },
-  { id: 'tea', name: L('Чай с пирогом'), kind: 'tea', price: 180, cost: 50 },
-  { id: 'lemonade', name: L('Лимонад'), kind: 'tea', price: 200, cost: 40 },
-  { id: 'beer', name: L('Пиво'), kind: 'bar', price: 300, cost: 110 },
-  { id: 'cider', name: L('Сидр'), kind: 'bar', price: 320, cost: 120 },
+  { id: 'americano', get name() { return L('Американо'); }, kind: 'coffee', price: 150, cost: 30 },
+  { id: 'cappuccino', get name() { return L('Капучино'); }, kind: 'coffee', price: 220, cost: 50 },
+  { id: 'latte', get name() { return L('Латте'); }, kind: 'coffee', price: 230, cost: 55 },
+  { id: 'raf', get name() { return L('Раф'); }, kind: 'coffee', price: 280, cost: 70 },
+  { id: 'croissant', get name() { return L('Круассан'); }, kind: 'snack', price: 160, cost: 60 },
+  { id: 'sandwich', get name() { return L('Сэндвич'); }, kind: 'snack', price: 250, cost: 100 },
+  { id: 'syrniki', get name() { return L('Сырники'); }, kind: 'snack', price: 280, cost: 90 },
+  { id: 'soup', get name() { return L('Суп дня'); }, kind: 'lunch', price: 250, cost: 80 },
+  { id: 'lunch', get name() { return L('Бизнес-ланч'); }, kind: 'lunch', price: 390, cost: 160 },
+  { id: 'tea', get name() { return L('Чай с пирогом'); }, kind: 'tea', price: 180, cost: 50 },
+  { id: 'lemonade', get name() { return L('Лимонад'); }, kind: 'tea', price: 200, cost: 40 },
+  { id: 'beer', get name() { return L('Пиво'); }, kind: 'bar', price: 300, cost: 110 },
+  { id: 'cider', get name() { return L('Сидр'); }, kind: 'bar', price: 320, cost: 120 },
   // Пекарня: из утренней партии своей выпечки
-  { id: 'bread', name: L('Хлеб с\u00a0печи'), kind: 'snack', price: 110, cost: 25, bakery: true },
-  { id: 'bun', name: L('Булочка с\u00a0корицей'), kind: 'snack', price: 150, cost: 25, bakery: true },
-  { id: 'pie', name: L('Пирожок с\u00a0капустой'), kind: 'snack', price: 100, cost: 25, bakery: true },
+  { id: 'bread', get name() { return L('Хлеб с\u00a0печи'); }, kind: 'snack', price: 110, cost: 25, bakery: true },
+  { id: 'bun', get name() { return L('Булочка с\u00a0корицей'); }, kind: 'snack', price: 150, cost: 25, bakery: true },
+  { id: 'pie', get name() { return L('Пирожок с\u00a0капустой'); }, kind: 'snack', price: 100, cost: 25, bakery: true },
   // Новогодний сезон
-  { id: 'cocoa', name: L('Какао с\u00a0маршмеллоу'), kind: 'coffee', price: 220, cost: 35, seasonal: 'ny' },
-  { id: 'mulled', name: L('Безалкогольный глинтвейн'), kind: 'tea', price: 210, cost: 30, seasonal: 'ny' },
-  { id: 'gingerbread', name: L('Имбирное печенье'), kind: 'snack', price: 150, cost: 32, seasonal: 'ny' },
+  { id: 'cocoa', get name() { return L('Какао с\u00a0маршмеллоу'); }, kind: 'coffee', price: 220, cost: 35, seasonal: 'ny' },
+  { id: 'mulled', get name() { return L('Безалкогольный глинтвейн'); }, kind: 'tea', price: 210, cost: 30, seasonal: 'ny' },
+  { id: 'gingerbread', get name() { return L('Имбирное печенье'); }, kind: 'snack', price: 150, cost: 32, seasonal: 'ny' },
   // Летнее меню (игровой год, calendar.ts): июнь — август
-  { id: 'iced-latte', name: L('Айс-латте'), kind: 'coffee', price: 240, cost: 60, seasonal: 'summer' },
-  { id: 'icecream', name: L('Мороженое с\u00a0ягодами'), kind: 'snack', price: 190, cost: 55, seasonal: 'summer' },
-  { id: 'okroshka', name: L('Окрошка'), kind: 'lunch', price: 300, cost: 90, seasonal: 'summer' },
+  { id: 'iced-latte', get name() { return L('Айс-латте'); }, kind: 'coffee', price: 240, cost: 60, seasonal: 'summer' },
+  { id: 'icecream', get name() { return L('Мороженое с\u00a0ягодами'); }, kind: 'snack', price: 190, cost: 55, seasonal: 'summer' },
+  { id: 'okroshka', get name() { return L('Окрошка'); }, kind: 'lunch', price: 300, cost: 90, seasonal: 'summer' },
 ];
 
 /** Стартовое меню — то, что можно продавать без доп. оборудования */
@@ -261,6 +261,11 @@ const menuOrder = (id: string): number => {
   const i = CATALOG.findIndex((c) => c.id === id);
   return KIND_ORDER.indexOf(kindOf(id)) * 100 + (i >= 0 ? i : 99);
 };
+
+/** Display label by stable recipe/catalog id; never rename stored/custom menu items. */
+export function menuItemLabel(item: Pick<MenuItem, 'id' | 'name'>): string {
+  return CATALOG.find(m => m.id === item.id)?.name ?? item.name;
+}
 
 const catalogItem = (id: string): MenuItem => {
   const it = CATALOG.find((m) => m.id === id);
@@ -335,7 +340,7 @@ export interface Barista {
 
 export const ALL_DAYS = (): boolean[] => new Array<boolean>(7).fill(true);
 
-const DAY_SHORT = [L('Пн'), L('Вт'), L('Ср'), L('Чт'), L('Пт'), L('Сб'), L('Вс')];
+const DAY_SHORT = localizedList(() => [L('Пн'), L('Вт'), L('Ср'), L('Чт'), L('Пт'), L('Сб'), L('Вс')]);
 const clock = (m: number): string =>
   `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 

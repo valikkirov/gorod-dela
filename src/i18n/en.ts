@@ -2201,4 +2201,6 @@ export const EN: Record<string, string> = {
  "Копия подтверждена SDK.": "SDK confirmed the copy.",
  "Запись ещё не подтверждена. Проверь статус через несколько секунд.": "Save not yet confirmed. Check the status in a few seconds.",
  "Не удалось подтвердить операцию. Местная игра сохранена, если доступно хранилище.": "Could not confirm the operation. The local game is saved if storage is available.",
+  "\n      <div class=\"card-head\">\n        {0}\n        <div><b>{1}</b><small>{2}</small></div>\n        <button data-action=\"back\" aria-label=\"Закрыть\">✕</button>\n      </div>\n      {3}<div class=\"status\">{4}</div>\n      {5}\n      {6}\n      {7}\n      <div class=\"facts\"><div>{8}</div>{9}<div>{10}</div>{11}{12}<div>{13} платить: {14}</div></div>\n      {15}\n      <ul class=\"schedule\">{16}</ul>": "\n      <div class=\"card-head\">\n        {0}\n        <div><b>{1}</b><small>{2}</small></div>\n        <button data-action=\"back\" aria-label=\"Close\">✕</button>\n      </div>\n      {3}<div class=\"status\">{4}</div>\n      {5}\n      {6}\n      {7}\n      <div class=\"facts\"><div>{8}</div>{9}<div>{10}</div>{11}{12}<div>{13}: {14}</div></div>\n      {15}\n      <ul class=\"schedule\">{16}</ul>",
+  "{0} — главный источник прибыли: {1} % прибыли точек.": "{0} is the main source of profit: {1}% of venue profit.",
 };

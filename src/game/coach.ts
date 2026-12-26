@@ -8,11 +8,11 @@ import cafeFront from './art/cards/card-cafe.webp';
 import { advice, nextTarget, type Destination } from './lessonAdvice';
 import { formatMoney as money, PREMISES } from '../sim/economy';
 import { formatClock, isWeekend, weekday } from '../sim/clock';
-import { CATALOG, REJECT_LABEL, type ItemKind, type RejectReason } from '../sim/cafe';
+import { CATALOG, menuItemLabel, REJECT_LABEL, type ItemKind, type RejectReason } from '../sim/cafe';
 import { ingredient, recipeOf, type IngredientId } from '../sim/stock';
 import type { City } from '../sim/city';
 import { bindShort } from '../sim/heroes';
-import { L, tr } from '../sim/i18n';
+import { getLang, L, tr, verbatim } from '../sim/i18n';
 import { goal, goalOnce } from './metrika';
 import { paceForCoachStep, type CoachPace } from './coachPace';
 import { placeCoachBubble } from './coachLayout';
@@ -349,7 +349,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
         const offer = (id: string, kind: 'coffee' | 'snack', key: string) => {
           const item = cafe.menu.find(m => m.id === id);
           if (!item || !person) return;
-          button(key, esc(item.name) + '<br>' + money(item.price), () => {
+          button(key, esc(menuItemLabel(item)) + '<br>' + money(item.price), () => {
             const limit = person.budget[kind];
             message = item.price > limit
               ? tr`Дороговато. Бюджет — ${money(limit)}.`
@@ -417,7 +417,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
       case 'price': {
         const m = cafe.menu.find((m) => m.id === selectedPrice());
         text = m
-          ? tr`${esc(m.name)} за ${money(m.price)}. А мне ещё на круассан хватит?` +
+          ? tr`${verbatim(esc(menuItemLabel(m)))} за ${money(m.price)}. А мне ещё на круассан хватит?` +
             (m.price < m.cost ? ' ' + tr`Ниже себестоимости на ${money(m.cost - m.price)}.` : '')
           : cafe.menu.length
             ? L('Нажми на позицию, чтобы проверить цену. Можно оставить всё как есть.')
@@ -680,7 +680,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
     saleId = sale.itemId;
     const who = sim.residents[sale.residentId];
     message = '<b>' + L('Первая продажа!') + '</b> ' +
-      (who ? esc(who.name) + ' · ' : '') + (item ? esc(item.name) + ' · ' : '') + money(sale.price);
+      (who ? esc(who.name) + ' · ' : '') + (item ? esc(menuItemLabel(item)) + ' · ' : '') + money(sale.price);
     go('first');
   }
   function onSignal(name: string) {
@@ -724,6 +724,7 @@ export function startCoach(c: Ctx, opts: { replay?: boolean } = {}): void {
       }
     }
     const key = [
+      getLang(),
       step,
       selectedPrice(),
       !!q('#panel [data-action="rename-input"]'),

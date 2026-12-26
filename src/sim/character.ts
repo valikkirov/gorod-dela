@@ -11,10 +11,10 @@ export type TasteAxis = 'sweet' | 'strong' | 'hearty' | 'novel';
 export const AXES: TasteAxis[] = ['sweet', 'strong', 'hearty', 'novel'];
 
 export const AXIS_LABEL: Record<TasteAxis, string> = {
-  sweet: L('сладкое'),
-  strong: L('крепкое'),
-  hearty: L('сытное'),
-  novel: L('необычное'),
+  get sweet() { return L('сладкое'); },
+  get strong() { return L('крепкое'); },
+  get hearty() { return L('сытное'); },
+  get novel() { return L('необычное'); },
 };
 
 /** Профиль позиции: насколько она сладкая, крепкая, сытная, необычная (0…1) */
@@ -125,15 +125,15 @@ export const TASTE = {
 export type MemoryNote = 'tasty' | 'not-my-taste' | 'pricey' | 'good-price' | 'long-wait' | 'quick' | 'queue' | 'out-of-stock' | 'new';
 
 export const NOTE_LABEL: Record<MemoryNote, string> = {
-  tasty: L('вкусно'),
-  'not-my-taste': L('не по вкусу'),
-  pricey: L('дороговато'),
-  'good-price': L('недорого'),
-  'long-wait': L('долго ждать'),
-  quick: L('быстро'),
-  queue: L('очередь'),
-  'out-of-stock': L('не было'),
-  new: L('новое для себя'),
+  get tasty() { return L('вкусно'); },
+  get 'not-my-taste'() { return L('не по вкусу'); },
+  get pricey() { return L('дороговато'); },
+  get 'good-price'() { return L('недорого'); },
+  get 'long-wait'() { return L('долго ждать'); },
+  get quick() { return L('быстро'); },
+  get queue() { return L('очередь'); },
+  get 'out-of-stock'() { return L('не было'); },
+  get new() { return L('новое для себя'); },
 };
 
 export interface Memory {

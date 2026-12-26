@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import lz from 'lz-string';
 const { decompressFromBase64 } = lz;
 const origin = 'http://127.0.0.1:4190';
-async function device(context, state, locale = 'ru') {
+async function device(context, state, locale = 'ru', seeded = false) {
   await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   await context.exposeFunction('mockYaRead', () => ({ ...state }));
   await context.exposeFunction('mockYaWrite', (data, flush) => {
@@ -21,8 +21,8 @@ async function device(context, state, locale = 'ru') {
     }) };
   }, locale);
   const page = await context.newPage();
-  await page.goto(origin + '/?season=off&lang=ru');
-  await expect(page.locator('[data-menu=play]')).toBeVisible();
+  await page.goto(origin + '/?season=off&lang=ru' + (seeded ? '&seed=42' : ''));
+  await expect(page.locator(seeded ? '#speeds [data-role=pause]' : '[data-menu=play]')).toBeVisible();
   return page;
 }
 const syncButton = page => page.locator('.main-menu .vk-sync button').first();
@@ -78,13 +78,65 @@ test('synthetic phone and desktop: price, time and confirmed cloud transfer', as
     expect(await pc.pageErrors()).toEqual([]);
   } finally { await desktop.close(); await mobile.close(); }
 });
-test('SDK locale is used on first launch and manual Russian survives reload', async ({ context }) => {
+test('SDK locale on first launch, instant RU/EN and manual choice survives reload', async ({ context }) => {
   const page = await device(context, {}, 'en');
   await expect(page.locator('.main-menu h2')).toHaveText('Cornerstone Cafe');
+  await page.evaluate(() => { window.localeSession = window.city; });
+  let navigations = 0;
+  page.on('request', r => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) navigations++; });
   await page.locator('.menu-screen summary').click();
-  await Promise.all([page.waitForEvent('framenavigated', f => f === page.mainFrame()), page.locator('[data-menu=lang][data-value=ru]').click()]);
+  await page.locator('[data-menu=lang][data-value=ru]').click();
+  await expect(page.locator('.main-menu h2')).toHaveText('Город дела');
+  expect(await page.evaluate(() => window.localeSession === window.city)).toBe(true);
+  expect(navigations).toBe(0);
+  await page.reload();
   await expect(page.locator('.main-menu h2')).toHaveText('Город дела');
   expect(await page.pageErrors()).toEqual([]);
+});
+
+for (const mobile of [false, true]) test(`instant stock localization and preserved session (${mobile ? 'mobile' : 'desktop'})`, async ({ browser }) => {
+  const context = await browser.newContext({viewport: mobile ? {width:390,height:844} : {width:1440,height:900}, hasTouch:mobile});
+  try {
+    const page = await device(context, {}, 'ru', true);
+    const pause = page.locator('#speeds [data-role=pause]');
+    if (!await pause.evaluate(el=>el.classList.contains('paused'))) await pause.click();
+    if (mobile) await page.locator("#grip").click();
+    await page.locator('#panel [data-action=open-cafe][data-item=kiosk]').click();
+    await page.evaluate(() => {
+      window.sim.cafe.rename('Молоко');
+      window.sim.setPrice('americano', 150);
+    });
+    await expect(page.locator('.biz-name')).toBeVisible();
+    // Open premises management while leaving the underlying simulation intact.
+    await page.locator('#panel').getByRole('button', {name:'Меню',exact:true}).click();
+    await page.locator('#panel [data-action=tab][data-item=stock]').last().click();
+    const stock = page.locator('#panel .subtabs [data-item=stock]');
+    await expect(stock).toHaveClass(/active/);
+    if (mobile) await page.locator('#map-tools').click();
+    await page.locator('#zoom [data-zoom=in]').click();
+    await page.evaluate(() => { window.localeSession = {city:window.city,scene:window.scene}; });
+    const state = () => page.evaluate(() => ({state:JSON.stringify(window.city.serialize()),view:{...window.scene.view},same:window.localeSession.city===window.city && window.localeSession.scene===window.scene}));
+    const original = await state();
+    let navigations = 0;
+    page.on('request', r => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) navigations++; });
+    await page.locator('.lang-switch:visible').click();
+    await expect(stock).toHaveText('Stock');
+    await expect(page.locator('#panel')).toContainText('Milk');
+    await expect(page.locator('#panel')).toContainText('Молоко');
+    await expect(pause).toHaveClass(/paused/);
+    expect(await state()).toEqual(original);
+    await page.locator('.lang-switch:visible').click();
+    await expect(stock).toHaveText('Склад');
+    expect(await state()).toEqual(original);
+    await pause.click();
+    const before = await page.evaluate(() => window.sim.time);
+    await page.locator('.lang-switch:visible').click();
+    await expect(stock).toHaveText('Stock');
+    await expect(pause).not.toHaveClass(/paused/);
+    await expect.poll(() => page.evaluate(() => window.sim.time), {timeout:15000}).toBeGreaterThan(before);
+    expect(navigations).toBe(0);
+    expect(await page.pageErrors()).toEqual([]);
+  } finally { await context.close(); }
 });
 
 test('stale SDK snapshot cannot roll back confirmed price on reload', async ({ context }) => {
