@@ -1,3 +1,4 @@
+import { neighbourMessage, reportEvent, reportNews } from '../src/sim/reportText';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EN } from '../src/i18n/en';
 import { setLang, decimal, tr, verbatim, missing } from '../src/sim/i18n';
@@ -50,5 +51,36 @@ describe('GD-YA-FIX-004 live localization', () => {
     expect(decimal(1234.5, 1)).toMatch(/1\s234,5/);
     setLang('en', EN);
     expect(decimal(1234.5, 1)).toBe('1,234.5');
+  });
+});
+
+describe('GD-YA-FIX-005 saved reports and district paper', () => {
+  afterEach(() => setLang('ru'));
+  it('renders built-in first names and gendered news in either direction', () => {
+    setLang('en', EN);
+    const lines = ['Лёша впервые зашёл', 'Нина теперь в постоянных гостях', 'Марина теперь в постоянных гостях'];
+    const translated = lines.map(reportNews);
+    expect(translated).toEqual(['Leo came in for the first time', 'Nina is now a regular', 'Claire is now a regular']);
+    setLang('ru', EN);
+    expect(translated.map(reportNews).map(s => s.replace(/\u00a0/g, ' '))).toEqual(lines.map(s => s.replace(/\u00a0/g, ' ')));
+  });
+  for (const name of ['Ульяна','Борис']) for (const good of [true,false]) for (const count of [0,6]) {
+    it('round trips ' + [name,good,count].join('/'), () => {
+      setLang('ru', EN);
+      const original = neighbourMessage(name,good,count);
+      setLang('en', EN);
+      const en = reportEvent(original);
+      expect(en).not.toMatch(/[а-яё]/i);
+      expect(en).toContain(name === 'Ульяна' ? 'Lucy' : 'Ben');
+      if (count) expect(en).toContain('6');
+      setLang('ru', EN);
+      expect(reportEvent(en)).toEqual(original);
+    });
+  }
+  it('leaves unrecognised historical records alone', () => {
+    setLang('en', EN);
+    expect(reportNews('Имярек впервые зашёл')).toBe('Имярек впервые зашёл');
+    expect(reportEvent('💬 Ульяна рассказала неизвестную историю')).toBe('💬 Ульяна рассказала неизвестную историю');
+    expect(reportNews('Заметка о кафе «Луна QA»')).toBe('Заметка о кафе «Луна QA»');
   });
 });

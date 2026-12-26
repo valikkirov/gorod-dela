@@ -1,8 +1,9 @@
+import { reportNews, reportEvent } from './reportText';
 // Хроника района: еженедельная «газета» из того, что действительно случилось за неделю.
 // Только шаблоны по журналу дня (DayReport) — ничего не выдумывается и ничего не хранится:
 // хроника собирается заново из отчётов, поэтому сохранению она не нужна.
 import type { DayReport, RejectReason } from './cafe';
-import { getLang, L, num, tr, verbatim, historicalText } from './i18n';
+import { getLang, L, num, tr, verbatim } from './i18n';
 import { periodByIndex } from './periods';
 import type { DistrictId } from './world';
 
@@ -100,13 +101,13 @@ function candidates(days: DayReport[], prevDays: DayReport[], names: ChronicleNa
   const add = (score: number, key: string, s: ChronicleStory) => out.push([score, key, s]);
 
   // Знакомые лица: новости о постоянных гостях — как есть, это уже живые истории
-  const news = days.flatMap((r) => (r.news ?? []).map(historicalText));
+  const news = days.flatMap((r) => (r.news ?? []).map(reportNews));
   if (news.length) add(9, 'news', { icon: '👋', title: L('Знакомые лица'), text: `${news.slice(-2).join('. ')}.`.replace(/\.\.$/, '.') });
 
   // Случай недели: что случилось и что выбрал владелец; решённое самим — интереснее, чем по умолчанию
   const events = days.flatMap((r) => r.events ?? []);
   const live = events.filter((e) => !e.endsWith(AUTO_RU) && !e.endsWith(AUTO_EN));
-  if (live.length) add(8, 'event', { icon: '📌', title: L('Случай недели'), text: historicalText(live[live.length - 1]) });
+  if (live.length) add(8, 'event', { icon: '📌', title: L('Случай недели'), text: reportEvent(live[live.length - 1]) });
 
   // Главная причина, по которой уходили
   const lost: Partial<Record<RejectReason, number>> = {};

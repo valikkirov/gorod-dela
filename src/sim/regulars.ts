@@ -3,7 +3,7 @@
 // а смена статуса попадает в отчёт: «Анна теперь в постоянных гостях», «Глеб перестал заходить: очередь».
 import { REJECT_LABEL, type RejectReason } from './cafe';
 import type { WantKind } from './demand';
-import { isFemale, type Resident, type ResidentKind } from './residents';
+import { isFemale, reportFirstName, type Resident, type ResidentKind } from './residents';
 import type { DistrictId } from './world';
 
 import { L, tr } from './i18n';
@@ -130,7 +130,8 @@ export function statusOf(reg: Regular, r: Resident, day: number): { status: Regu
 /** Строка в отчёт о смене статуса; null — если об этом не стоит писать */
 export function newsLine(name: string, from: RegularStatus, to: RegularStatus, reason?: RejectReason): string | null {
   const f = isFemale(name);
-  const first = name.split(' ')[0];
+  const raw = name.split(' ')[0];
+  const first = reportFirstName(raw) ?? raw;
   if (to === 'regular') return tr`${first} теперь в\u00a0постоянных гостях`;
   if (to === 'lost') return tr`${first} ${f ? L('перестала') : L('перестал')} заходить${reason ? `: ${REJECT_LABEL[reason].toLowerCase()}` : ''}`;
   if (to === 'visiting' && from === 'new') return tr`${first} впервые ${f ? L('зашла') : L('зашёл')}`;

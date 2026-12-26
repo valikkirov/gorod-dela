@@ -1,3 +1,4 @@
+import { neighbourMessage } from './reportText';
 import { heldInMetro } from './commute';
 import { canPlace, FINISH_SLOTS, isAnnexSlot, SEASON_SLOTS, furniture, type FurnitureId, hallStyle, Interior, INTERIOR, preset, type PresetId, styleName, styleSet, type StyleId } from './interior';
 import { Cafe, CATALOG, hours24, ownerShiftText, scheduleText, windowOn, type Barista, validWindow, weekHoursText, type DayHours, type StaffSchedule, MAX_QUEUE, MARKDOWN_DEFAULT, SPECIALTY, type CafeSave, type Change, type Markdown, type Contract, type DayReport, type RejectReason, type MenuItem } from './cafe';
@@ -2778,7 +2779,6 @@ export class Simulation {
   private spreadWord(r: Resident, good: boolean): string {
     const c = EVENTS.complaint;
     const first = r.name.split(' ')[0];
-    const f = isFemale(r.name);
     // Сначала соседи по дому, потом остальные — по порядку
     const others = this.residents.filter((x) => x.id !== r.id && !x.commute);
     const near = [...others.filter((x) => x.homeId === r.homeId), ...others.filter((x) => x.homeId !== r.homeId)];
@@ -2790,9 +2790,7 @@ export class Simulation {
         this.learn(x, 'word');
         n += 1;
       }
-      return n > 0
-        ? tr`💬 ${first} ${f ? L('рассказала') : L('рассказал')} соседям, как вы извинились за\u00a0вчерашнее: о\u00a0вас узнали ещё ${n}\u00a0чел.`
-        : tr`💬 ${first} ${f ? L('рассказала') : L('рассказал')} соседям, как вы извинились за\u00a0вчерашнее`;
+      return neighbourMessage(first, true, n);
     }
     let n = 0;
     for (const x of near) {
@@ -2801,9 +2799,7 @@ export class Simulation {
       x.loyalty = Math.max(0, x.loyalty - c.chillBy);
       n += 1;
     }
-    return n > 0
-      ? tr`💬 ${first} ${f ? L('написала') : L('написал')} в\u00a0чат дома, как ${f ? L('её') : L('его')} не\u00a0выслушали. ${n}\u00a0чел. из\u00a0ваших гостей стали относиться к\u00a0вам холоднее`
-      : tr`💬 ${first} ${f ? L('написала') : L('написал')} в\u00a0чат дома, как ${f ? L('её') : L('его')} не\u00a0выслушали. Обошлось: ваших гостей там почти нет`;
+    return neighbourMessage(first, false, n);
   }
 
   /** Санитарная проверка: стойка стоит, пока идёт проверка; без подготовки — могут найти нарушения */

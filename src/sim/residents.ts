@@ -174,7 +174,7 @@ const FEMALE = new Set([
   'Яна', 'Полина', 'Алиса', 'Нина', 'Софья',
   'Агата', 'Варвара', 'Злата', 'Есения', 'Ирина', 'Маргарита', 'Таисия', 'Вероника', 'Милана', 'Эмилия',
   // Английские имена — по тем же местам в списках; героини английской версии — Mrs. Evelyn Finch и Claire Vance
-  'Mrs.', 'Claire',
+  'Mrs.', 'Evelyn', 'Claire',
 ]);
 for (const [ru, en] of [
   [FIRST_NAMES, NAMES_EN.first],
@@ -606,4 +606,13 @@ export function jobSchedules(r: Resident, workId: string, seed: number): { weekd
     weekday: SCHEDULES[r.kind](rng, r.homeId, workId).sort(byStart),
     weekend: (WEEKEND[r.kind] ?? SCHEDULES[r.kind])(rng, r.homeId, workId).sort(byStart),
   };
+}
+
+
+// Same stable slots as the resident generator, plus the four named characters.
+const reportRu = [...NAMES_RU.first, ...NAMES_RU.spareFirst, 'Марина', 'Лёша', 'Зинаида', 'Валентин'];
+const reportEn = [...NAMES_EN.first, ...NAMES_EN.spareFirst, 'Claire', 'Leo', 'Evelyn', 'Valentin'];
+export function reportFirstName(name: string): string | undefined {
+  const id = name === 'Mrs.' ? reportRu.indexOf('Зинаида') : Math.max(reportRu.indexOf(name), reportEn.indexOf(name));
+  return (getLang() === 'en' ? reportEn : reportRu)[id];
 }

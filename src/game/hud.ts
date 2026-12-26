@@ -1,3 +1,4 @@
+import { reportNews, reportEvent } from '../sim/reportText';
 import { NEWCOMERS, type Rival } from '../sim/rival';
 import { AXES, AXIS_LABEL, NOTE_LABEL, profileOf, tasteWords, traitWords, type TasteAxis } from '../sim/character';
 import {
@@ -71,7 +72,7 @@ import { FRIENDS } from '../sim/interior';
 
 /** Страница игры на Boosty: только в веб-версии (на порталах внешних ссылок нет) */
 const BOOSTY_URL = 'https://boosty.to/goroddela';
-import { switchLang } from './lang';
+import { LANGUAGE_CHANGE, switchLang } from './lang';
 import { showTutorial } from './tutorial';
 import { showEventCard } from './eventCard';
 import { hallPicker, hallTab } from './hall';
@@ -579,7 +580,9 @@ export class Hud {
     goal('bakery_hint');
     const root = document.createElement('div');
     root.className = 'overlay';
-    root.innerHTML = tr`
+    const render = () => {
+      const focused = root.querySelector<HTMLElement>(':focus')?.dataset.choice;
+      root.innerHTML = tr`
       <div class="sheet event-card" role="dialog" aria-label="Можно открыть пекарню">
         <div class="event-icon">🥐</div>
         <b>Можно открыть пекарню</b>
@@ -590,10 +593,15 @@ export class Hud {
         </div>
         <div class="actions"><button class="link" data-choice="later">Позже</button></div>
       </div>`;
+      if (focused) root.querySelector<HTMLElement>(`[data-choice="${focused}"]`)?.focus();
+    };
+    render();
+    window.addEventListener(LANGUAGE_CHANGE, render);
     document.body.append(root);
     root.addEventListener('click', (ev) => {
       const id = (ev.target as HTMLElement).closest<HTMLElement>('[data-choice]')?.dataset.choice;
       if (!id) return;
+      window.removeEventListener(LANGUAGE_CHANGE, render);
       root.remove();
       this.setSpeed(resume);
       if (id === 'go') this.onShowPlace(PREMISES.bakery.district, PREMISES.bakery.placeId);
@@ -3741,8 +3749,8 @@ export class Hud {
           ? tr` · <button class="link" data-action="goto-tab" data-item="growth">открыто улучшение</button>`
           : ''
       }</div>`).join('')}
-      ${r.events?.length ? tr`<h4>События дня</h4><ul class="news">${r.events.map((n) => `<li>${escapeHtml(historicalText(n))}</li>`).join('')}</ul>` : ''}
-      ${r.news?.length ? tr`<h4>Знакомые лица</h4><ul class="news">${r.news.map((n) => `<li>${escapeHtml(historicalText(n))}</li>`).join('')}</ul>` : ''}
+      ${r.events?.length ? tr`<h4>События дня</h4><ul class="news">${r.events.map((n) => `<li>${escapeHtml(reportEvent(n))}</li>`).join('')}</ul>` : ''}
+      ${r.news?.length ? tr`<h4>Знакомые лица</h4><ul class="news">${r.news.map((n) => `<li>${escapeHtml(reportNews(n))}</li>`).join('')}</ul>` : ''}
       <h3 class="report-section">Посетители</h3>
       ${this.hourChart(r)}
       ${r.rivalGuests !== undefined ? tr`<p class="rival-line">У конкурента сегодня гостей: <b>${r.rivalGuests}</b>${r.rivalPromo ? tr` (шла акция)` : ''}${r.missed.rival ? tr` · ушли к нему от тебя: <b>${r.missed.rival}</b>` : ''}</p>` : ''}

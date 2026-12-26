@@ -247,3 +247,60 @@ for (const fault of ['both', 'quota', 'cloud-recovery']) test('005 protects dama
   }
   if (fault !== 'cloud-recovery') expect(state).toEqual(expected);
 });
+
+test('005 bakery hint follows keyboard locale without losing the open dialog', async ({context}) => {
+  const page = await device(context,{},'ru',true);
+  await page.evaluate(()=>{
+    window.sim.cash = 1500000;
+    document.querySelector('[data-action=open-cafe][data-item=cafe]').click();
+    window.city.openDistrict();
+  });
+  const hint = page.locator('.overlay [role=dialog]');
+  await expect(hint).toContainText('Можно открыть пекарню');
+  const toggle = page.locator('#lang-switch');
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(hint).toContainText(/bakery/i);
+  await expect(hint).not.toContainText(/[а-яё]/i);
+  await page.keyboard.press('Enter');
+  await expect(hint).toContainText('Можно открыть пекарню');
+  await hint.locator('[data-choice=later]').click();
+  await expect(hint).toHaveCount(0);
+});
+
+test('005 English tutorial introduces the speaker by her own name', async ({context}) => {
+  const page = await device(context,{},'en');
+  await page.locator('[data-menu=tutorial]').click();
+  const bubble = page.locator('.coach-bubble');
+  await expect(bubble).toContainText('Mrs. Evelyn Finch');
+  await expect(bubble).toContainText('I’m Evelyn Finch');
+});
+
+test('005 existing RU reports and district paper switch to EN with custom venue intact', async ({context}) => {
+  const page = await device(context,{},'ru',true);
+  await page.evaluate(()=>{
+    const pause = document.querySelector('[data-role=pause]');
+    if (!pause.classList.contains('paused')) pause.click();
+    document.querySelector('[data-action=open-cafe][data-item=cafe]').click();
+    window.sim.cafe.rename('Луна QA');
+    window.sim.setPrice('americano',150);
+    window.sim.cash = 500000;
+    window.sim.advance(1440*8);
+  });
+  await page.locator('[data-choice=later]').first().click();
+  const panel = page.locator('#panel');
+  await expect(panel).toContainText('Ульяна написала');
+  await page.locator('#lang-switch').click();
+  await expect(panel).toContainText('Lucy posted in the building chat');
+  await expect(panel).toContainText('Claire is now a regular');
+  await expect(panel).toContainText('Луна QA');
+  await panel.locator('[data-action=back]').first().click();
+  await panel.locator('[data-action=chronicle]').click();
+  const paper = page.locator('dialog.paper');
+  await expect(paper).toContainText('Leo came in for the first time. Nina is now a regular.');
+  await expect(paper).toContainText('Луна QA');
+  await paper.locator('button').click();
+  await page.locator('#lang-switch').click();
+  await panel.locator('[data-action=chronicle]').click();
+  await expect(paper).toContainText('Лёша впервые зашёл');
+});

@@ -2133,7 +2133,7 @@ export const EN: Record<string, string> = {
  "Покупатель": "Customer",
  // GD-YA-FIX-001: уточнённые подписи и состояния облака
  "Отмена": "Cancel",
- "Доброе утро! Я Зинаида Петровна. Сорок лет живу на Кленовой. Открываете своё дело? Приглядитесь к нашим соседям.": "Morning! I’m Zinaida. I’ve lived on Maple Street for forty years. Starting a business? Meet our neighbors!",
+ "Доброе утро! Я Зинаида Петровна. Сорок лет живу на Кленовой. Открываете своё дело? Приглядитесь к нашим соседям.": "Morning! I’m Evelyn Finch. I’ve lived on Maple Street for forty years. Starting a business? Meet our neighbors!",
  "Ночью автозаказ пополнит склад до цели с учётом остатка и заказов в пути.": "Overnight restocking tops up to the target, counting stock and pending deliveries.",
  "Измени целевой запас кнопкой − или +. Это не разовый заказ: ночью учтём остаток и поставки в пути.": "Adjust the target with − or +. This is not a one-off order: overnight restocking accounts for stock and pending deliveries.",
  "Открыть управление": "Open management",
