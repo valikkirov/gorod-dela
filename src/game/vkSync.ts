@@ -1,3 +1,4 @@
+import { client } from './clientSlot';
 import { formatMoney } from '../sim/economy';
 import { City } from '../sim/city';
 import { dayNumber, formatClock } from '../sim/clock';
@@ -27,9 +28,14 @@ export function installSnapshot(snapshot: Snapshot, current: string): void {
   const backup = SAVE_KEY + ':before-vk-load';
   localStorage.setItem(backup, current);
   if (localStorage.getItem(backup) !== current) throw new Error('Local backup failed');
-  localStorage.setItem(STORAGE_NS + ':savedAt', String(snapshot.at));
-  localStorage.setItem(STORAGE_NS + ':savedDay', String(snapshot.day));
-  localStorage.setItem(SAVE_KEY, snapshot.json);
+  if (client) {
+    client.commit(snapshot.json,snapshot.at);
+    client.stop();
+  } else {
+    localStorage.setItem(SAVE_KEY, snapshot.json);
+    localStorage.setItem(STORAGE_NS + ':savedAt', String(snapshot.at));
+    localStorage.setItem(STORAGE_NS + ':savedDay', String(snapshot.day));
+  }
   localStorage.removeItem(VK_CONFLICT_KEY);
   window.dispatchEvent(new Event('gorod-dela:reset'));
 }
@@ -121,12 +127,19 @@ export function vkSyncMenu(city: City, open: () => void) {
         const time = checkSnapshot(copy);
         if (preview && original === JSON.stringify(city.serialize()) && preview.at === copy.at && preview.day === copy.day && preview.json === copy.json) {
           if (keepLocal) {
-            const ok = await timed(keepVkLocal(copy, original));
+            const ok = await timed(client!.run(() => keepVkLocal(copy, original)));
             preview = undefined;
             message = ok ? 'Запись проверена.' : 'Облако изменилось. Сравни копии ещё раз.';
             return;
           }
-          installSnapshot(copy, JSON.stringify(city.serialize()));
+          const installed = await client!.run(async () => {
+            const latest = await readVkConflict();
+            if (copy.json !== latest.json || copy.at !== latest.at || copy.day !== latest.day ||
+                original !== JSON.stringify(city.serialize())) return false;
+            installSnapshot(copy, original);
+            return true;
+          });
+          if (!installed) throw Error('VK copy changed');
           location.reload();
           return;
         }
@@ -138,11 +151,13 @@ export function vkSyncMenu(city: City, open: () => void) {
           ', ' + formatClock(city.main.time) + ' · ' + snapshotCash(city.main.cash) + '. Загрузка заменит местную игру. Сначала сохраним её резервную копию на устройстве.';
       } else {
         const json = JSON.stringify(city.serialize());
-        try { localStorage.setItem(SAVE_KEY, json); } catch { /* облако доступно и без localStorage */ }
         const day = city.main.today;
         const time = formatClock(city.main.time) + ' · ' + snapshotCash(city.main.cash);
         const save = vkRetryNote() ? retryVkSnapshot : uploadVkSnapshot;
-        if (await timed(save(json, day))) {
+        if (await timed(client!.run(() => {
+          client!.commit(json);
+          return save(json,day);
+        }))) {
           message = 'Запись проверена · день ' + day + ', ' + time;
           nextSave = Date.now() + 15000;
           setTimeout(refresh, 15050);

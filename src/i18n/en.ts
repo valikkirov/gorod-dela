@@ -1,5 +1,6 @@
 // Английский перевод: ключ — русский текст из кода (src/sim/i18n.ts). Собран scripts/i18n/build.mjs
 export const EN: Record<string, string> = {
+ "<div class=\"foot-tile cloud on\"><span class=\"foot-ico\">☁️</span><span class=\"grow\"><b>Облачная копия не подтверждена</b><small>Проверь подключение. Перед сменой устройства сохрани игру в файл.</small></span>{0}</div>": "<div class=\"foot-tile cloud on\"><span class=\"foot-ico\">☁️</span><span class=\"grow\"><b>Cloud save unconfirmed</b><small>Check your connection. Export a save file before switching devices.</small></span>{0}</div>",
  "Запись остановлена. Другая вкладка изменила игру или браузер не может безопасно сохранить данные. Изменения этой вкладки могут быть потеряны.": "Saving stopped. Another tab changed the game or this browser cannot save safely. Changes in this tab may be lost.",
  "Загрузить актуальное сохранение": "Load latest save",
  "Замена отменена. Проверьте свободное место и доступность сохранений.": "Replacement cancelled. Check your storage space and access to saved games.",

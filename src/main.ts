@@ -1,5 +1,6 @@
 // Язык — первым: от него зависят тексты-константы в остальных модулях
 import './game/lang';
+import { openClient } from './game/clientSlot';
 
 import { prepareYandexSdk } from './game/yandexSdk';
 import { saveSlot } from './game/saveSlot';
@@ -37,7 +38,7 @@ import { initSoundPanel } from './game/soundPanel';
 import logoRu from './game/art/logo-ru.webp';
 import logoEn from './game/art/logo-en.webp';
 import { getLang } from './sim/i18n';
-import { gameReady, initPlatform, newVkRunId, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying, yandexSync } from './game/platform';
+import { gameReady, initPlatform, takeCloudSave, newVkRunId, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying, yandexSync } from './game/platform';
 import { IS_VK_QA } from './game/vkQa';
 
 // Маркер изолированной тестовой VK-сборки: её нельзя путать с действующей игрой.
@@ -68,9 +69,27 @@ window.addEventListener(LANGUAGE_CHANGE, refreshLanguageChrome);
 const params = new URLSearchParams(location.search);
 // ?seed=N — новый город с этим seed (без загрузки сохранения); ?challenge — испытание недели
 const challenge = isChallenge();
-const saveKey = PLATFORM === 'yandex' && params.has('seed') ? saveKeyFor(challenge) + ':ya-seed' : saveKeyFor(challenge);
+const scoped = PLATFORM === 'web' || PLATFORM === 'vk';
+const saveKey = params.has('seed') && (scoped || PLATFORM === 'yandex')
+  ? saveKeyFor(challenge) + (scoped ? ':sandbox' : ':ya-seed') : saveKeyFor(challenge);
 async function startSession(): Promise<City | null> {
   const load = () => params.has('seed') ? null : loadGame(saveKey);
+  if (scoped) {
+    const slot = openClient(saveKey);
+    let city: City | null = null;
+    const ok = await slot.run(async () => {
+      if (!challenge && !params.has('seed')) await initPlatform();
+      slot.assertCurrent();
+      const incoming = takeCloudSave();
+      if (incoming) slot.commit(incoming);
+      else if (slot.baseline) slot.commit(slot.baseline);
+      city = load();
+      if (!params.has('seed') && slot.baseline && !city) throw Error('Cannot restore city');
+      return true;
+    });
+    if (!ok) return new Promise<never>(() => {});
+    return city;
+  }
   if (PLATFORM !== 'yandex') {
     await initPlatform();
     return load();
@@ -286,7 +305,7 @@ hud.onSpeedChange = () => {
   syncPlaying();
   const paused = previousSpeed > 0 && hud.speed === 0;
   previousSpeed = hud.speed;
-  if (paused && (PLATFORM === 'vk' || PLATFORM === 'yandex') && !challenge && !params.has('seed') && !startingGame) saveOnPause();
+  if (paused && (scoped || PLATFORM === 'yandex') && !challenge && !params.has('seed') && !startingGame) saveOnPause();
 };
 document.addEventListener('visibilitychange', syncPlaying);
 let resumeSpeed = 1;

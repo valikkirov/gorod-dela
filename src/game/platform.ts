@@ -1,3 +1,6 @@
+import { vkBackup } from './vkBackup';
+import { client } from './clientSlot';
+import { WebReplica } from './webReplica';
 import { saveSlot } from './saveSlot';
 import { restoreYandex } from './saveRecovery';
 import { recordVkFailure, type VkStage } from './vkDiagnostics';
@@ -10,7 +13,7 @@ import { YandexSaveSync } from './yandexSave';
 //   ВКонтакте (VK Bridge): dev.vk.ru/ru/mini-apps/getting-started
 //   CrazyGames (SDK v3): docs.crazygames.com/requirements/technical
 import { compressToBase64, decompressFromBase64 } from 'lz-string';
-import { accountCloud, initAccount, isFreshLogin } from './account';
+import { accountCloud, initAccount, accountName, accountGuard } from './account';
 import { IS_VK_QA, SAVE_KEY, STORAGE_NS, vkCloudKeys } from './vkQa';
 import { chooseVkSave, vkProgress, vkInterval, VkWriteBudget, type VkProgress } from './vkProgress';
 import { City } from '../sim/city';
@@ -64,6 +67,8 @@ export const yandexSync = () => yaSave;
 let vkBridge: typeof import('@vkontakte/vk-bridge').default | null = null;
 let cg: CgSdk | null = null;
 let cloud: Cloud | null = null;
+let web: WebReplica | undefined;
+export const webConfirmed = () => web?.confirmed() ?? false;
 /** Сохранение из облака, если оно новее местного (строка JSON) */
 let cloudSave: string | null = null;
 let onPause: (() => void) | null = null;
@@ -256,9 +261,11 @@ async function initVk(): Promise<void> {
         }
         const chunks = save === null ? [] : splitVkChunks(save, VK_CHUNK);
         const parts = Math.max(chunks.length, remoteCount);
+        const backup = previous ? vkBackup(VK_KEYS.n + '_prev_',previous,knownVkAt,Number(current.day),VK_CHUNK) : null;
+        const cost = parts + (backup?.cost ?? 0);
         if (IS_VK_QA) {
-          vkEvery = vkInterval(parts);
-          if (save !== null && !budget.reserve(Date.now(), parts + 3, urgent)) {
+          vkEvery = vkInterval(cost);
+          if (save !== null && !budget.reserve(Date.now(), cost + 3, urgent)) {
             delayed = true;
             updateVkCloudStatus('ready');
             return;
@@ -266,8 +273,21 @@ async function initVk(): Promise<void> {
         }
         if (savedAt <= knownVkAt) savedAt = knownVkAt + 1;
         stage = save === null ? 'reset' : 'write';
+        const set = (key: string, value: string) => {
+          client?.assertCurrent();
+          if (vkResetExpired) throw Error('Expired VK operation');
+          return bridge.send('VKWebAppStorageSet', { key, value });
+        };
+        if (backup) {
+          await backup.stage(set,get);
+          const fresh = await cloud!.read();
+          if (fresh.save !== previous || Number(fresh.savedAt) !== knownVkAt || fresh.day !== current.day) {
+            updateVkCloudStatus('conflict');
+            return;
+          }
+        }
         await commitVkChunks(
-          (key, value) => bridge.send('VKWebAppStorageSet', { key, value }),
+          set,
           VK_KEYS,
           chunks,
           remoteCount,
@@ -329,18 +349,12 @@ export async function initPlatform(): Promise<void> {
   if (PLATFORM === 'web') {
     // Сайт: облако — если игрок вошёл через Telegram (в Mini App — сам)
     try {
-      if (!(await Promise.race([initAccount(), new Promise<boolean>((r) => setTimeout(() => r(false), 6000))]))) return;
-      cloud = accountCloud;
-      const data = await cloud.read();
-      if (typeof data.save !== 'string') {
-        lastCloud = 0;
-        return;
-      }
-      const localDay = Number(localStorage.getItem(STAMP_DAY) ?? 0);
-      const hasLocal = !!localStorage.getItem(STAMP);
-      // Только вошёл: в браузере может быть другая игра. Берём ту, где больше дней; облачная копия прошлого остаётся на сервере
-      const takeCloud = isFreshLogin() && hasLocal ? Number(data.day ?? 0) >= localDay : Number(data.savedAt ?? 0) > stamp();
-      if (takeCloud) cloudSave = decompressFromBase64(data.save) || null;
+      const loggedIn = await initAccount();
+      client?.bindAccount(accountGuard());
+      if (!loggedIn) return;
+      if (!client) return;
+      web = new WebReplica(client,accountCloud());
+      await web.start();
     } catch {
       /* сервер недоступен — играем с местным сохранением */
     }
@@ -427,14 +441,22 @@ export function takeCloudSave(): string | null {
 let lastCloud = 0;
 
 /** Записали игру в браузер: отметить время и раз в минуту (и при сворачивании) — в облако */
-export function savedLocally(json: string, urgent = false, day = 0, manual = false): void {
+export function savedLocally(json: string, urgent = false, day = 0, manual = false): void | Promise<unknown> {
   if (PLATFORM === 'yandex') return; // Yandex writes run inside saveSlot in saveGame.
   const now = Date.now();
-  try {
-    localStorage.setItem(STAMP, String(now));
-    localStorage.setItem(STAMP_DAY, String(day));
-  } catch {
-    /* без хранилища — только облако */
+  if (client) {
+    client.assertCurrent();
+    if (client.baseline !== json) throw Error('Local write required');
+    if (PLATFORM === 'web') {
+      if (!web || (!urgent && now - lastCloud < 60000)) return;
+      lastCloud = now;
+      return web.sync(json,urgent);
+    }
+  } else if (PLATFORM === 'crazygames') {
+    try {
+      localStorage.setItem(STAMP, String(now));
+      localStorage.setItem(STAMP_DAY, String(day));
+    } catch { /* local storage unavailable */ }
   }
   if (vkResetPending) return;
   if (PLATFORM === 'vk' && vkCloudReadState === 'synced' && json !== verifiedJson) updateVkCloudStatus('ready');
@@ -446,8 +468,7 @@ export function savedLocally(json: string, urgent = false, day = 0, manual = fal
     lastCloud = now;
     cloud.write(compressToBase64(json), now, urgent, day);
     const pending = vkWriteQueue;
-    void pending.then(() => { if (pending === vkWriteQueue) queuedJson = null; });
-    return;
+    return pending.then(() => { if (pending === vkWriteQueue) queuedJson = null; });
   }
   lastCloud = now;
   // Лимит Яндекса — 200 КБ на игрока: сжатое сохранение в 5–10 раз меньше
@@ -460,6 +481,7 @@ export async function clearCloud(): Promise<boolean> {
     // reset has bounded SDK calls. Keep the lock until its final storage mutation.
     return !!yaSave && saveSlot(SAVE_KEY).active && await yaSave.reset();
   }
+  if (PLATFORM === 'web') return web ? web.sync(null,true) : !accountName();
   if (PLATFORM !== 'vk') {
     cloud?.write(null, Date.now(), true);
     return true;
@@ -578,7 +600,8 @@ export async function keepVkLocal(expected: Awaited<ReturnType<typeof readVkConf
   const remote = vkProgress(current.json, current.day);
   if (local.seed !== remote.seed || local.time < remote.time) return false;
   backupVk(SAVE_KEY + ':before-vk-upload', current.json);
-  backupVk(SAVE_KEY, json);
+  if (client) client.commit(json);
+  else backupVk(SAVE_KEY, json);
   knownSave = compressToBase64(current.json);
   knownVkAt = current.at;
   updateVkCloudStatus('ready');

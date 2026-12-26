@@ -62,7 +62,7 @@ import { clearSave, exportSave, importSave, saveGame } from './save';
 import { accountName, accountsOn, loginWithTelegram, logout, siteLoginOn } from './account';
 import { isTelegram } from './telegram';
 import { openFeedback } from './feedback';
-import { IS_PORTAL, PLATFORM } from './platform';
+import { IS_PORTAL, PLATFORM, webConfirmed } from './platform';
 import { settings } from './settings';
 import { residentLabel, personLabel } from './displayNames';
 import { neighborNote } from './neighbors';
@@ -964,8 +964,8 @@ export class Hud {
         const it = sim.cafe.item(item!);
         const before = it.price;
         sim.setPrice(it.id, it.price + (action === 'price-up' ? 1 : -1) * ECONOMY.priceStep);
-        if (PLATFORM === 'yandex' && sim.cafe.item(it.id).price !== before && !new URLSearchParams(location.search).has('seed')) {
-          saveGame(this.city, saveKeyFor(this.challenge), true);
+        if (PLATFORM !== 'crazygames' && sim.cafe.item(it.id).price !== before && !new URLSearchParams(location.search).has('seed')) {
+          saveGame(this.city, saveKeyFor(this.challenge), PLATFORM === 'yandex');
         }
         break;
       }
@@ -1326,8 +1326,9 @@ export class Hud {
       case 'back':
         // Сменился сезон и с ним вид карты (снег) — перезапуск с сохранения, пока игрок закрывает отчёт
         if (this.view === 'report' && this.seasonReload) {
-          saveGame(this.city, saveKeyFor(this.challenge), true);
-          location.reload();
+          const pending = saveGame(this.city, saveKeyFor(this.challenge), true);
+          if (PLATFORM === 'web' || PLATFORM === 'vk') void pending.then(ok => { if (ok) location.reload(); });
+          else location.reload();
           return;
         }
         if (this.view === 'report' && !this.challenge && !document.querySelector('.coach-bubble')) {
@@ -3049,7 +3050,7 @@ export class Hud {
            <button class="link" data-action="restart-ask">Начать заново</button>
          </div>
          <div class="links">${savedResult() ? tr`<button class="link" data-action="challenge-result">Мой итог испытания</button>` : ''}<button class="link" data-action="normal-game">К обычной игре</button></div>
-         <small class="saved">${accountName() ? tr`Игра сохраняется в этом браузере и в облаке` : tr`Игра сохраняется автоматически в этом браузере`}</small>`
+         <small class="saved">${webConfirmed() ? tr`Игра сохраняется в этом браузере и в облаке` : tr`Игра сохраняется автоматически в этом браузере`}</small>`
           : tr`<div class="foot">
          ${this.accountBlock()}
          ${this.inviteTile()}
@@ -3062,7 +3063,7 @@ export class Hud {
            ${this.transfer ? '' : tr`<button class="link" data-action="transfer">Перенести на другое устройство</button>`}
            <button class="link" data-action="restart-ask">Начать заново</button>
          </div>
-         <small class="saved">${accountName() ? tr`Игра сохраняется в этом браузере и в облаке` : tr`Игра сохраняется автоматически в этом браузере`}</small>
+         <small class="saved">${webConfirmed() ? tr`Игра сохраняется в этом браузере и в облаке` : tr`Игра сохраняется автоматически в этом браузере`}</small>
          </div>`;
   }
 
@@ -3105,6 +3106,9 @@ export class Hud {
     if (IS_PORTAL || !accountsOn()) return '';
     const name = accountName();
     if (name) {
+      if (!webConfirmed()) return tr`<div class="foot-tile cloud on"><span class="foot-ico">☁️</span><span class="grow"><b>Облачная копия не подтверждена</b><small>Проверь подключение. Перед сменой устройства сохрани игру в файл.</small></span>${
+        isTelegram() ? '' : tr`<button class="link" data-action="account-logout">Выйти</button>`
+      }</div>`;
       return tr`<div class="foot-tile cloud on"><span class="foot-ico">☁️</span><span class="grow"><b>Игра в облаке</b><small>Telegram: ${verbatim(escapeHtml(name))}. Прогресс не потеряется</small></span>${
         isTelegram() ? '' : tr`<button class="link" data-action="account-logout">Выйти</button>`
       }</div>`;

@@ -30,6 +30,11 @@ function session(): Session | null {
   }
 }
 
+export function accountGuard() {
+  const identity = localStorage.getItem(KEY);
+  return () => identity === localStorage.getItem(KEY);
+}
+
 export const accountName = (): string | null => session()?.name ?? null;
 
 /** Вход только что: облако и браузер могут хранить разные игры — тогда берём ту, где больше дней */
@@ -38,7 +43,7 @@ export const isFreshLogin = (): boolean => freshLogin;
 
 async function auth(body: unknown): Promise<boolean> {
   try {
-    const res = await fetch(`${API}?action=auth`, { method: 'POST', body: JSON.stringify(body) });
+    const res = await fetch(`${API}?action=auth`, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(5500) });
     if (!res.ok) return false;
     const s = (await res.json()) as Session;
     localStorage.setItem(KEY, JSON.stringify({ token: s.token, name: s.name }));
@@ -83,29 +88,30 @@ export function logout(): void {
   }
 }
 
-async function call(method: string, body?: unknown, keepalive = false): Promise<Response | null> {
-  const s = session();
-  if (!s) return null;
-  const res = await fetch(`${API}?action=save`, {
-    method,
-    headers: { authorization: `Bearer ${s.token}` },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    keepalive,
-  });
-  // Сессия истекла или сервер её не знает — выходим, игра остаётся в браузере
-  if (res.status === 401) logout();
-  return res;
-}
 
-/** Облако для platform.ts: как у площадок — прочитать и записать сжатое сохранение */
-export const accountCloud = {
-  async read(): Promise<{ save?: unknown; savedAt?: unknown; day?: unknown }> {
-    const res = await call('GET');
-    return res?.ok ? ((await res.json()) as { save: string; savedAt: number; day: number }) : {};
-  },
-  write(save: string | null, savedAt: number, urgent: boolean, day = 0): void {
-    // keepalive переживает закрытие вкладки, но берёт не больше 64 КБ
-    const body = save === null ? undefined : { save, savedAt, day };
-    void call(save === null ? 'DELETE' : 'PUT', body, urgent && (save?.length ?? 0) < 60_000).catch(() => {});
-  },
-};
+// Bind a cloud connection to one login. Never let a queued write follow an
+// account change in another tab, or a late 401 sign out the new account.
+export function accountCloud() {
+  const token = session()?.token;
+  if (!token) throw Error('No account');
+  async function call(method: string, body?: unknown, keepalive = false) {
+    if (session()?.token !== token) throw Error('Account changed');
+    const res = await fetch(`${API}?action=save`, {
+      method, headers: { authorization: `Bearer ${token}` },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      keepalive, signal: AbortSignal.timeout(8000),
+    });
+    if (session()?.token !== token) throw Error('Account changed');
+    if (res.status === 401) logout();
+    if (method === 'GET' && res.status === 404 && (await res.json()).error === 'none') return null;
+    if (!res.ok) throw Error('Account sync failed');
+    return res.json();
+  }
+  return {
+    read: () => call('GET'),
+    async write(data: { save: string; savedAt: number; day: number } | null, urgent: boolean) {
+      const result = await call(data ? 'PUT' : 'DELETE', data ?? undefined, urgent && (data?.save.length ?? 0) < 60000);
+      if (!result?.ok) throw Error('Account write not acknowledged');
+    },
+  };
+}

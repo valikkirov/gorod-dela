@@ -3,7 +3,7 @@ import { L } from '../sim/i18n';
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 type Lock = (name: string, work: () => Promise<boolean>) => Promise<boolean>;
 
-const exclusive: Lock = (name, work) => navigator.locks.request(name, { mode: 'exclusive', signal: AbortSignal.timeout(30000) }, work);
+export const exclusive: Lock = (name, work) => navigator.locks.request(name, { mode: 'exclusive', signal: AbortSignal.timeout(30000) }, work);
 
 // A slot belongs to one document. Never adopt another document's baseline after opening.
 // Web Locks serialize cooperating writers, including the read/check/write around SDK calls.
@@ -104,7 +104,7 @@ export class SaveSlot {
   }
 }
 
-function showReload() {
+export function showReload() {
   if (document.querySelector('[data-save-blocked]')) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'save-recovery';
