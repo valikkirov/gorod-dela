@@ -285,7 +285,11 @@ test('005 existing RU reports and district paper switch to EN with custom venue 
     window.sim.cafe.rename('Луна QA');
     window.sim.setPrice('americano',150);
     window.sim.cash = 500000;
-    window.sim.advance(1440*8);
+    // The supplier dialog appears at 06:00. Stop inside the morning, not on
+    // a fractional simulation step immediately before the trigger.
+    const morning = 1440 * 8 + 6 * 60 + 5;
+    window.sim.advance(morning - window.sim.time);
+    if (!window.sim.pendingEvent) throw Error('Expected the day-nine morning event');
   });
   await page.locator('[data-choice=later]').first().click();
   const panel = page.locator('#panel');
