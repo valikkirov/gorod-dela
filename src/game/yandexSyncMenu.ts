@@ -3,7 +3,8 @@ import { L, tr, historicalText } from '../sim/i18n';
 import { formatClock } from '../sim/clock';
 import { formatMoney } from '../sim/economy';
 import { yandexSync } from './platform';
-import { saveGame } from './save';
+import { saveSlot } from './saveSlot';
+import { KEY, saveGame } from './save';
 import { vkProgress } from './vkProgress';
 import { decompressFromBase64 } from 'lz-string';
 import type { YaSnapshot } from './yandexSave';
@@ -103,7 +104,17 @@ export function yandexSyncMenu(city: City, open: () => void) {
     try {
       if (choice) {
         const { direction, original, remote } = choice;
-        const ok = await sync.resolveConflict(direction, remote, original, () => JSON.stringify(city.serialize()) === original, choice.local);
+        const slot = saveSlot(KEY);
+        const ok = await slot.run(async () => {
+          const before = slot.baseline;
+          const done = await sync.resolveConflict(direction, remote, original, () => JSON.stringify(city.serialize()) === original, choice.local);
+          if (direction === 'download') {
+            // Cleanup may fail after the new city has already replaced this session.
+            if (!done && slot.baseline !== before) throw Error('Incomplete cloud install');
+            if (done) slot.stop();
+          }
+          return done;
+        });
         if (!ok) {
           message = sync.status === 'unavailable' ? '' : L('Замена не подтверждена. Сравни копии ещё раз.');
         } else if (direction === 'download') {
@@ -113,8 +124,7 @@ export function yandexSyncMenu(city: City, open: () => void) {
       } else if (sync.status === 'conflict') {
         compare(await sync.read(), JSON.stringify(city.serialize()), sync.localSnapshot());
       } else {
-        saveGame(city, undefined, true);
-        const ok = await sync.record(JSON.stringify(city.serialize()), true);
+        const ok = await saveGame(city, KEY, true);
         message = yandexSync()?.status === 'conflict' ? '' : ok ? L('Копия подтверждена SDK.') : L('Запись ещё не подтверждена. Проверь статус через несколько секунд.');
       }
     } catch {

@@ -1,3 +1,4 @@
+import { saveSlot } from './saveSlot';
 import { restoreYandex } from './saveRecovery';
 import { recordVkFailure, type VkStage } from './vkDiagnostics';
 import { prepareYandexSdk } from './yandexSdk';
@@ -100,7 +101,9 @@ async function initYandex(): Promise<void> {
   ya.on('game_api_resume', () => onResume?.());
   const player = await ya.getPlayer();
   if (new URLSearchParams(location.search).has('seed')) return;
-  yaSave = new YandexSaveSync(player, localStorage, SAVE_KEY, json => !!restoreYandex(json),
+  const slot = saveSlot(SAVE_KEY);
+  if (!slot.active) return;
+  yaSave = new YandexSaveSync(player, slot, SAVE_KEY, json => !!restoreYandex(json),
     () => window.dispatchEvent(new Event('ya-cloud-change')));
 }
 
@@ -425,7 +428,7 @@ let lastCloud = 0;
 
 /** Записали игру в браузер: отметить время и раз в минуту (и при сворачивании) — в облако */
 export function savedLocally(json: string, urgent = false, day = 0, manual = false): void {
-  if (PLATFORM === 'yandex') { void yaSave?.record(json, urgent); return; }
+  if (PLATFORM === 'yandex') return; // Yandex writes run inside saveSlot in saveGame.
   const now = Date.now();
   try {
     localStorage.setItem(STAMP, String(now));
@@ -454,10 +457,8 @@ export function savedLocally(json: string, urgent = false, day = 0, manual = fal
 /** «Начать заново»: стереть и облачное сохранение, иначе на другом устройстве вернётся старая игра */
 export async function clearCloud(): Promise<boolean> {
   if (PLATFORM === 'yandex') {
-    if (!yaSave) return false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try { return await Promise.race([yaSave.reset(), new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(false), 15000); })]); }
-    finally { clearTimeout(timer); }
+    // reset has bounded SDK calls. Keep the lock until its final storage mutation.
+    return !!yaSave && saveSlot(SAVE_KEY).active && await yaSave.reset();
   }
   if (PLATFORM !== 'vk') {
     cloud?.write(null, Date.now(), true);

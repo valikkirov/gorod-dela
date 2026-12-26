@@ -1,3 +1,4 @@
+import { saveSlot } from './saveSlot';
 import { City } from '../sim/city';
 import { vkProgress } from './vkProgress';
 import { L } from '../sim/i18n';
@@ -63,8 +64,12 @@ export async function awaitRecovery(key: string, sync: YandexSaveSync | undefine
       accept.disabled = true;
       retry.disabled = true;
       try {
-        const next = cloud ? await sync?.verifiedRecovery() : fresh();
-        if (next && replaceAfterConsent(localStorage, key, current, next)) {
+        const slot = saveSlot(key);
+        const ok = await slot.run(async () => {
+          const next = cloud ? await sync?.verifiedRecovery() : fresh();
+          return !!next && replaceAfterConsent(slot, key, current, next);
+        });
+        if (ok) {
           location.reload();
           return;
         }

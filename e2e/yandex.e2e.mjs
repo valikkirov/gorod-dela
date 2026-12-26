@@ -308,3 +308,139 @@ test('005 existing RU reports and district paper switch to EN with custom venue 
   await panel.locator('[data-action=chronicle]').click();
   await expect(paper).toContainText('Лёша впервые зашёл');
 });
+
+const slotKey = 'gorod-dela:save';
+let fixture170;
+async function prepareTabs(browser, context, mode) {
+  if (!fixture170) {
+    const seed = await browser.newContext();
+    try {
+      const source = await device(seed, {}, 'ru', true);
+      fixture170 = await source.evaluate(() => {
+        window.sim.openCafe('kiosk');
+        window.sim.setPrice('americano', 170);
+        return JSON.stringify(window.city.serialize());
+      });
+    } finally { await seed.close(); }
+  }
+  const state = { save: lz.compressToBase64(fixture170), savedAt: 123 };
+  const writes = [];
+  await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  await context.exposeFunction('readSlot', () => ({ ...state }));
+  await context.exposeFunction('writeSlot', data => { writes.push(data); Object.assign(state, data); });
+  await context.addInitScript(({key, raw, mode}) => {
+    if (!localStorage.getItem('prepared')) {
+      localStorage.setItem(key, mode === 'recovery-race' ? 'broken' : raw);
+      localStorage.setItem(key + ':ya-local-date', '123');
+      localStorage.setItem('prepared', '1');
+    }
+    if (mode === 'no-lock') Object.defineProperty(navigator, 'locks', {value: undefined});
+    window.YaGames = { init: async () => ({
+      environment: { i18n: { lang: 'ru' } },
+      features: { LoadingAPI: { ready() {} }, GameplayAPI: { start() {}, stop() {} } },
+      on() {},
+      getPlayer: async () => ({
+        getData: async () => {
+          if (mode === 'offline') throw Error('offline');
+          return window.readSlot();
+        },
+        setData: data => window.writeSlot(data),
+      }),
+    }) };
+  }, {key:slotKey, raw:fixture170, mode});
+  async function tab() {
+    const page = await context.newPage();
+    await page.goto(origin + '/?season=off');
+    await page.locator(mode === 'no-lock' ? '[data-save-blocked]' : mode === 'recovery-race' ? '[data-recover]' : '[data-menu=play]').waitFor();
+    return page;
+  }
+  return { tab, writes, state };
+}
+const stored = page => page.evaluate(k => [localStorage.getItem(k), localStorage.getItem(k + ':ya-local-date')], slotKey);
+const priceOf = main => main.cafe.menu.find(i => i.id === 'americano').price;
+const attempt = (page, price) => page.evaluate(value => {
+  window.sim.setPrice('americano', value);
+  window.dispatchEvent(new Event('pagehide'));
+}, price);
+
+test('006 two tabs: natural autosave 170 → 200, winner closes first, reload stale tab', async ({ browser, context }) => {
+  const {tab, writes} = await prepareTabs(browser, context, 'offline');
+  const a = await tab(), b = await tab();
+  expect((await snapshot(a))[2]).toBe(170);
+  await b.evaluate(() => window.sim.setPrice('americano', 200));
+  await a.waitForFunction(k => JSON.parse(localStorage.getItem(k)).main.cafe.menu.find(i => i.id === 'americano').price === 200, slotKey);
+  const saved = await stored(a);
+  await b.close();
+  await a.locator('[data-save-blocked] button').waitFor();
+  expect(await stored(a)).toEqual(saved);
+  await a.locator('[data-save-blocked] button').click();
+  await a.locator('[data-menu=play]').waitFor();
+  expect((await snapshot(a))[2]).toBe(200);
+  expect(writes).toEqual([]);
+});
+
+test('006 three simultaneous pagehide saves, stale tabs close first', async ({ browser, context }) => {
+  const {tab, state, writes} = await prepareTabs(browser, context, 'online');
+  const pages = [await tab(), await tab(), await tab()];
+  const prices = [180,190,200];
+  // Hold the real origin lock until all three documents have requested a write.
+  await pages[0].evaluate(k => new Promise(ready => {
+    void navigator.locks.request('gorod-dela:exclusive:' + k, () => new Promise(release => {
+      window.releaseLock = release;
+      ready();
+    }));
+  }), slotKey);
+  await Promise.all(pages.map((page,i) => attempt(page, prices[i])));
+  await pages[0].waitForFunction(async k => (await navigator.locks.query()).pending.filter(l => l.name === 'gorod-dela:exclusive:' + k).length >= 3, slotKey);
+  await pages[0].evaluate(() => window.releaseLock());
+  await expect.poll(() => writes.length).toBeGreaterThan(0);
+  const price = priceOf(cloudGame(state));
+  expect(prices).toContain(price);
+  const winner = pages[prices.indexOf(price)];
+  for (const page of pages.filter(p => p !== winner)) {
+    await page.locator('[data-save-blocked]').waitFor();
+    await attempt(page, 170);
+    await page.close();
+  }
+  expect(priceOf(JSON.parse((await stored(winner))[0]).main)).toBe(price);
+  await winner.close();
+  expect((await snapshot(await tab()))[2]).toBe(price);
+  expect(writes.every(data => priceOf(cloudGame(data)) === price)).toBe(true);
+});
+
+for (const mode of ['no-lock','quota','denied','date']) {
+  test('006 protects original snapshot, date and cloud on ' + mode, async ({browser, context}) => {
+    const {tab, writes} = await prepareTabs(browser, context, mode);
+    const page = await tab();
+    if (mode !== 'no-lock') {
+      await page.evaluate(({key,mode}) => {
+        const original = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(k,v) {
+          if (k === key + (mode === 'date' ? ':ya-local-date' : '')) {
+            throw new DOMException('refused', mode === 'denied' ? 'SecurityError' : 'QuotaExceededError');
+          }
+          return original.call(this,k,v);
+        };
+      }, {key:slotKey, mode});
+      await attempt(page, 200);
+    }
+    await page.locator('[data-save-blocked]').waitFor();
+    expect(await stored(page)).toEqual([fixture170,'123']);
+    expect(writes).toEqual([]);
+  });
+}
+
+test('006 recovery consent cannot replace a save repaired by another tab', async ({browser,context}) => {
+  const {tab,writes} = await prepareTabs(browser, context, 'recovery-race');
+  const stale = await tab(), active = await tab();
+  await active.locator('[data-recover=cloud]').click();
+  await active.locator('[data-menu=play]').waitFor();
+  await attempt(active,200);
+  await active.waitForFunction(k => JSON.parse(localStorage.getItem(k)).main.cafe.menu.find(i => i.id === 'americano').price === 200, slotKey);
+  const committed = await stored(active);
+  await stale.locator('[data-recover=cloud]').click();
+  await stale.locator('[data-save-blocked]').waitFor();
+  expect(await stored(stale)).toEqual(committed);
+  expect(await stale.evaluate(k => localStorage.getItem(k + ':ya-damaged:1'),slotKey)).toBe('broken');
+  expect(writes.every(data => priceOf(cloudGame(data)) === 200)).toBe(true);
+});

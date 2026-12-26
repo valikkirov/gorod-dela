@@ -1,5 +1,8 @@
 // Язык — первым: от него зависят тексты-константы в остальных модулях
 import './game/lang';
+
+import { prepareYandexSdk } from './game/yandexSdk';
+import { saveSlot } from './game/saveSlot';
 import { holidayDayOf, isHolidayDate } from './sim/holiday';
 import { isWinter, useEnglishSigns, useWinter } from './game/atlas';
 import { seasonOf } from './sim/calendar';
@@ -61,13 +64,32 @@ refreshLanguageChrome();
 for (const btn of document.querySelectorAll<HTMLButtonElement>('.lang-switch')) btn.addEventListener('click', switchLang);
 window.addEventListener(LANGUAGE_CHANGE, refreshLanguageChrome);
 // Площадка (Яндекс, ВКонтакте, CrazyGames): SDK и облачное сохранение — до загрузки игры (на сайте — сразу)
-await initPlatform();
 
 const params = new URLSearchParams(location.search);
 // ?seed=N — новый город с этим seed (без загрузки сохранения); ?challenge — испытание недели
 const challenge = isChallenge();
 const saveKey = PLATFORM === 'yandex' && params.has('seed') ? saveKeyFor(challenge) + ':ya-seed' : saveKeyFor(challenge);
-const restored = params.has('seed') ? null : loadGame(saveKey);
+async function startSession(): Promise<City | null> {
+  const load = () => params.has('seed') ? null : loadGame(saveKey);
+  if (PLATFORM !== 'yandex') {
+    await initPlatform();
+    return load();
+  }
+  let loaded: City | null = null;
+  const slot = saveSlot(saveKey);
+  const opened = await slot.open(async () => {
+    await initPlatform();
+    slot.assertCurrent();
+    loaded = load();
+    return true;
+  });
+  if (!opened) {
+    (await prepareYandexSdk())?.features.LoadingAPI?.ready();
+    return new Promise<never>(() => {});
+  }
+  return loaded;
+}
+const restored = await startSession();
 if (PLATFORM === 'yandex' && !challenge && !params.has('seed') && !restored) {
   await awaitRecovery(saveKey, yandexSync(), () => JSON.stringify(new City(new Simulation(1)).serialize()), gameReady);
 }
@@ -87,10 +109,14 @@ if (PLATFORM === 'vk' && !restored && !challenge && !params.has('seed')) city.ru
 }
 // ?delovoy — сразу открыть деловой квартал (для проверки)
 if (params.has('delovoy')) city.openDistrict();
-const saveOnPause = autosave(city, saveKey);
+const saveOnPause = autosave(city, saveKey, !!restored);
+function recheckCloud() {
+  const sync = yandexSync();
+  if (sync) return saveSlot(saveKey).run(async () => { await sync.recheck(); return true; });
+}
 if (PLATFORM === 'yandex') {
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) void yandexSync()?.recheck(); });
-  window.addEventListener('focus', () => void yandexSync()?.recheck());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void recheckCloud(); });
+  window.addEventListener('focus', () => void recheckCloud());
 }
 // Город — одна карта: Кленовая (главная сцена) и, когда откроется, деловой квартал восточнее,
 // за общей железной дорогой (своя сцена поверх, камера общая)
@@ -273,7 +299,7 @@ onPlatformPause(
   },
   () => {
     platformPaused = false;
-    if (PLATFORM === 'yandex') void yandexSync()?.recheck();
+    if (PLATFORM === 'yandex') void recheckCloud();
     hud.setSpeed(resumeSpeed);
     sound.hold('platform', false);
   },

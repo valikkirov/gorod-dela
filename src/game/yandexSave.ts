@@ -38,7 +38,7 @@ export class YandexSaveSync {
   private resetting = false;
   constructor(
     private player: YaPlayerData,
-    private storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+    private storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & { assertCurrent?(): void },
     private key: string,
     private validate: (json: string) => boolean,
     private changed: () => void = () => {},
@@ -194,6 +194,7 @@ export class YandexSaveSync {
     return false;
   }
   private async write(snapshot: YaSnapshot): Promise<void> {
+    this.storage.assertCurrent?.();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([this.player.setData({ ...snapshot }, true), new Promise<never>((_, reject) => {

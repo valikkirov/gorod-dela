@@ -1,7 +1,8 @@
+import { saveSlot } from './saveSlot';
 import { restoreYandex } from './saveRecovery';
 import { City, type CitySave } from '../sim/city';
 import type { SaveData } from '../sim/simulation';
-import { clearCloud, IS_PORTAL, PLATFORM, savedLocally, takeCloudSave } from './platform';
+import { clearCloud, IS_PORTAL, PLATFORM, savedLocally, takeCloudSave, yandexSync } from './platform';
 import { SAVE_KEY } from './vkQa';
 
 import { L } from '../sim/i18n';
@@ -22,42 +23,44 @@ export function loadGame(key = KEY): City | null {
   }
 }
 
-// Recheck a changed slot (e.g. another tab) before autosave or manual save.
-const verified = new Map<string, string>();
-function writable(key: string): boolean {
+export async function saveGame(city: City, key = KEY, urgent = false, initial?: { json: string; raw: string | null | undefined }): Promise<boolean> {
+  const json = JSON.stringify(city.serialize());
+  if (PLATFORM === 'yandex') {
+    const slot = saveSlot(key);
+    return slot.run(async () => {
+      const current = slot.getItem(key);
+      if (current !== null && current !== json && !restoreYandex(current)) return false;
+      // Opening the menu can normalise a legacy snapshot. An idle tab has no new
+      // progress to publish and should not invalidate another active session.
+      const snapshot = current !== null && current === initial?.raw && json === initial.json ? current : json;
+      slot.setItem(key, snapshot);
+      const sync = key === KEY ? yandexSync() : undefined;
+      return sync ? sync.record(snapshot, urgent) : true;
+    });
+  }
+  if (key === KEY) savedLocally(json, urgent, city.main.today);
   try {
-    const raw = localStorage.getItem(key);
-    if (raw === null || verified.get(key) === raw) return true;
-    if (!restoreYandex(raw)) return false;
-    verified.set(key, raw);
+    localStorage.setItem(key, json);
     return true;
   } catch { return false; }
 }
 
-export function saveGame(city: City, key = KEY, urgent = false): void {
-  if (PLATFORM === 'yandex' && !writable(key)) return;
-  const json = JSON.stringify(city.serialize());
-  if (key === KEY && PLATFORM !== 'yandex') savedLocally(json, urgent, city.main.today);
-  try {
-    const dated = key === KEY && PLATFORM === 'yandex' && localStorage.getItem(key) !== json;
-    if (dated) localStorage.removeItem(key + ':ya-local-date');
-    localStorage.setItem(key, json);
-    if (PLATFORM === 'yandex') verified.set(key, json);
-    if (dated) localStorage.setItem(key + ':ya-local-date', String(Date.now()));
-  } catch {
-    // Приватный режим или переполнено — игра идёт дальше без сохранения
-  }
-  if (key === KEY && PLATFORM === 'yandex') savedLocally(json, urgent, city.main.today);
-}
-
 export async function clearSave(key = KEY): Promise<boolean> {
+  if (PLATFORM === 'yandex') {
+    const slot = saveSlot(key);
+    return slot.run(async () => {
+      if (key === KEY && !(await clearCloud())) return false;
+      slot.removeItem(key);
+      slot.stop();
+      window.dispatchEvent(new Event('gorod-dela:reset'));
+      return true;
+    });
+  }
   if (key === KEY && !(await clearCloud())) return false;
   try {
     localStorage.removeItem(key);
     if (localStorage.getItem(key) !== null) return false;
-  } catch {
-    return false;
-  }
+  } catch { return false; }
   window.dispatchEvent(new Event('gorod-dela:reset'));
   return true;
 }
@@ -72,11 +75,13 @@ function keepData(city: City): void {
 }
 
 /** Автосохранение: каждые 5 секунд и когда вкладку сворачивают или закрывают */
-export function autosave(city: City, key = KEY): () => void {
+export function autosave(city: City, key = KEY, restored = false): () => void {
+  const initial = PLATFORM === 'yandex' && restored
+    ? { json: JSON.stringify(city.serialize()), raw: saveSlot(key).baseline } : undefined;
   let stopped = false;
   const save = (urgent = false) => {
     if (stopped) return;
-    saveGame(city, key, urgent);
+    void saveGame(city, key, urgent, initial);
     keepData(city);
   };
   setInterval(save, 5000);
@@ -118,7 +123,18 @@ export async function importSave(file: File, key = KEY): Promise<string | null> 
     return L('Это не файл игры');
   }
   if (parsed.tag !== FILE_TAG || !parsed.data) return L('Это не файл игры');
-  if (PLATFORM === 'yandex' && !writable(key)) return L('Замена отменена. Проверьте свободное место и доступность сохранений.');
+  if (PLATFORM === 'yandex') {
+    const slot = saveSlot(key);
+    const json = JSON.stringify(parsed.data);
+    if (!restoreYandex(json)) return L('Файл от слишком старой версии игры');
+    const ok = await slot.run(() => {
+      slot.setItem(key, json);
+      slot.stop();
+      window.dispatchEvent(new Event('gorod-dela:reset'));
+      return true;
+    });
+    return ok ? null : L('Замена отменена. Проверьте свободное место и доступность сохранений.');
+  }
   if (!City.restore(parsed.data)) return L('Файл от слишком старой версии игры');
   // Останавливаем автосохранение, чтобы текущая игра не записалась поверх загруженной
   window.dispatchEvent(new Event('gorod-dela:reset'));
