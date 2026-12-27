@@ -14,7 +14,8 @@ export const KEY = SAVE_KEY;
 export function loadGame(key = KEY): City | null {
   try {
     // Облачное сохранение (площадка или аккаунт на сайте), если его надо взять вместо местного
-    const raw = (key === KEY ? takeCloudSave() : null) ?? localStorage.getItem(key);
+    const incoming = key === KEY ? takeCloudSave() : null;
+    const raw = PLATFORM === 'yandex' ? saveSlot(key).baseline : incoming ?? localStorage.getItem(key);
     if (!raw) return null;
     if (PLATFORM === 'yandex') return restoreYandex(raw);
     return City.restore(JSON.parse(raw) as CitySave | SaveData);
@@ -29,13 +30,14 @@ export async function saveGame(city: City, key = KEY, urgent = false, initial?: 
   if (PLATFORM === 'yandex') {
     const slot = saveSlot(key);
     return slot.run(async () => {
-      const current = slot.getItem(key);
+      const current = slot.baseline ?? null;
       if (current !== null && current !== json && !restoreYandex(current)) return false;
       // Opening the menu can normalise a legacy snapshot. An idle tab has no new
       // progress to publish and should not invalidate another active session.
       const snapshot = current !== null && current === initial?.raw && json === initial.json ? current : json;
-      slot.setItem(key, snapshot);
       const sync = key === KEY ? yandexSync() : undefined;
+      if (current !== snapshot) sync?.localChange?.();
+      await slot.install(snapshot);
       return sync ? sync.record(snapshot, urgent) : true;
     });
   }
@@ -82,8 +84,12 @@ export async function clearSave(key = KEY): Promise<boolean> {
   if (PLATFORM === 'yandex') {
     const slot = saveSlot(key);
     return slot.run(async () => {
-      if (key === KEY && !(await clearCloud())) return false;
-      slot.removeItem(key);
+      if (key === KEY) {
+        if (!await clearCloud()) {
+          if (slot.pendingReset) throw Error('Reset requires reconciliation');
+          return false;
+        }
+      } else await slot.install(null);
       slot.stop();
       window.dispatchEvent(new Event('gorod-dela:reset'));
       return true;
@@ -114,6 +120,13 @@ export function autosave(city: City, key = KEY, restored = false): () => void {
   let stopped = false;
   const save = (urgent = false, closing = false) => {
     if (stopped) return;
+    if (closing && PLATFORM === 'yandex') {
+      const slot = saveSlot(key);
+      const next = JSON.stringify(city.serialize());
+      if (next !== initial?.json || slot.baseline !== initial?.raw) {
+        try { slot.stageClose(next); } catch { /* still attempt the normal commit */ }
+      }
+    }
     const raw = closing && client ? JSON.stringify(city.serialize()) : undefined;
     const cleanup = raw && (raw !== initial?.json || client?.baseline !== initial?.raw)
       ? client?.stageClose(raw) : undefined;
@@ -122,6 +135,20 @@ export function autosave(city: City, key = KEY, restored = false): () => void {
     });
     keepData(city);
   };
+  if (PLATFORM === 'yandex') {
+    // Capture before UI handlers can stop propagation. Serialize after they finish.
+    const checkpoint = (event: Event) => {
+      if (!(event.target instanceof Element) || !event.target.closest('[data-action],input,select')) return;
+      const before = JSON.stringify(city.serialize());
+      setTimeout(() => {
+        if (!stopped && JSON.stringify(city.serialize()) !== before) save();
+      });
+    };
+    window.addEventListener('beforeunload', () => {
+      if (!stopped) save(true,true);
+    });
+    for (const type of ['click','change']) document.addEventListener(type,checkpoint,true);
+  }
   setInterval(save, 5000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') save(true);
@@ -165,8 +192,8 @@ export async function importSave(file: File, key = KEY): Promise<string | null> 
     const slot = saveSlot(key);
     const json = JSON.stringify(parsed.data);
     if (!restoreYandex(json)) return L('Файл от слишком старой версии игры');
-    const ok = await slot.run(() => {
-      slot.setItem(key, json);
+    const ok = await slot.run(async () => {
+      await slot.install(json);
       slot.stop();
       window.dispatchEvent(new Event('gorod-dela:reset'));
       return true;

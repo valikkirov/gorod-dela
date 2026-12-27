@@ -7,7 +7,7 @@
 | Браузер | `localStorage['gorod-dela:save']`; на превью — `gorod-dela:preview:save` | `src/game/save.ts` (`saveGame`, автосохранение) |
 | Испытание недели | `gorod-dela:challenge-<id>` (+ `-result`) | `src/game/challenge.ts` (`SAVE_NS`) |
 | Сайт, вошёл через Telegram | сервер аккаунтов, `saves/<id>.json` (+ `.prev.json`) | `src/game/account.ts` → `server/account` |
-| Яндекс Игры | `player.setData({save, savedAt})` | `src/game/platform.ts` |
+| Яндекс Игры, кандидат FIX-007 | IndexedDB `gorod-dela-yandex/cities`, совместимое зеркало localStorage, `player.setData({save, savedAt}, true)` | [Порядок фиксации и восстановления](GD-YA-FIX-007.md) |
 | CrazyGames | модуль данных SDK (`sdk.data`) | `src/game/platform.ts` |
 | ВКонтакте (основное) | `localStorage['gorod-dela:save']` и облако VK Bridge `gd_n`, `gd_at`, `gd_day`, `gd_0...` | `src/game/platform.ts`, `src/game/save.ts` |
 | ВКонтакте (закрытая QA-сборка) | локальные `gorod-dela:vkqa:*`; облако VK Bridge `gdqa_n`, `gdqa_at`, `gdqa_day`, `gdqa_0...` | `src/game/vkQa.ts` (только `VITE_VK_QA=1` при `VITE_PLATFORM=vk`) |

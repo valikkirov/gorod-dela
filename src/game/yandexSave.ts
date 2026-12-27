@@ -1,4 +1,5 @@
 import { compressToBase64, decompressFromBase64 } from 'lz-string';
+import type { Head } from './yaLedger';
 import { vkProgress } from './vkProgress';
 
 export interface YaSnapshot { save: string | null; savedAt: number }
@@ -38,7 +39,14 @@ export class YandexSaveSync {
   private resetting = false;
   constructor(
     private player: YaPlayerData,
-    private storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & { assertCurrent?(): void },
+    private storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & {
+      assertCurrent?(): void;
+      install?(raw: string): Promise<void>;
+      pendingReset?: Head['reset'];
+      clearedAt?: number;
+      prepareReset?(target: number, cloud: string): Promise<void>;
+      finishReset?(cleared: boolean): Promise<void>;
+    },
     private key: string,
     private validate: (json: string) => boolean,
     private changed: () => void = () => {},
@@ -57,6 +65,24 @@ export class YandexSaveSync {
     this.storage.setItem(key, value);
     if (this.storage.getItem(key) !== value) throw Error('Local write not verified');
   }
+  private async install(raw: string) {
+    if (this.storage.install) await this.storage.install(raw);
+    else this.put(this.key,raw);
+  }
+
+  private async settleReset(remote: YaSnapshot) {
+    const intent = this.storage.pendingReset;
+    if (!intent) return;
+    const cleared = remote.save === null && remote.savedAt === intent.target;
+    if (cleared) {
+      this.storage.removeItem(this.key + ':ya-journal');
+      this.storage.removeItem(this.key + ':ya-conflict');
+    } else if (!same(remote,JSON.parse(intent.cloud))) {
+      this.storage.setItem(this.key + ':ya-conflict','1');
+    }
+    await this.storage.finishReset!(cleared);
+  }
+
   private writeJournal(local: string, base: YaSnapshot) {
     this.put(this.key + ':ya-journal', JSON.stringify({ local, base } satisfies Journal));
   }
@@ -93,11 +119,19 @@ export class YandexSaveSync {
   async start(): Promise<string | null> {
     try {
       const remote = await this.read();
+      await this.settleReset(remote);
       const raw = this.storage.getItem(this.key);
       const local = raw && this.validate(raw) ? raw : null;
       if (raw !== null && !local) {
         // Neither the normal download path nor an empty SDK response may replace this slot.
         if (remote.save) this.recoverable = remote;
+        return null;
+      }
+      // A delayed pre-reset SDK response must not silently resurrect a city.
+      if (!local && this.storage.clearedAt !== undefined &&
+          (remote.save !== null || remote.savedAt !== this.storage.clearedAt)) {
+        if (remote.save) this.recoverable = remote;
+        this.set('conflict');
         return null;
       }
       const packed = local ? encode(local) : null;
@@ -126,14 +160,11 @@ export class YandexSaveSync {
         this.set('ready');
         return local;
       }
-      // Чистая прежняя реплика, либо новое устройство: облако можно загрузить.
-      const clean = !!journal && journal.local === journal.base.save;
-      // Without a journal, divergent legacy copies need explicit resolution.
-      const newer = clean && remote.savedAt > journal.base.savedAt;
-      if (!local || (newer && cloudJson && progresses(cloudJson, local))) {
-        if (local) this.put(this.key + ':ya-before-load', local);
+      // A later timestamp alone cannot distinguish a descendant from a sibling
+      // written concurrently. Always compare divergent existing cities explicitly.
+      if (!local) {
         if (cloudJson) {
-          this.put(this.key, cloudJson);
+          await this.install(cloudJson);
           this.writeJournal(remote.save!, remote);
         }
         this.set('saved');
@@ -154,6 +185,10 @@ export class YandexSaveSync {
       return null;
     }
   }
+  localChange() {
+    if (this.status === 'saved') this.set('ready');
+  }
+
   /** Состояние сначала записано в локальный ключ. Журнал привязан к точному содержимому. */
   record(json: string, urgent = false): Promise<boolean> {
     if (this.resetting || !this.base || this.status === 'conflict' || this.status === 'unavailable') return Promise.resolve(false);
@@ -202,6 +237,14 @@ export class YandexSaveSync {
       })]);
     } finally { clearTimeout(timer); }
   }
+  private async confirm(next: YaSnapshot) {
+    // Detect closely spaced overwrites, including after a successful SDK response.
+    // This is an observation window, never a lease on a remote version.
+    if (!same(await this.read(),next)) return false;
+    await new Promise(resolve => setTimeout(resolve,450));
+    return same(await this.read(),next);
+  }
+
   private async flush(packed: string): Promise<boolean> {
     this.lastAttempt = this.now();
     this.set('writing');
@@ -220,7 +263,10 @@ export class YandexSaveSync {
       }
       const savedAt = Math.max(this.now(), remote.savedAt + 1);
       // Только flush:true: успешный Promise означает подтверждение SDK, а не постановку в очередь.
-      await this.write({ save: packed, savedAt });
+      if (!Number.isSafeInteger(savedAt)) throw Error('Invalid cloud timestamp');
+      const proposed = {save: packed,savedAt};
+      await this.write(proposed);
+      if (!await this.confirm(proposed)) { this.set('conflict'); return false; }
       this.base = { save: packed, savedAt };
       const current = this.storage.getItem(this.key);
       if (current) this.writeJournal(encode(current), this.base);
@@ -252,9 +298,17 @@ export class YandexSaveSync {
       const current = this.storage.getItem(this.key);
       if (current !== null && !this.validate(current)) return false;
       if (current) this.put(this.key + ':ya-before-reset', current);
-      await this.write({ save: null, savedAt: Math.max(this.now(), remote.savedAt + 1) });
+      const target = Math.max(this.now(),remote.savedAt + 1);
+      if (!Number.isSafeInteger(target)) return false;
+      this.put(this.key + ':ya-reset-cloud',JSON.stringify(remote));
+      await this.storage.prepareReset?.(target,JSON.stringify(remote));
+      if (!same(remote,await this.read())) { this.set('conflict'); return false; }
+      const tombstone = {save:null,savedAt:target};
+      await this.write(tombstone);
+      if (!await this.confirm(tombstone)) { this.set('conflict'); return false; }
       this.storage.removeItem(this.key + ':ya-journal');
       this.storage.removeItem(this.key + ':ya-conflict');
+      await this.storage.finishReset?.(true);
       this.set('saved');
       return true;
     } catch { this.set('failed'); return false; }
@@ -298,13 +352,13 @@ export class YandexSaveSync {
         vkProgress(current);
         // Explicit replacement may select an earlier game. Preserve the displaced cloud envelope.
         this.put(this.key + ':ya-before-upload', JSON.stringify(fresh));
-        this.put(this.key, current);
+        await this.install(current);
         const savedAt = Math.max(this.now(), fresh.savedAt + 1, (this.base?.savedAt ?? 0) + 1);
         if (!Number.isSafeInteger(savedAt)) return false;
         const next = { save: encode(current), savedAt };
         submitted = true;
         await this.write(next);
-        if (!same(await this.read(), next) || !unchanged() || this.storage.getItem(this.key) !== current) return false;
+        if (!await this.confirm(next) || !unchanged() || this.storage.getItem(this.key) !== current) return false;
         this.writeJournal(next.save, next);
         this.storage.removeItem(this.key + ':ya-conflict');
         this.base = next;
@@ -315,7 +369,7 @@ export class YandexSaveSync {
         if (!fresh.save) return false;
         this.put(this.key + ':ya-before-load', current);
         this.writeJournal(fresh.save, fresh);
-        this.put(this.key, decode(fresh.save));
+        await this.install(decode(fresh.save));
         this.storage.removeItem(this.key + ':ya-conflict');
         this.resetting = true;
       }

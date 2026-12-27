@@ -21,17 +21,22 @@ export function restoreYandex(raw: string): City | null {
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 // A new incident must never evict a previous recovery copy, including an empty string.
+function backupOriginal(store: Store, key: string, original: string | null): boolean {
+  if (store.getItem(key) !== original) return false;
+  if (original !== null) {
+    const prefix = key + ':ya-damaged:';
+    let i = 1;
+    while (store.getItem(prefix + i) !== null && store.getItem(prefix + i) !== original) i++;
+    const backup = prefix + i;
+    store.setItem(backup, original);
+    if (store.getItem(backup) !== original || store.getItem(key) !== original) return false;
+  }
+  return true;
+}
+
 export function replaceAfterConsent(store: Store, key: string, original: string | null, next: string): boolean {
   try {
-    if (store.getItem(key) !== original) return false;
-    if (original !== null) {
-      const prefix = key + ':ya-damaged:';
-      let i = 1;
-      while (store.getItem(prefix + i) !== null && store.getItem(prefix + i) !== original) i++;
-      const backup = prefix + i;
-      store.setItem(backup, original);
-      if (store.getItem(backup) !== original || store.getItem(key) !== original) return false;
-    }
+    if (!backupOriginal(store,key,original)) return false;
     store.setItem(key, next);
     return store.getItem(key) === next;
   } catch { return false; }
@@ -67,7 +72,13 @@ export async function awaitRecovery(key: string, sync: YandexSaveSync | undefine
         const slot = saveSlot(key);
         const ok = await slot.run(async () => {
           const next = cloud ? await sync?.verifiedRecovery() : fresh();
-          return !!next && replaceAfterConsent(slot, key, current, next);
+          if (!next) return false;
+          // This modal already owns retry/cancel. A refused backup has not
+          // touched the city and needs no second session-blocked modal.
+          try { if (!backupOriginal(slot,key,current)) return false; }
+          catch { return false; }
+          await slot.install(next);
+          return true;
         });
         if (ok) {
           location.reload();

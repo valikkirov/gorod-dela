@@ -36,6 +36,10 @@ export function yandexSyncMenu(city: City, open: () => void) {
       ? L('Сравнить копии')
       : L('Сохранить в облако');
     button.onclick = () => void act();
+    const slot = saveSlot(KEY);
+    const local = slot.writing ? L('Сохранение на устройстве…')
+      : slot.baseline ? L('На устройстве есть сохранение.') : L('На устройстве пока нет сохранения.');
+    note.textContent = local + ' ' + note.textContent;
     box.replaceChildren(header, note, button);
   };
   type Direction = 'upload' | 'download';
@@ -99,7 +103,9 @@ export function yandexSyncMenu(city: City, open: () => void) {
     const sync = yandexSync();
     if (!sync || busy) return;
     busy = true;
-    message = '';
+    // Hide the preceding acknowledgement synchronously, before waiting for
+    // Web Locks or IndexedDB. Only the result for this request may confirm it.
+    message = !choice && sync.status !== 'conflict' ? L('Записываем в облако…') : '';
     refresh();
     try {
       if (choice) {
@@ -131,6 +137,7 @@ export function yandexSyncMenu(city: City, open: () => void) {
       message = L('Не удалось подтвердить операцию. Местная игра сохранена, если доступно хранилище.');
     } finally { busy = false; refresh(); }
   }
+  window.addEventListener('ya-local-change', refresh);
   window.addEventListener('ya-cloud-change', () => {
     if (!busy) message = '';
     if (yandexSync()?.status === 'conflict') open();

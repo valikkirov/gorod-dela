@@ -1,3 +1,4 @@
+import { YaLedger, tuple, type CityRecord, type Head } from './yaLedger';
 import { L } from '../sim/i18n';
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -8,13 +9,15 @@ export const exclusive: Lock = (name, work) => navigator.locks.request(name, { m
 // A slot belongs to one document. Never adopt another document's baseline after opening.
 // Web Locks serialize cooperating writers, including the read/check/write around SDK calls.
 export class SaveSlot {
-  private expected?: { raw: string | null; revision: string | null };
+  private expected?: Head;
+  private ledger?: YaLedger;
+  private migrated?: {source: Head; normalized: string};
   private held = false;
   private stopped = false;
   private readonly revisionKey: string;
   private readonly dateKey: string;
 
-  constructor(readonly key: string, private store: Store, private warn: () => void, private lock: Lock = exclusive) {
+  constructor(readonly key: string, private store: Store, private warn: () => void, private lock: Lock = exclusive, private database = false) {
     this.revisionKey = key + ':ya-revision';
     this.dateKey = key + ':ya-local-date';
   }
@@ -31,10 +34,25 @@ export class SaveSlot {
     return false;
   }
 
+  // FIX-005 autowrites the result of restoring a legacy city (for example,
+  // missing default finishes). Accept only that precise serialization of this
+  // very first checkpoint, never a matching clock, price or subset of fields.
+  rememberMigration(normalized: string) {
+    const source = this.expected;
+    if (this.active && this.ledger && source?.raw && !source.revision && normalized !== source.raw) {
+      this.migrated = {source,normalized};
+    }
+  }
+
+  private matchesMirror(base: Head) {
+    const raw = this.store.getItem(this.key);
+    return this.store.getItem(this.revisionKey) === base.revision &&
+      (raw === base.raw || (this.migrated?.source === base && raw === this.migrated.normalized));
+  }
+
   assertCurrent(): void {
     const base = this.expected;
-    if (!this.active || !base || this.store.getItem(this.key) !== base.raw ||
-        this.store.getItem(this.revisionKey) !== base.revision) {
+    if (!this.active || !base || !this.matchesMirror(base)) {
       this.block();
       throw Error('Save session is no longer current');
     }
@@ -43,7 +61,7 @@ export class SaveSlot {
   open(work: () => Promise<boolean>): Promise<boolean> {
     return this.locked(async () => {
       if (this.expected) return this.block();
-      this.expected = { raw: this.store.getItem(this.key), revision: this.store.getItem(this.revisionKey) };
+      await this.load();
       return work();
     }, true);
   }
@@ -59,7 +77,10 @@ export class SaveSlot {
         if (this.stopped) return false;
         this.held = true;
         try {
-          if (!opening) this.assertCurrent();
+          if (!opening) {
+            if (this.ledger) await this.ledger.transact(row => this.verify(row));
+            this.assertCurrent();
+          }
           return await work();
         } finally { this.held = false; }
       });
@@ -76,32 +97,136 @@ export class SaveSlot {
     if (this.store.getItem(key) !== value) throw Error('Storage write not verified');
   }
 
+  private snapshot(): CityRecord {
+    return {raw:this.store.getItem(this.key), revision:this.store.getItem(this.revisionKey),
+      date:this.store.getItem(this.dateKey)};
+  }
+
+  private mirror(row: CityRecord) {
+    for (const [key,value] of [[this.revisionKey,row.revision],[this.key,row.raw],[this.dateKey,row.date]] as const) {
+      if (this.store.getItem(key) !== value) this.put(key,value);
+    }
+  }
+
+  private verify(head?: Head): Head {
+    if (!head || JSON.stringify(head) !== JSON.stringify(this.expected)) throw Error('Stale checkpoint');
+    return head;
+  }
+
+  private async load() {
+    const legacy = this.snapshot();
+    if (this.database) this.ledger = await YaLedger.open(this.key);
+    const head = this.ledger ? await this.ledger.transact(row => row ?? legacy) : legacy;
+    this.expected = head;
+    if (legacy.raw !== null && legacy.raw !== head.raw) {
+      // Bounded, separate from damaged-save backups and the reset journal.
+      this.put(this.key + ':ya-displaced',legacy.raw);
+    }
+    this.mirror(head);
+  }
+
+  get clearedAt() { return this.expected?.clearedAt; }
+  get pendingReset() { return this.expected?.reset; }
+
+  // A trusted close may destroy the document before an async lock is granted.
+  // Never publish this tentative snapshot directly into the shared save.
+  private closingKey?: string;
+  private saving = false;
+  get writing() { return this.saving; }
+  private setWriting(value: boolean) {
+    this.saving = value;
+    if (this.database) window.dispatchEvent(new Event('ya-local-change'));
+  }
+  stageClose(raw: string) {
+    if (this.stopped || !this.expected || this.pendingReset || raw === this.baseline) return;
+    if (!this.matchesMirror(this.expected)) return;
+    const key = this.closingKey ??= this.key + ':ya-close:' + crypto.randomUUID();
+    this.put(key,JSON.stringify({base:tuple(this.expected),raw}));
+  }
+
+  async recoverClose(validate: (raw: string) => boolean) {
+    if (!this.ledger || this.pendingReset) return;
+    const candidates = new Map<string,string>();
+    const prefix = this.key + ':ya-close:';
+    for (const k of Object.keys(localStorage).filter(k => k.startsWith(prefix))) {
+      const pending = JSON.parse(this.store.getItem(k) ?? 'null');
+      if (JSON.stringify(pending?.base) !== JSON.stringify(tuple(this.expected!))) {
+        this.put(k,null);
+      } else {
+        if (typeof pending.raw !== 'string' || !validate(pending.raw)) throw Error('Invalid close record');
+        candidates.set(pending.raw,k);
+      }
+    }
+    if (candidates.size > 1) {
+      // No pending proposal outranks the last confirmed record. Archive the
+      // competing proposals together, then resume from the confirmed version.
+      this.put(this.key + ':ya-close-conflicts',JSON.stringify([...candidates.keys()]));
+      for (const k of Object.keys(localStorage).filter(k => k.startsWith(prefix))) this.put(k,null);
+      return;
+    }
+    for (const [raw,k] of candidates) {
+      await this.install(raw);
+      this.put(k,null);
+    }
+  }
+
+  async prepareReset(target: number, cloud: string) {
+    const backup = tuple(this.expected!);
+    await this.commit({...backup,revision:crypto.randomUUID(),reset:{target,backup,cloud}});
+  }
+
+  async finishReset(cleared: boolean) {
+    const pending = this.pendingReset;
+    if (!pending) throw Error('Missing reset intent');
+    await this.commit({raw:cleared ? null : pending.backup.raw,
+      date:cleared ? null : pending.backup.date,revision:crypto.randomUUID(),previous:pending.backup,
+      clearedAt:cleared ? pending.target : undefined});
+  }
+
+  async install(raw: string | null) {
+    this.assertCurrent();
+    if (this.pendingReset) throw Error('Reset incomplete');
+    if (raw === this.baseline) return;
+    await this.commit({raw,revision:crypto.randomUUID(),date:raw === null ? null : String(Date.now()),
+      previous:tuple(this.expected!)});
+  }
+
+  private async commit(next: Head) {
+    const old = this.expected!;
+    this.setWriting(true);
+    let started = false;
+    const write = (head?: Head) => {
+      this.verify(head);
+      this.assertCurrent();
+      started = true;
+      this.mirror(next);
+      return next;
+    };
+    try {
+      this.expected = this.ledger ? await this.ledger.transact(write) : write(old);
+    } catch (error) {
+      // IDB is unchanged even if rollback itself fails. Repair on the next open.
+      if (started) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try { this.mirror(old); break; } catch { /* retry transient rollback failures */ }
+        }
+      }
+      this.block();
+      throw error;
+    } finally { this.setWriting(false); }
+  }
+
   private change(key: string, next: string | null) {
     this.assertCurrent();
     if (key !== this.key) return this.put(key, next);
-    const base = this.expected!;
-    if (next === base.raw) return;
-    const previous = base.raw;
-    const date = this.store.getItem(this.dateKey);
-    // Fence even an A -> B -> A transition or a reset to an empty slot.
-    // Install the fence first, so an interrupted write cannot resurrect an old writer.
-    const revision = crypto.randomUUID();
-    this.put(this.revisionKey, revision);
-    base.revision = revision;
-    this.assertCurrent();
-    this.put(key, next);
-    base.raw = next;
-    try {
-      this.put(this.dateKey, next === null ? null : String(Date.now()));
-    } catch (error) {
-      // A refused metadata update must not leave the new city labelled with an old date.
-      this.assertCurrent();
-      this.put(key, previous);
-      base.raw = previous;
-      if (this.store.getItem(this.dateKey) !== date) this.put(this.dateKey, date);
-      throw error;
-    }
+    if (this.ledger) throw Error('City writes require an awaited transaction');
+    if (next === this.baseline) return;
+    const old = this.expected!;
+    const row = {raw:next,revision:crypto.randomUUID(),date:next === null ? null : String(Date.now())};
+    try { this.mirror(row); this.expected = row; }
+    catch (error) { this.mirror(old); throw error; }
   }
+
 }
 
 export function showReload() {
@@ -121,7 +246,7 @@ export function showReload() {
 }
 
 const slots = new Map<string, SaveSlot>();
-export function saveSlot(key: string): SaveSlot {
+export function saveSlot(key: string, persistent = false): SaveSlot {
   let slot = slots.get(key);
   if (!slot) {
     // Defer accessing localStorage: even its getter may throw in an embedded browser.
@@ -129,7 +254,7 @@ export function saveSlot(key: string): SaveSlot {
       getItem: k => localStorage.getItem(k),
       setItem: (k,v) => localStorage.setItem(k,v),
       removeItem: k => localStorage.removeItem(k),
-    }, showReload);
+    }, showReload, exclusive, persistent);
     slots.set(key, slot);
   }
   return slot;

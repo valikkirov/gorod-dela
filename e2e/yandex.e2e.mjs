@@ -444,3 +444,147 @@ test('006 recovery consent cannot replace a save repaired by another tab', async
   expect(await stale.evaluate(k => localStorage.getItem(k + ':ya-damaged:1'),slotKey)).toBe('broken');
   expect(writes.every(data => priceOf(cloudGame(data)) === 200)).toBe(true);
 });
+
+// FIX-007. Inspect the transaction result, independently of the legacy mirror.
+const checkpoint = page => page.evaluate(key => new Promise((resolve,reject) => {
+  const request = indexedDB.open('gorod-dela-yandex');
+  request.onerror = () => reject(request.error);
+  request.onsuccess = () => {
+    const db = request.result;
+    const get = db.transaction('cities').objectStore('cities').get(key);
+    get.onerror = () => reject(get.error);
+    get.onsuccess = () => { db.close(); resolve(get.result); };
+  };
+}),slotKey);
+
+test('007 old client can change the mirror but cannot change the committed city', async ({browser,context}) => {
+  const {tab} = await prepareTabs(browser,context,'offline');
+  const p = await tab();
+  await attempt(p,200);
+  await expect.poll(async () => priceOf(JSON.parse((await checkpoint(p)).raw).main)).toBe(200);
+  const committed = await checkpoint(p);
+  await p.evaluate(({key,raw}) => {
+    localStorage.setItem(key,raw);
+    localStorage.setItem(key+':ya-local-date','9999999999999');
+  },{key:slotKey,raw:fixture170});
+  const fresh = await tab();
+  expect((await snapshot(fresh))[2]).toBe(200);
+  expect(await checkpoint(fresh)).toEqual(committed);
+  expect(await stored(fresh)).toEqual([committed.raw,committed.date]);
+  expect(await fresh.evaluate(k => localStorage.getItem(k+':ya-displaced'),slotKey)).toBe(fixture170);
+});
+
+for (const action of ['reload','close']) test('007 recover pending change on '+action, async ({browser,context}) => {
+  const {tab} = await prepareTabs(browser,context,'offline');
+  let p = await tab();
+  await p.evaluate(() => window.sim.setPrice('americano',200));
+  if (action === 'reload') await p.reload();
+  else { await p.close({runBeforeUnload:true}); p = await tab(); }
+  await p.locator('[data-menu=play]').waitFor();
+  expect((await snapshot(p))[2]).toBe(200);
+  expect(priceOf(JSON.parse((await checkpoint(p)).raw).main)).toBe(200);
+});
+
+for (const mode of ['readback','rollback','transaction']) test('007 fail closed on '+mode, async ({browser,context}) => {
+  const {tab,writes} = await prepareTabs(browser,context,'online');
+  const p = await tab();
+  const old = await checkpoint(p);
+  await p.evaluate(({mode,key}) => {
+    const set = Storage.prototype.setItem, get = Storage.prototype.getItem;
+    let changed = false;
+    Storage.prototype.setItem = function(k,v) {
+      if (mode === 'rollback' && (k === key+':ya-local-date' || (changed && k === key))) throw Error('full');
+      set.call(this,k,v);
+      if (k === key) changed = true;
+    };
+    Storage.prototype.getItem = function(k) {
+      if (mode === 'readback' && changed && k === key) throw Error('denied');
+      return get.call(this,k);
+    };
+    if (mode === 'transaction') IDBObjectStore.prototype.put = function() { this.transaction.abort(); throw Error('abort'); };
+  },{mode,key:slotKey});
+  await attempt(p,200);
+  await p.locator('[data-save-blocked]').waitFor();
+  expect(await checkpoint(p)).toEqual(old);
+  await p.reload();
+  await p.locator('[data-menu=play]').waitFor();
+  expect(await stored(p)).toEqual([old.raw,old.date]);
+  expect(writes).toEqual([]);
+});
+
+for (const phase of ['prepare','finalize']) test('007 interrupted reset at '+phase, async ({browser,context}) => {
+  const {tab,writes,state} = await prepareTabs(browser,context,'online');
+  const p = await tab();
+  await p.evaluate(({key,phase}) => {
+    const set = Storage.prototype.setItem;
+    let n = 0;
+    Storage.prototype.setItem = function(k,v) {
+      if (k === key+':ya-revision' && ++n === (phase === 'prepare' ? 1 : 2)) throw Error('quota');
+      set.call(this,k,v);
+    };
+  },{key:slotKey,phase});
+  await p.locator('[data-action=restart-ask]').click();
+  await p.locator('[data-action=restart]').click();
+  await p.locator('[data-save-blocked]').waitFor();
+  expect(await p.evaluate(k => localStorage.getItem(k+':ya-before-reset'),slotKey)).toBe(fixture170);
+  expect(writes.length).toBe(phase === 'prepare' ? 0 : 1);
+  expect(state.save === null).toBe(phase === 'finalize');
+  await p.reload();
+  await p.locator('[data-menu=play]').waitFor();
+  const head = await checkpoint(p);
+  expect(head.reset).toBeUndefined();
+  expect(head.raw).toBe(phase === 'prepare' ? fixture170 : null);
+  expect(writes.length).toBe(phase === 'prepare' ? 0 : 1);
+});
+
+test('007 unavailable IndexedDB cannot reopen an old writable mirror',async ({browser,context}) => {
+  const {tab,writes} = await prepareTabs(browser,context,'online');
+  const first = await tab();
+  await first.close();
+  await context.addInitScript(() => {
+    Object.defineProperty(window,'indexedDB',{get() { throw new DOMException('denied','SecurityError'); }});
+  });
+  const page = await context.newPage();
+  await page.goto(origin+'/?season=off');
+  await page.locator('[data-save-blocked]').waitFor();
+  expect(await stored(page)).toEqual([fixture170,'123']);
+  expect(writes).toEqual([]);
+});
+
+test('007 a rejected reset backup prevents any cloud deletion',async ({browser,context}) => {
+  const {tab,writes,state} = await prepareTabs(browser,context,'online');
+  const p = await tab();
+  const old = await checkpoint(p);
+  await p.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(k,v) {
+      if (k.endsWith(':ya-before-reset')) throw new DOMException('full','QuotaExceededError');
+      set.call(this,k,v);
+    };
+  });
+  await p.locator('[data-action=restart-ask]').click();
+  await p.locator('[data-action=restart]').click();
+  await expect(p.locator('.restart-status')).toContainText('Сброс не подтверждён');
+  expect(await checkpoint(p)).toEqual(old);
+  expect(writes).toEqual([]);
+  expect(state.save).toBe(lz.compressToBase64(fixture170));
+});
+
+for (const changed of [false,true]) test('007 migration accepts only the exact restored city, edited='+changed,async ({browser,context}) => {
+  const {tab,writes} = await prepareTabs(browser,context,'offline');
+  const p = await tab();
+  await p.evaluate(({key,changed}) => {
+    const restored = window.city.serialize();
+    if (changed) restored.main.cash += 5;
+    localStorage.setItem(key,JSON.stringify(restored));
+    localStorage.setItem(key+':ya-local-date','456');
+  },{key:slotKey,changed});
+  await attempt(p,200);
+  if (changed) {
+    await p.locator('[data-save-blocked]').waitFor();
+    expect((await checkpoint(p)).raw).toBe(fixture170);
+  } else {
+    await expect.poll(async () => priceOf(JSON.parse((await checkpoint(p)).raw).main)).toBe(200);
+  }
+  expect(writes).toEqual([]);
+});

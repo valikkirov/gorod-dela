@@ -17,7 +17,7 @@ import { checkFriends, invitesOn } from './game/invite';
 import { Hud } from './game/hud';
 import { StreetScene, type SceneHooks } from './game/StreetScene';
 import { SkyScene } from './game/sky';
-import { awaitRecovery } from './game/saveRecovery';
+import { awaitRecovery, restoreYandex } from './game/saveRecovery';
 import { autosave, loadGame } from './game/save';
 import { coachDone, coachSale, coachSignal, resetCoach, startCoach } from './game/coach';
 import { effectiveGameSpeed, type CoachPace } from './game/coachPace';
@@ -95,11 +95,14 @@ async function startSession(): Promise<City | null> {
     return load();
   }
   let loaded: City | null = null;
-  const slot = saveSlot(saveKey);
+  const slot = saveSlot(saveKey,true);
   const opened = await slot.open(async () => {
+    await slot.recoverClose(raw => !!restoreYandex(raw));
     await initPlatform();
+    if (slot.pendingReset) throw Error('Cannot verify interrupted reset');
     slot.assertCurrent();
     loaded = load();
+    if (loaded) slot.rememberMigration(JSON.stringify(loaded.serialize()));
     return true;
   });
   if (!opened) {
