@@ -221,9 +221,7 @@ async function initVk(): Promise<void> {
   const get = async (keys: string[]): Promise<Record<string, string>> => {
     const out: Record<string, string> = {};
     for (let i = 0; i < keys.length; i += 20) {
-      await checkVkOwner();
       const r = await bridge.send('VKWebAppStorageGet', { keys: keys.slice(i, i + 20) });
-      await checkVkOwner();
       for (const { key, value } of r.keys) out[key] = value;
     }
     if (keys.some(key => typeof out[key] !== 'string')) throw new Error('Missing VK storage key');
@@ -233,10 +231,14 @@ async function initVk(): Promise<void> {
   // Облако ВКонтакте: одно и то же у игрока на телефоне, в приложении и на vk.com
   cloud = {
     read: async () => {
+      // Bracket the complete read. Never expose intermediate chunks to a
+      // different profile. Destructive writes still verify every single key.
+      await checkVkOwner();
       const head = await get([VK_KEYS.n, VK_KEYS.at, VK_KEYS.day]);
       const n = parseVkChunkCount(head[VK_KEYS.n]);
       if (!n) {
         if (head[VK_KEYS.day] && Number(head[VK_KEYS.day]) !== 0) throw new Error('Incomplete VK header');
+        await checkVkOwner();
         return { count: 0, savedAt: head[VK_KEYS.at], day: head[VK_KEYS.day] };
       }
       const parts = await get(Array.from({ length: n }, (_, i) => VK_KEYS.part(i)));
@@ -246,6 +248,7 @@ async function initVk(): Promise<void> {
       );
       const after = await get([VK_KEYS.n, VK_KEYS.at, VK_KEYS.day]);
       if (Object.keys(head).some(key => head[key] !== after[key])) throw new Error('VK save changed during read');
+      await checkVkOwner();
       return { count: n, save, savedAt: head[VK_KEYS.at], day: head[VK_KEYS.day] };
     },
     write: (save, savedAt, urgent, day, reviewed) => {
@@ -336,6 +339,7 @@ async function initVk(): Promise<void> {
         }
         if (save === null) {
           const check = await get([VK_KEYS.n, VK_KEYS.at, VK_KEYS.day]);
+          await checkVkOwner();
           if (check[VK_KEYS.n] !== '0' || check[VK_KEYS.day] !== '0' || check[VK_KEYS.at] !== String(savedAt)) {
             throw new Error('VK reset verification mismatch');
           }
