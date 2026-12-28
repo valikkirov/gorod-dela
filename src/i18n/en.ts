@@ -1,5 +1,17 @@
 // Английский перевод: ключ — русский текст из кода (src/sim/i18n.ts). Собран scripts/i18n/build.mjs
 export const EN: Record<string, string> = {
+ "До восстановления": "Before recovery",
+ "Резервные копии": "Backups",
+ "Нет проверенных резервных копий.": "No verified backups available.",
+ "Восстановить эту копию? Текущую игру сохраним отдельно.": "Restore this copy? Your current game will be backed up separately.",
+ "При закрытии": "When closing",
+ "Облако до сброса": "Cloud before reset",
+ "До отправки": "Before upload",
+ "До загрузки": "Before download",
+ "До сброса": "Before reset",
+ "Копия с устройства": "Device copy",
+ "Предыдущая версия": "Previous version",
+ "Сброс ещё не подтверждён. Подключитесь к интернету и загрузите сохранение повторно для проверки облака.": "Reset is pending. Connect to the internet and reload to check the cloud save.",
  "Найдена старая игра без имени владельца. Подтвердите, что это ваша игра и вы хотите перенести её в текущий профиль. Отмена оставит исходную копию без изменений.": "An older game has no recorded owner. Confirm that it belongs to you and you want to move it into this profile. Cancel to leave the original unchanged.",
  "Сохранение на устройстве…": "Saving on this device…",
  "На устройстве есть сохранение.": "Local save available.",

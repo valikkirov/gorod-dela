@@ -1,3 +1,4 @@
+import { openBackups } from './saveRecovery';
 import type { City } from '../sim/city';
 import { L, tr, historicalText } from '../sim/i18n';
 import { formatClock } from '../sim/clock';
@@ -40,7 +41,13 @@ export function yandexSyncMenu(city: City, open: () => void) {
     const local = slot.writing ? L('Сохранение на устройстве…')
       : slot.baseline ? L('На устройстве есть сохранение.') : L('На устройстве пока нет сохранения.');
     note.textContent = local + ' ' + note.textContent;
-    box.replaceChildren(header, note, button);
+    const copies = document.createElement('button');
+    copies.className = 'secondary';
+    copies.dataset.backups = '';
+    copies.textContent = L('Резервные копии');
+    copies.disabled = busy || slot.writing;
+    copies.onclick = () => openBackups(KEY,() => JSON.stringify(city.serialize()));
+    box.replaceChildren(header, note, button, copies);
   };
   type Direction = 'upload' | 'download';
   function compare(remote: YaSnapshot, original: string, local: string | null) {

@@ -1,10 +1,11 @@
+import { countRequest, checkPayload } from './yaBudget';
 import { compressToBase64, decompressFromBase64 } from 'lz-string';
 import type { Head } from './yaLedger';
 import { vkProgress } from './vkProgress';
 
 export interface YaSnapshot { save: string | null; savedAt: number }
 export interface YaPlayerData {
-  getData(keys: string[]): Promise<Record<string, unknown>>;
+  getData(keys?: string[]): Promise<Record<string, unknown>>;
   setData(data: Record<string, unknown>, flush: boolean): Promise<void>;
 }
 export type YaSaveStatus = 'unavailable' | 'ready' | 'writing' | 'saved' | 'failed' | 'conflict';
@@ -94,15 +95,19 @@ export class YandexSaveSync {
     } catch { /* legacy or interrupted local write */ }
     return undefined;
   }
-  async read(): Promise<YaSnapshot> {
+  private envelope: Record<string,unknown> = {};
+  async read(priority = false): Promise<YaSnapshot> {
+    const ticket = countRequest(this.player,'get',this.now(),priority || this.resetting);
+    if (ticket) await ticket;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let data: Record<string, unknown>;
     try {
       data = await Promise.race([
-        this.player.getData(['save', 'savedAt']),
+        this.player.getData(),
         new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error('Cloud read timeout')), 8000); }),
       ]);
     } finally { clearTimeout(timer); }
+    this.envelope = {...data};
     const at = data.savedAt === undefined ? 0 : data.savedAt;
     if (!Number.isSafeInteger(at) || (at as number) < 0) throw Error('Invalid cloud timestamp');
     if (data.save === null || data.save === undefined) {
@@ -118,7 +123,7 @@ export class YandexSaveSync {
   /** Сохраняем неподтверждённую копию и не пишем в неизвестное облако. */
   async start(): Promise<string | null> {
     try {
-      const remote = await this.read();
+      const remote = await this.read(true);
       await this.settleReset(remote);
       const raw = this.storage.getItem(this.key);
       const local = raw && this.validate(raw) ? raw : null;
@@ -229,6 +234,9 @@ export class YandexSaveSync {
     return false;
   }
   private async write(snapshot: YaSnapshot): Promise<void> {
+    checkPayload(this.envelope,{...snapshot});
+    const ticket = countRequest(this.player,'set',this.now(),this.resetting);
+    if (ticket) await ticket;
     this.storage.assertCurrent?.();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -240,9 +248,9 @@ export class YandexSaveSync {
   private async confirm(next: YaSnapshot) {
     // Detect closely spaced overwrites, including after a successful SDK response.
     // This is an observation window, never a lease on a remote version.
-    if (!same(await this.read(),next)) return false;
+    if (!same(await this.read(true),next)) return false;
     await new Promise(resolve => setTimeout(resolve,450));
-    return same(await this.read(),next);
+    return same(await this.read(true),next);
   }
 
   private async flush(packed: string): Promise<boolean> {

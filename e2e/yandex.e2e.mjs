@@ -326,7 +326,8 @@ async function prepareTabs(browser, context, mode) {
   const state = { save: lz.compressToBase64(fixture170), savedAt: 123 };
   const writes = [];
   await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
-  await context.exposeFunction('readSlot', () => ({ ...state }));
+  let reads=0;
+  await context.exposeFunction('readSlot', () => { reads++; return {...state}; });
   await context.exposeFunction('writeSlot', data => { writes.push(data); Object.assign(state, data); });
   await context.addInitScript(({key, raw, mode}) => {
     if (!localStorage.getItem('prepared')) {
@@ -354,7 +355,7 @@ async function prepareTabs(browser, context, mode) {
     await page.locator(mode === 'no-lock' ? '[data-save-blocked]' : mode === 'recovery-race' ? '[data-recover]' : '[data-menu=play]').waitFor();
     return page;
   }
-  return { tab, writes, state };
+  return { tab, writes, state, reads:()=>reads };
 }
 const stored = page => page.evaluate(k => [localStorage.getItem(k), localStorage.getItem(k + ':ya-local-date')], slotKey);
 const priceOf = main => main.cafe.menu.find(i => i.id === 'americano').price;
@@ -586,5 +587,44 @@ for (const changed of [false,true]) test('007 migration accepts only the exact r
   } else {
     await expect.poll(async () => priceOf(JSON.parse((await checkpoint(p)).raw).main)).toBe(200);
   }
+  expect(writes).toEqual([]);
+});
+
+test('008 quarantine invalid close and restore previous city from menu', async ({browser,context})=>{
+  const {tab,writes}=await prepareTabs(browser,context,'offline');
+  const p=await tab();
+  await attempt(p,200);
+  await expect.poll(async()=>priceOf(JSON.parse((await checkpoint(p)).raw).main)).toBe(200);
+  await p.evaluate(k=>localStorage.setItem(k+':ya-close:broken','{'),slotKey);
+  await p.reload();
+  await p.locator('[data-menu=play]').waitFor();
+  expect((await snapshot(p))[2]).toBe(200);
+  expect(await p.evaluate(k=>localStorage.getItem(k+':ya-invalid-close:broken'),slotKey)).toBe('{');
+  await p.locator('[data-backups]').click();
+  p.once('dialog',d=>d.accept());
+  await Promise.all([p.waitForEvent('framenavigated',f=>f===p.mainFrame()),p.locator('[data-backup]').first().click()]);
+  await p.locator('[data-menu=play]').waitFor();
+  await expect.poll(async()=>priceOf(JSON.parse((await checkpoint(p)).raw).main)).toBe(170);
+  expect(writes).toEqual([]);
+});
+
+test('008 exhausted SDK budget survives restart',async ({browser,context})=>{
+  const {tab,writes,reads}=await prepareTabs(browser,context,'online');
+  const p=await tab();
+  await p.evaluate(()=>new Promise((resolve,reject)=>{
+    const r=indexedDB.open('gorod-dela-ya-budget');
+    r.onsuccess=()=>{
+      const db=r.result,tx=db.transaction('cities','readwrite');
+      tx.objectStore('cities').put({raw:JSON.stringify({get:Array(100).fill(Date.now()),set:[]}),revision:null,date:null},'sdk');
+      tx.oncomplete=()=>{db.close();resolve()};tx.onabort=()=>reject(tx.error);
+    };
+  }));
+  const calls=reads();
+  expect(calls).toBeGreaterThan(0);
+  await p.reload();
+  await p.locator('[data-menu=play]').waitFor();
+  await attempt(p,200);
+  await expect.poll(async()=>priceOf(JSON.parse((await checkpoint(p)).raw).main)).toBe(200);
+  expect(reads()).toBe(calls);
   expect(writes).toEqual([]);
 });

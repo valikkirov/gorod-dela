@@ -1,3 +1,6 @@
+import { decompressFromBase64 } from 'lz-string';
+import { formatMoney } from '../sim/economy';
+import { formatClock } from '../sim/clock';
 import { saveSlot } from './saveSlot';
 import { City } from '../sim/city';
 import { vkProgress } from './vkProgress';
@@ -90,10 +93,86 @@ export async function awaitRecovery(key: string, sync: YandexSaveSync | undefine
     };
     dialog.append(accept);
   }
+  if (original !== undefined) appendBackups(dialog,key,original);
   dialog.oncancel = e => e.preventDefault();
   document.body.append(dialog);
   dialog.showModal();
   ready();
   // Only a reload can start a session, with both copies checked again.
   await new Promise<never>(() => {});
+}
+
+
+function backups(key: string, current: string | null) {
+  const slot = saveSlot(key);
+  const found = new Map<string,string>();
+  const add = (label: string, raw?: string | null) => {
+    if (raw && raw !== current && !found.has(raw) && restoreYandex(raw)) found.set(raw,label);
+  };
+  add(L('Предыдущая версия'),slot.previous);
+  for (const [suffix,label] of [
+    ['displaced',L('Копия с устройства')],['before-reset',L('До сброса')],
+    ['before-load',L('До загрузки')],['before-upload',L('До отправки')],['reset-cloud',L('Облако до сброса')],
+    ['close-conflicts',L('При закрытии')],
+  ]) {
+    try {
+      const value = slot.getItem(key + ':ya-' + suffix);
+      if (!value) continue;
+      if (suffix === 'close-conflicts') {
+        for (const raw of JSON.parse(value)) add(label,raw);
+      } else if (suffix === 'before-upload' || suffix === 'reset-cloud') {
+        const packed = JSON.parse(value)?.save;
+        if (typeof packed === 'string') add(label,decompressFromBase64(packed));
+      } else add(label,value);
+    } catch { /* Skip only this unreadable source. */ }
+  }
+  try {
+    for (const name of Object.keys(localStorage)) {
+      if (name.startsWith(key + ':ya-before-restore:') || name.startsWith(key + ':ya-damaged:'))
+        add(L('До восстановления'),slot.getItem(name));
+    }
+  } catch { /* IndexedDB previous is still available */ }
+  return found;
+}
+
+function appendBackups(dialog: HTMLDialogElement, key: string, current: string | null, live?: () => string) {
+  const slot = saveSlot(key);
+  const atOpen = live?.();
+  for (const [raw,label] of backups(key,current)) {
+    const p = vkProgress(raw);
+    const choice = document.createElement('button');
+    choice.dataset.backup = '';
+    choice.textContent = label + ' · ' + L('День') + ' ' + p.day + ', ' + formatClock(p.time) + ' · ' + formatMoney(p.cash);
+    choice.onclick = async () => {
+      if (!confirm(L('Восстановить эту копию? Текущую игру сохраним отдельно.'))) return;
+      choice.disabled = true;
+      const ok = await slot.run(async () => {
+        if (slot.baseline !== current || !backups(key,current).has(raw) || live?.() !== atOpen) return false;
+        if (!backupOriginal(slot,key,current)) return false;
+        if (atOpen && atOpen !== current) slot.setItem(key + ':ya-before-restore:' + crypto.randomUUID(),atOpen);
+        slot.setItem(key + ':ya-conflict','1');
+        await slot.install(raw);
+        slot.stop();
+        window.dispatchEvent(new Event('gorod-dela:reset'));
+        return true;
+      });
+      if (ok) location.reload();
+      else choice.textContent = L('Замена отменена. Проверьте свободное место и доступность сохранений.');
+    };
+    dialog.append(choice);
+  }
+}
+
+export function openBackups(key: string, live: () => string) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'save-recovery';
+  appendBackups(dialog,key,saveSlot(key).baseline ?? null,live);
+  if (!dialog.childElementCount) dialog.textContent = L('Нет проверенных резервных копий.');
+  const cancel = document.createElement('button');
+  cancel.textContent = L('Отмена');
+  cancel.onclick = () => dialog.close();
+  dialog.append(cancel);
+  dialog.onclose = () => dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
 }

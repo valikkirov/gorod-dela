@@ -881,8 +881,12 @@ export class Simulation {
 
   // ——— История изменений ———
 
+  // Optional host notification, never part of serialized simulation state.
+  onManagementChange?: () => void;
+
   /** Записать изменение. Повторные правки того же за день склеиваются, возврат к исходному — стирает запись. */
   private note(key: string, text: string, from: string | undefined, to: string, when?: string): void {
+    if (this.onManagementChange) queueMicrotask(this.onManagementChange);
     const list = (this.cafe.today.changes ??= []);
     const minute = Math.floor(this.minute);
     const prev = list.find((c) => c.key === key);

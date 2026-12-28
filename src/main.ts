@@ -109,6 +109,7 @@ async function startSession(): Promise<City | null> {
   let loaded: City | null = null;
   const slot = saveSlot(saveKey,true);
   const opened = await slot.open(async () => {
+    await slot.watchDraft();
     await slot.recoverClose(raw => !!restoreYandex(raw));
     await initPlatform();
     if (slot.pendingReset) throw Error('Cannot verify interrupted reset');

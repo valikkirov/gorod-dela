@@ -118,6 +118,7 @@ export function autosave(city: City, key = KEY, restored = false): () => void {
   const initial = (client || PLATFORM === 'yandex') && restored
     ? { json: JSON.stringify(city.serialize()), raw: client ? client.baseline : saveSlot(key).baseline } : undefined;
   let stopped = false;
+  let saving = false, pending = false, urgentPending = false;
   const save = (urgent = false, closing = false) => {
     if (stopped) return;
     if (closing && PLATFORM === 'yandex') {
@@ -126,6 +127,25 @@ export function autosave(city: City, key = KEY, restored = false): () => void {
       if (next !== initial?.json || slot.baseline !== initial?.raw) {
         try { slot.stageClose(next); } catch { /* still attempt the normal commit */ }
       }
+    }
+    if (PLATFORM === 'yandex') {
+      // Keep one active request and only the latest city while the SDK is slow.
+      // The synchronous handoff above must still run for every real close.
+      if (saving) {
+        pending = true;
+        urgentPending ||= urgent;
+        return;
+      }
+      saving = true;
+      void saveGame(city,key,urgent,initial).finally(() => {
+        saving = false;
+        if (pending) {
+          const next = urgentPending;
+          pending = urgentPending = false;
+          save(next);
+        }
+      });
+      return;
     }
     const raw = closing && client ? JSON.stringify(city.serialize()) : undefined;
     const cleanup = raw && (raw !== initial?.json || client?.baseline !== initial?.raw)
@@ -136,6 +156,12 @@ export function autosave(city: City, key = KEY, restored = false): () => void {
     keepData(city);
   };
   if (PLATFORM === 'yandex') {
+    city.main.onManagementChange = () => {
+      if (!stopped) {
+        try { saveSlot(key).stageClose(JSON.stringify(city.serialize()),true); }
+        catch { /* absence of draft never confirms a save */ }
+      }
+    };
     // Capture before UI handlers can stop propagation. Serialize after they finish.
     const checkpoint = (event: Event) => {
       if (!(event.target instanceof Element) || !event.target.closest('[data-action],input,select')) return;
