@@ -66,7 +66,7 @@ export class WebReplica {
       localStorage.setItem(backup,local);
       if (localStorage.getItem(backup) !== local) throw Error('Backup failed');
     }
-    this.slot.commit(raw,remote.savedAt);
+    await this.slot.commit(raw,remote.savedAt);
     this.remember(remote);
   }
 

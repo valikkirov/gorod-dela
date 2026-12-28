@@ -24,7 +24,7 @@ async function fixture(browser) {
 
 for (const platform of ['Web','VK']) test.describe(platform + ' writer safety', () => {
   const site = platform === 'Web' ? web : vk;
-  const key = platform === 'Web' ? 'gorod-dela:save' : 'gorod-dela:vkqa:save';
+  const key = platform === 'Web' ? 'gorod-dela:save:web-test' : 'gorod-dela:vkqa:save:vk-42';
   test.use({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
   async function profile(context, mode) {
     const raw = await fixture(context.browser());
@@ -46,18 +46,18 @@ for (const platform of ['Web','VK']) test.describe(platform + ' writer safety', 
       if (!localStorage.getItem('prepared')) {
         localStorage.setItem(key,raw);
         localStorage.setItem('prepared','1');
-        if (account) localStorage.setItem('gorod-dela:account',JSON.stringify({name:'Test',token:'synthetic'}));
+        if (account) localStorage.setItem('gorod-dela:account',JSON.stringify({name:'Test',token:'eyJhIjoidGVzdCJ9.synthetic'}));
       }
       if (mode==='no-lock') Object.defineProperty(navigator,'locks',{value:undefined});
       if (account) return;
       window.AndroidBridge = {};
-      for (const method of ['VKWebAppInit','VKWebAppStorageGet','VKWebAppStorageSet']) {
+      for (const method of ['VKWebAppGetUserInfo','VKWebAppInit','VKWebAppStorageGet','VKWebAppStorageSet']) {
         window.AndroidBridge[method] = str => {
           const {request_id} = JSON.parse(str);
-          const ok = method === 'VKWebAppInit';
+          const ok = method === 'VKWebAppInit' || method === 'VKWebAppGetUserInfo';
           window.dispatchEvent(new CustomEvent('VKWebAppEvent',{detail:{
             type:method+(ok?'Result':'Failed'),
-            data:{request_id,...(ok?{result:true}:{error_type:'client_error',error_data:{error_code:23}})},
+            data:{request_id,...(ok?{result:true,id:42}:{error_type:'client_error',error_data:{error_code:23}})},
           }}));
         };
       }
@@ -119,4 +119,25 @@ for (const platform of ['Web','VK']) test.describe(platform + ' writer safety', 
     expect(await p.evaluate(k=>localStorage.getItem(k),key)).toBe(initial);
     expect(writes).toEqual([]);
   });
+});
+
+test('008 Web guest cannot inherit an unclaimed city or upload it silently',async ({context,browser})=>{
+  const old=await fixture(browser);
+  const key='gorod-dela:save';
+  const requests=[];
+  await context.route('**/*',r=>{
+    if(new URL(r.request().url()).origin===web)return r.continue();
+    if(r.request().method()==='PUT')requests.push(r.request().url());
+    return r.abort();
+  });
+  await context.addInitScript(({key,old})=>localStorage.setItem(key,old),{key,old});
+  const page=await context.newPage();
+  let prompted=false;
+  page.on('dialog',async d=>{prompted=true;await d.dismiss();});
+  await page.goto(web+'/?season=off');
+  await page.waitForFunction(()=>window.sim);
+  expect(prompted).toBe(true);
+  expect(await page.evaluate(()=>window.sim.cafe.opened)).toBe(false);
+  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(old);
+  expect(requests).toEqual([]);
 });

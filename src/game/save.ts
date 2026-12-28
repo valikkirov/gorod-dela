@@ -15,7 +15,7 @@ export function loadGame(key = KEY): City | null {
   try {
     // Облачное сохранение (площадка или аккаунт на сайте), если его надо взять вместо местного
     const incoming = key === KEY ? takeCloudSave() : null;
-    const raw = PLATFORM === 'yandex' ? saveSlot(key).baseline : incoming ?? localStorage.getItem(key);
+    const raw = PLATFORM === 'yandex' ? saveSlot(key).baseline : client ? client.baseline : incoming ?? localStorage.getItem(key);
     if (!raw) return null;
     if (PLATFORM === 'yandex') return restoreYandex(raw);
     return City.restore(JSON.parse(raw) as CitySave | SaveData);
@@ -43,12 +43,12 @@ export async function saveGame(city: City, key = KEY, urgent = false, initial?: 
   }
   if (client) {
     const slot = client;
-    if (slot.key !== key) return false;
+    if (slot.logical !== key) return false;
     const day = city.main.today;
     return slot.run(async () => {
       const current = slot.baseline;
       const snapshot = current && initial?.raw === current && initial.json === json ? current : json;
-      slot.commit(snapshot);
+      await slot.commit(snapshot);
       if (key === KEY) await savedLocally(snapshot, urgent, day);
       return true;
     });
@@ -63,17 +63,17 @@ export async function saveGame(city: City, key = KEY, urgent = false, initial?: 
 export async function clearSave(key = KEY): Promise<boolean> {
   if (client) {
     const slot = client;
-    if (slot.key !== key) return false;
+    if (slot.logical !== key) return false;
     return slot.run(async () => {
       const previous = slot.baseline ?? null, at = slot.at;
       if (previous) {
-        const backup = key + ':before-reset';
+        const backup = slot.key + ':before-reset';
         localStorage.setItem(backup,previous);
         if (localStorage.getItem(backup) !== previous) return false;
       }
-      slot.commit(null);
+      await slot.commit(null);
       if (key === KEY && !await clearCloud()) {
-        slot.commit(previous,at);
+        await slot.commit(previous,at);
         return false;
       }
       slot.stop();
@@ -204,13 +204,13 @@ export async function importSave(file: File, key = KEY): Promise<string | null> 
     const slot = client;
     const raw = JSON.stringify(parsed.data);
     if (!restoreYandex(raw)) return L('Файл от слишком старой версии игры');
-    const ok = slot.key === key && await slot.run(() => {
+    const ok = slot.logical === key && await slot.run(async () => {
       if (slot.baseline) {
-        const backup = key + ':before-import';
+        const backup = slot.key + ':before-import';
         localStorage.setItem(backup,slot.baseline);
         if (localStorage.getItem(backup) !== slot.baseline) return false;
       }
-      slot.commit(raw);
+      await slot.commit(raw);
       slot.stop();
       window.dispatchEvent(new Event('gorod-dela:reset'));
       return true;

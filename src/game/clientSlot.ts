@@ -1,3 +1,5 @@
+import { L } from '../sim/i18n';
+import { YaLedger, type Head } from './yaLedger';
 import { exclusive, showReload } from './saveSlot';
 import { SAVE_KEY, SAVE_NS } from './vkQa';
 import { vkProgress } from './vkProgress';
@@ -6,9 +8,11 @@ import { restoreYandex as restoreCity } from './saveRecovery';
 type Store = Pick<Storage,'getItem'|'setItem'|'removeItem'> & { keys?(): string[] };
 type Copy = { raw: string | null; at: number; day: number; revision: string };
 
-// The original keys remain readable by older clients. The commit point is one
-// setItem of the full record, which older builds cannot accidentally replace.
+// Browser slots compare and replace the entire checkpoint in one strict transaction.
+// localStorage is only a compatibility mirror. Injected memory stores run synchronously.
 export class ClientSlot {
+  private ledger?: YaLedger;
+  private pending?: Promise<void>;
   private record: string | null = null;
   private copy?: Copy;
   private stopped = false;
@@ -18,7 +22,7 @@ export class ClientSlot {
   private readonly stamp: string;
   private readonly day: string;
 
-  constructor(readonly key: string, private store: Store, private warn = showReload, private lock = exclusive) {
+  constructor(readonly key: string, private store: Store, private warn = showReload, private lock = exclusive, private persistent = false, readonly logical = key) {
     this.head = key + ':committed-v1';
     const prefix = key === SAVE_KEY ? SAVE_NS : key;
     this.stamp = prefix + ':savedAt';
@@ -42,7 +46,60 @@ export class ClientSlot {
     this.put(this.day,c.day ? String(c.day) : null);
   }
 
-  private load() {
+  async offerLegacy() {
+    if (this.logical === this.key || this.copy?.raw !== null || this.store.getItem(this.key + ':legacy-decision')) return;
+    const source = () => {
+      const old = this.store.getItem(this.logical + ':committed-v1');
+      return old ? this.decode(old).raw : this.store.getItem(this.logical);
+    };
+    const raw = source();
+    if (!raw || !restoreCity(raw)) return;
+    const claim = await YaLedger.open(this.logical,'gorod-dela-owners');
+    const owner = await claim.transact(h => h ?? {raw:null,revision:null,date:null});
+    if (owner.revision && owner.revision !== this.key) return;
+    if (!window.confirm(L("Найдена старая игра без имени владельца. Подтвердите, что это ваша игра и вы хотите перенести её в текущий профиль. Отмена оставит исходную копию без изменений."))) {
+      this.put(this.key + ':legacy-decision','declined');
+      return;
+    }
+    await claim.transact(h => {
+      this.assertCurrent();
+      if (source() !== raw || (h?.revision && h.revision !== this.key)) throw Error('Legacy owner changed');
+      return {raw:null,revision:this.key,date:null};
+    });
+    await this.commit(raw);
+    this.put(this.key + ':legacy-decision','accepted');
+  }
+
+  private entry(c: Copy): Head {
+    return {raw:c.raw, revision:c.revision, date:c.at ? String(c.at) : null};
+  }
+
+  private check(head?: Head) {
+    this.assertCurrent();
+    const base = this.entry(this.copy!);
+    if (!head || head.revision !== base.revision || head.raw !== base.raw || head.date !== base.date)
+      throw Error('Stale transaction');
+    return head;
+  }
+
+  private async load() {
+    if (this.persistent) {
+      this.ledger = await YaLedger.open(this.key,'gorod-dela-client');
+      const current = await this.ledger.transact(head => {
+        if (!this.sameAccount()) throw Error('Owner changed');
+        if (head) return head;
+        const cached = this.store.getItem(this.head);
+        if (cached) return this.entry(this.decode(cached));
+        const raw = this.store.getItem(this.key);
+        if (raw !== null && !restoreCity(raw)) throw Error('Invalid city');
+        const at = Number(this.store.getItem(this.stamp));
+        return {raw, revision:crypto.randomUUID(),date:raw && Number.isSafeInteger(at) && at>0 ? String(at) : null};
+      });
+      const encoded = JSON.stringify({raw:current.raw,day:current.raw ? vkProgress(current.raw).day : 0,
+        revision:current.revision,at:Number(current.date)});
+      this.decode(encoded);
+      if (this.store.getItem(this.head) !== encoded) this.put(this.head,encoded);
+    }
     this.record = this.store.getItem(this.head);
     const raw = this.store.getItem(this.key);
     if (this.record === null) {
@@ -55,12 +112,7 @@ export class ClientSlot {
       this.record = first;
       return;
     }
-    const c: Copy = JSON.parse(this.record);
-    if (!c || !c.revision || !Number.isSafeInteger(c.at) || c.at < 0 ||
-        (c.raw === null ? c.day !== 0 || c.at !== 0 :
-          typeof c.raw !== 'string' || !restoreCity(c.raw) || vkProgress(c.raw).day !== c.day)) {
-      throw Error('Invalid committed city');
-    }
+    const c = this.decode(this.record);
     if (raw !== c.raw && raw !== null) {
       // Preserve a divergent legacy write or interrupted transaction before repair.
       this.put(this.key + ':displaced:' + crypto.randomUUID(),raw);
@@ -68,7 +120,17 @@ export class ClientSlot {
     if (raw !== c.raw || this.store.getItem(this.stamp) !== (c.at ? String(c.at) : null) ||
         this.store.getItem(this.day) !== (c.day ? String(c.day) : null)) this.mirror(c);
     this.copy = c;
-    this.recoverClose(c);
+    await this.recoverClose(c);
+  }
+
+  private decode(encoded: string) {
+    const c: Copy = JSON.parse(encoded);
+    if (!c || !c.revision || !Number.isSafeInteger(c.at) || c.at < 0 ||
+        (c.raw === null ? c.day !== 0 || c.at !== 0 :
+          typeof c.raw !== 'string' || !restoreCity(c.raw) || vkProgress(c.raw).day !== c.day)) {
+      throw Error('Invalid committed city');
+    }
+    return c;
   }
 
   // A real pagehide may destroy the document before Web Locks schedules its
@@ -83,7 +145,7 @@ export class ClientSlot {
     } catch { return; } // the normal locked save is still attempted
   }
 
-  private recoverClose(c: Copy) {
+  private async recoverClose(c: Copy) {
     const proposals = new Map<string,string[]>();
     for (const k of this.store.keys?.() ?? []) {
       if (!k.startsWith(this.key + ':closing:')) continue;
@@ -99,7 +161,7 @@ export class ClientSlot {
     }
     if (proposals.size === 1) {
       const [raw,keys] = [...proposals][0];
-      this.commit(raw);
+      await this.commit(raw);
       for (const k of keys) this.store.removeItem(k);
     }
     // Never choose between concurrent unconfirmed edits by timestamp.
@@ -120,21 +182,38 @@ export class ClientSlot {
     if (!Number.isSafeInteger(next.at) || next.at < 0) throw Error('Invalid date');
     const encoded = JSON.stringify(next);
     const stamp = this.store.getItem(this.stamp), day = this.store.getItem(this.day);
-    try {
+    const write = () => {
       this.mirror(next);
       this.put(this.head,encoded);
-    } catch (error) {
-      // If the final read failed, check the commit point before rolling back.
-      // An interrupted repair is repeated from the authoritative record at startup.
-      if (this.store.getItem(this.head) === this.record) {
-        this.put(this.key,old.raw);
-        this.put(this.stamp,stamp);
-        this.put(this.day,day);
-      }
-      throw error;
+    };
+    const rollback = () => {
+      this.put(this.key,old.raw);
+      this.put(this.stamp,stamp);
+      this.put(this.day,day);
+      this.put(this.head,this.record);
+    };
+    const accept = () => {
+      this.copy = next;
+      this.record = encoded;
+    };
+    if (!this.ledger) {
+      try { write(); accept(); }
+      catch (error) { if (this.store.getItem(this.head) === this.record) rollback(); throw error; }
+      return;
     }
-    this.copy = next;
-    this.record = encoded;
+    if (this.pending) throw Error('Concurrent commit');
+    let touched = false;
+    return this.pending = this.ledger.transact(current => {
+      this.check(current);
+      touched = true;
+      write();
+      return this.entry(next);
+    }).then(accept, error => {
+      this.stop();
+      this.warn();
+      if (touched) rollback();
+      throw error;
+    }).finally(() => { this.pending = undefined; });
   }
 
   async run(work: () => boolean | Promise<boolean>): Promise<boolean> {
@@ -144,9 +223,12 @@ export class ClientSlot {
         if (this.stopped) return false;
         this.held = true;
         try {
-          if (!this.copy) this.load();
+          if (!this.copy) await this.load();
+          else if (this.ledger) await this.ledger.transact(head => this.check(head));
           this.assertCurrent();
-          return await work();
+          const ok = await work();
+          await this.pending;
+          return ok;
         } finally { this.held = false; }
       });
     } catch {
@@ -157,12 +239,12 @@ export class ClientSlot {
 }
 
 export let client: ClientSlot | undefined;
-export function openClient(key: string) {
+export function openClient(key: string, logical = key) {
   client = new ClientSlot(key, {
     keys: () => Object.keys(localStorage),
     getItem: k => localStorage.getItem(k),
     setItem: (k,v) => localStorage.setItem(k,v),
     removeItem: k => localStorage.removeItem(k),
-  });
+  },showReload,exclusive,true,logical);
   return client;
 }

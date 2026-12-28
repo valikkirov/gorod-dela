@@ -3,7 +3,7 @@ import { client } from './clientSlot';
 import { WebReplica } from './webReplica';
 import { saveSlot } from './saveSlot';
 import { restoreYandex } from './saveRecovery';
-import { recordVkFailure, type VkStage } from './vkDiagnostics';
+import { recordVkFailure, scopeDiagnostics, type VkStage } from './vkDiagnostics';
 import { prepareYandexSdk } from './yandexSdk';
 import { YandexSaveSync } from './yandexSave';
 // Площадка, где запущена игра. Сайт — как раньше. Сборки для площадок (npm run build:yandex / build:vk /
@@ -13,7 +13,7 @@ import { YandexSaveSync } from './yandexSave';
 //   ВКонтакте (VK Bridge): dev.vk.ru/ru/mini-apps/getting-started
 //   CrazyGames (SDK v3): docs.crazygames.com/requirements/technical
 import { compressToBase64, decompressFromBase64 } from 'lz-string';
-import { accountCloud, initAccount, accountName, accountGuard } from './account';
+import { accountCloud, webOwner, accountName } from './account';
 import { IS_VK_QA, SAVE_KEY, STORAGE_NS, vkCloudKeys } from './vkQa';
 import { chooseVkSave, vkProgress, vkInterval, VkWriteBudget, type VkProgress } from './vkProgress';
 import { City } from '../sim/city';
@@ -163,7 +163,7 @@ function matchesReset(progress: VkProgress): boolean {
 
 let vkResetPending = false;
 let vkResetExpired = false;
-export const VK_CONFLICT_KEY = STORAGE_NS + ':vkConflict';
+export let VK_CONFLICT_KEY = STORAGE_NS + ':vkConflict';
 let vkCloudReadState: VkCloudReadState = 'pending';
 let retryStage: VkStage | undefined;
 export function vkRetryNote(): string {
@@ -188,14 +188,42 @@ function updateVkCloudStatus(status: VkCloudReadState): void {
 }
 
 
-async function initVk(): Promise<void> {
+let vkOwner: number | undefined;
+let ownerValid = true;
+async function checkVkOwner() {
+  if (!vkOwner) return;
+  const user = await vkBridge!.send('VKWebAppGetUserInfo');
+  if (user.id !== vkOwner || !ownerValid) {
+    ownerValid = false;
+    client?.stop();
+    location.reload();
+    throw Error('VK account changed');
+  }
+}
+
+export async function identifyOwner() {
+  if (PLATFORM === 'web') return webOwner();
   const { default: bridge } = await import('@vkontakte/vk-bridge');
   await bridge.send('VKWebAppInit');
+  const {id} = await bridge.send('VKWebAppGetUserInfo');
+  if (!Number.isSafeInteger(id) || id <= 0) throw Error('No VK user');
+  vkOwner = id;
+  vkBridge = bridge;
+  VK_CONFLICT_KEY = SAVE_KEY + ':vk-' + id + ':vkConflict';
+  scopeDiagnostics('vk-' + id);
+  return {id:'vk-' + id, current:() => ownerValid};
+}
+
+async function initVk(): Promise<void> {
+  const { default: bridge } = await import('@vkontakte/vk-bridge');
+  if (!vkBridge) await bridge.send('VKWebAppInit');
   vkBridge = bridge;
   const get = async (keys: string[]): Promise<Record<string, string>> => {
     const out: Record<string, string> = {};
     for (let i = 0; i < keys.length; i += 20) {
+      await checkVkOwner();
       const r = await bridge.send('VKWebAppStorageGet', { keys: keys.slice(i, i + 20) });
+      await checkVkOwner();
       for (const { key, value } of r.keys) out[key] = value;
     }
     if (keys.some(key => typeof out[key] !== 'string')) throw new Error('Missing VK storage key');
@@ -273,7 +301,8 @@ async function initVk(): Promise<void> {
         }
         if (savedAt <= knownVkAt) savedAt = knownVkAt + 1;
         stage = save === null ? 'reset' : 'write';
-        const set = (key: string, value: string) => {
+        const set = async (key: string, value: string) => {
+          await checkVkOwner();
           client?.assertCurrent();
           if (vkResetExpired) throw Error('Expired VK operation');
           return bridge.send('VKWebAppStorageSet', { key, value });
@@ -328,7 +357,7 @@ async function initVk(): Promise<void> {
   // Приложение ВКонтакте свернули или открыли поверх другой экран — игра на паузе
   bridge.subscribe((e) => {
     if (e.detail.type === 'VKWebAppViewHide') onPause?.();
-    if (e.detail.type === 'VKWebAppViewRestore') onResume?.();
+    if (e.detail.type === 'VKWebAppViewRestore') void checkVkOwner().then(() => onResume?.()).catch(() => client?.stop());
   });
 }
 
@@ -349,9 +378,7 @@ export async function initPlatform(): Promise<void> {
   if (PLATFORM === 'web') {
     // Сайт: облако — если игрок вошёл через Telegram (в Mini App — сам)
     try {
-      const loggedIn = await initAccount();
-      client?.bindAccount(accountGuard());
-      if (!loggedIn) return;
+      if (!accountName()) return;
       if (!client) return;
       web = new WebReplica(client,accountCloud());
       await web.start();
@@ -387,17 +414,17 @@ export async function initPlatform(): Promise<void> {
         if (!decoded || !Number.isSafeInteger(at) || at <= 0 || !City.restore(JSON.parse(decoded))) {
           throw new Error('Invalid VK cloud save');
         }
-        const local = localStorage.getItem(SAVE_KEY);
+        const local = localStorage.getItem(client?.key ?? SAVE_KEY);
         const choice = chooseVkSave(local, decoded, Number(data.day));
         if (localStorage.getItem(VK_CONFLICT_KEY) || choice === 'conflict') {
           updateVkCloudStatus('conflict');
           return;
         }
         if (choice === 'cloud') {
-          if (local) backupVk(SAVE_KEY + ':before-vk-load', local);
+          if (local) backupVk((client?.key ?? SAVE_KEY) + ':before-vk-load', local);
           cloudSave = decoded;
         } else if (choice === 'local') {
-          backupVk(SAVE_KEY + ':before-vk-upload', decoded);
+          backupVk((client?.key ?? SAVE_KEY) + ':before-vk-upload', decoded);
         }
         knownSave = data.save;
         knownVkAt = at;
@@ -412,7 +439,7 @@ export async function initPlatform(): Promise<void> {
         knownVkAt = Number(data.savedAt || 0);
         if (!Number.isSafeInteger(knownVkAt) || knownVkAt < 0) throw new Error('Invalid VK reset marker');
         resetAt = knownVkAt;
-        const local = localStorage.getItem(SAVE_KEY);
+        const local = localStorage.getItem(client?.key ?? SAVE_KEY);
         if (resetAt && local && !matchesReset(vkProgress(local))) {
           updateVkCloudStatus('conflict');
           return;
@@ -599,8 +626,8 @@ export async function keepVkLocal(expected: Awaited<ReturnType<typeof readVkConf
   const local = vkProgress(json);
   const remote = vkProgress(current.json, current.day);
   if (local.seed !== remote.seed || local.time < remote.time) return false;
-  backupVk(SAVE_KEY + ':before-vk-upload', current.json);
-  if (client) client.commit(json);
+  backupVk((client?.key ?? SAVE_KEY) + ':before-vk-upload', current.json);
+  if (client) await client.commit(json);
   else backupVk(SAVE_KEY, json);
   knownSave = compressToBase64(current.json);
   knownVkAt = current.at;

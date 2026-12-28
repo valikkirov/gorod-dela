@@ -10,6 +10,7 @@ async function device(context, cloud, fault = {}) {
     new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
   );
   await context.exposeFunction('storage', (method, params) => {
+    if (method === 'VKWebAppGetUserInfo') return {id:fault.owner ?? 42};
     if (method === 'VKWebAppStorageGet') {
       if (fault.read) return { error_type: 'client_error', error_data: { error_code: 23, error_reason: 'PRIVATE_PAYLOAD' } };
       return { keys: params.keys.map((key) => ({ key, value: cloud.get(key) ?? '' })) };
@@ -23,7 +24,7 @@ async function device(context, cloud, fault = {}) {
   });
   await context.addInitScript(() => {
     window.AndroidBridge = {};
-    for (const method of ['VKWebAppInit', 'VKWebAppStorageGet', 'VKWebAppStorageSet']) {
+    for (const method of ['VKWebAppGetUserInfo','VKWebAppInit', 'VKWebAppStorageGet', 'VKWebAppStorageSet']) {
       window.AndroidBridge[method] = async (raw) => {
         const params = JSON.parse(raw);
         const data = await window.storage(method, params);
@@ -72,7 +73,9 @@ test('VK QA · failed read blocks cloud overwrite', async ({ context }) => {
   await expect(phone.locator('body')).toHaveAttribute('data-vk-cloud-status', 'ошибка');
   await expect(phone.locator('.vk-sync button').first()).toBeDisabled();
   await phone.evaluate(() => window.dispatchEvent(new Event('pagehide')));
-  expect(await phone.evaluate(() => !!localStorage.getItem('gorod-dela:vkqa:save'))).toBe(true);
+  // Queue behind pagehide, which now commits asynchronously in IndexedDB.
+  await phone.evaluate(k => navigator.locks.request('gorod-dela:exclusive:'+k,()=>{}),key);
+  expect(await phone.evaluate(() => !!localStorage.getItem('gorod-dela:vkqa:save:vk-42'))).toBe(true);
   expect(cloud.size).toBe(0);
   await phone.locator('.vk-sync summary').tap();
   const report = phone.getByLabel('Отчёт VK QA');
@@ -87,7 +90,7 @@ test('VK QA · failed read blocks cloud overwrite', async ({ context }) => {
   expect(await phone.pageErrors()).toEqual([]);
 });
 
-const key = 'gorod-dela:vkqa:save';
+const key = 'gorod-dela:vkqa:save:vk-42';
 const status = (page, value) => expect(page.locator('body')).toHaveAttribute('data-vk-cloud-status', value);
 const play = (page) => page.locator('[data-menu=play]');
 const sync = (page) => page.locator('.vk-sync button').first();
@@ -329,3 +332,18 @@ for (const changed of [false, true]) {
     else expect(cloud.get('gdqa_day')).toBe('1');
   });
 }
+
+test('008 VK account switch before upload stops the old queue',async ({context})=>{
+  const cloud=new Map(), fault={owner:42};
+  const page=await device(context,cloud,fault);
+  fault.owner=43;
+  await page.evaluate(()=>{
+    window.sim.openCafe('kiosk');
+    window.sim.setPrice('americano',200);
+    window.dispatchEvent(new Event('pagehide'));
+  });
+  await page.waitForFunction(()=>!!localStorage.getItem('gorod-dela:vkqa:save:vk-43:committed-v1'));
+  expect(cloud.size).toBe(0);
+  await page.waitForFunction(()=>window.sim);
+  expect(await page.evaluate(()=>window.sim.cafe.opened)).toBe(false);
+});

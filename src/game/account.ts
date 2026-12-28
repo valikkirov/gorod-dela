@@ -62,13 +62,13 @@ export async function initAccount(): Promise<boolean> {
     history.replaceState(null, '', location.pathname + location.search);
     try {
       const tg = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))) as Record<string, unknown>;
-      await auth({ tg });
+      if (!await auth({ tg })) throw Error('Login failed');
     } catch {
-      /* испорченный ответ — играем без входа */
+      throw Error('Unconfirmed account');
     }
-  } else if (!session()) {
+  } else {
     const initData = telegramInitData();
-    if (initData) await auth({ initData });
+    if (initData && !await auth({ initData })) throw Error('Unconfirmed Telegram account');
   }
   return !!session();
 }
@@ -114,4 +114,23 @@ export function accountCloud() {
       if (!result?.ok) throw Error('Account write not acknowledged');
     },
   };
+}
+
+// Use the stable account id only after the existing authenticated GET verified
+// this exact session (including the authenticated "no save" response).
+export async function webOwner() {
+  const signedIn = await initAccount();
+  const current = accountGuard();
+  if (!signedIn) {
+    if (localStorage.getItem(KEY)) throw Error('Invalid account');
+    return {id:'guest', current};
+  }
+  const token = session()?.token;
+  if (!token) throw Error('Missing session');
+  await accountCloud().read();
+  if (!current()) throw Error('Account changed');
+  const body = token.split('.')[0].replace(/-/g,'+').replace(/_/g,'/');
+  const {a} = JSON.parse(atob(body));
+  if (typeof a !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(a)) throw Error('Invalid owner');
+  return {id:'web-' + a,current};
 }

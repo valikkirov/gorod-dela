@@ -1,5 +1,6 @@
 // Английский перевод: ключ — русский текст из кода (src/sim/i18n.ts). Собран scripts/i18n/build.mjs
 export const EN: Record<string, string> = {
+ "Найдена старая игра без имени владельца. Подтвердите, что это ваша игра и вы хотите перенести её в текущий профиль. Отмена оставит исходную копию без изменений.": "An older game has no recorded owner. Confirm that it belongs to you and you want to move it into this profile. Cancel to leave the original unchanged.",
  "Сохранение на устройстве…": "Saving on this device…",
  "На устройстве есть сохранение.": "Local save available.",
  "На устройстве пока нет сохранения.": "No local save yet.",

@@ -23,9 +23,9 @@ export function validHead(value: Head) {
 export class YaLedger {
   private constructor(private db: IDBDatabase, private key: string) {}
 
-  static open(key: string): Promise<YaLedger> {
+  static open(key: string, database = 'gorod-dela-yandex'): Promise<YaLedger> {
     return new Promise((resolve, reject) => {
-      const request = indexedDB.open('gorod-dela-yandex', 1);
+      const request = indexedDB.open(database, 1);
       request.onupgradeneeded = () => request.result.createObjectStore('cities');
       request.onerror = () => reject(request.error);
       request.onblocked = () => reject(Error('Blocked database upgrade'));

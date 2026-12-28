@@ -1361,7 +1361,8 @@ export class Hud {
         return;
       case 'account-logout':
         logout();
-        break;
+        location.reload();
+        return;
     }
     this.render(true);
   }

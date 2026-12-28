@@ -3,7 +3,7 @@ import './game/lang';
 import { openClient } from './game/clientSlot';
 
 import { prepareYandexSdk } from './game/yandexSdk';
-import { saveSlot } from './game/saveSlot';
+import { saveSlot, showReload } from './game/saveSlot';
 import { holidayDayOf, isHolidayDate } from './sim/holiday';
 import { isWinter, useEnglishSigns, useWinter } from './game/atlas';
 import { seasonOf } from './sim/calendar';
@@ -38,7 +38,7 @@ import { initSoundPanel } from './game/soundPanel';
 import logoRu from './game/art/logo-ru.webp';
 import logoEn from './game/art/logo-en.webp';
 import { getLang } from './sim/i18n';
-import { gameReady, initPlatform, takeCloudSave, newVkRunId, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying, yandexSync } from './game/platform';
+import { gameReady, initPlatform, identifyOwner, takeCloudSave, newVkRunId, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying, yandexSync } from './game/platform';
 import { IS_VK_QA } from './game/vkQa';
 
 // Маркер изолированной тестовой VK-сборки: её нельзя путать с действующей игрой.
@@ -75,14 +75,26 @@ const saveKey = params.has('seed') && (scoped || PLATFORM === 'yandex')
 async function startSession(): Promise<City | null> {
   const load = () => params.has('seed') ? null : loadGame(saveKey);
   if (scoped) {
-    const slot = openClient(saveKey);
+    let owner;
+    try {
+      owner = await Promise.race([identifyOwner(),new Promise<never>((_,reject) =>
+        setTimeout(() => reject(Error('Identity timeout')),12000))]);
+    } catch {
+      showReload();
+      return new Promise<never>(() => {});
+    }
+    const slot = openClient(saveKey + ':' + owner.id,saveKey);
+    slot.bindAccount(owner.current);
+    if (PLATFORM === 'web') window.addEventListener('storage', () => {
+      if (!owner.current()) { slot.stop(); location.reload(); }
+    });
     let city: City | null = null;
     const ok = await slot.run(async () => {
       if (!challenge && !params.has('seed')) await initPlatform();
       slot.assertCurrent();
       const incoming = takeCloudSave();
-      if (incoming) slot.commit(incoming);
-      else if (slot.baseline) slot.commit(slot.baseline);
+      if (incoming) await slot.commit(incoming);
+      if (!slot.baseline && !params.has('seed')) await slot.offerLegacy();
       city = load();
       if (!params.has('seed') && slot.baseline && !city) throw Error('Cannot restore city');
       return true;

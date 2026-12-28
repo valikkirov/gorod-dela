@@ -16,7 +16,11 @@ const reasons = {
 };
 type Reason = keyof typeof reasons;
 type Entry = { at: number; stage: VkStage; reason: Reason; code?: number };
-const key = STORAGE_NS + ':diagnostics-v1';
+let key = STORAGE_NS + ':diagnostics-v1';
+export function scopeDiagnostics(owner: string) {
+  key = STORAGE_NS + ':' + owner + ':diagnostics-v1';
+  recent = undefined;
+}
 const limit = 6;
 let recent: Entry[] | undefined;
 

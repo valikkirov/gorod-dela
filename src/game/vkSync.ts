@@ -22,15 +22,19 @@ export function checkSnapshot(snapshot: Snapshot): string {
 }
 
 /** До замены проверяем копию. При ошибке квоты не перезагружаем игру. */
-export function installSnapshot(snapshot: Snapshot, current: string): void {
+export function installSnapshot(snapshot: Snapshot, current: string): void | Promise<void> {
   if (vkStatus() !== 'conflict') throw new Error('Not in conflict');
   checkSnapshot(snapshot);
-  const backup = SAVE_KEY + ':before-vk-load';
+  const backup = (client?.key ?? SAVE_KEY) + ':before-vk-load';
   localStorage.setItem(backup, current);
   if (localStorage.getItem(backup) !== current) throw new Error('Local backup failed');
   if (client) {
-    client.commit(snapshot.json,snapshot.at);
-    client.stop();
+    const slot = client;
+    return Promise.resolve(slot.commit(snapshot.json,snapshot.at)).then(() => {
+      slot.stop();
+      localStorage.removeItem(VK_CONFLICT_KEY);
+      window.dispatchEvent(new Event('gorod-dela:reset'));
+    });
   } else {
     localStorage.setItem(SAVE_KEY, snapshot.json);
     localStorage.setItem(STORAGE_NS + ':savedAt', String(snapshot.at));
@@ -136,7 +140,7 @@ export function vkSyncMenu(city: City, open: () => void) {
             const latest = await readVkConflict();
             if (copy.json !== latest.json || copy.at !== latest.at || copy.day !== latest.day ||
                 original !== JSON.stringify(city.serialize())) return false;
-            installSnapshot(copy, original);
+            await installSnapshot(copy, original);
             return true;
           });
           if (!installed) throw Error('VK copy changed');
@@ -154,8 +158,8 @@ export function vkSyncMenu(city: City, open: () => void) {
         const day = city.main.today;
         const time = formatClock(city.main.time) + ' · ' + snapshotCash(city.main.cash);
         const save = vkRetryNote() ? retryVkSnapshot : uploadVkSnapshot;
-        if (await timed(client!.run(() => {
-          client!.commit(json);
+        if (await timed(client!.run(async () => {
+          await client!.commit(json);
           return save(json,day);
         }))) {
           message = 'Запись проверена · день ' + day + ', ' + time;
