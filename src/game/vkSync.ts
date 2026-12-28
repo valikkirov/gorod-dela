@@ -56,7 +56,7 @@ async function timed<T>(task: Promise<T>): Promise<T> {
 }
 
 // VK использует русский интерфейс независимо от языка браузера (game/lang.ts).
-export function vkSyncMenu(city: City, open: () => void, suspendMap?: () => (() => void) | undefined) {
+export function vkSyncMenu(city: City, open: () => void) {
   let busy = false;
   let message = '';
   let preview: Snapshot | undefined;
@@ -122,7 +122,6 @@ export function vkSyncMenu(city: City, open: () => void, suspendMap?: () => (() 
     if (busy) return;
     const conflict = vkStatus() === 'conflict';
     if (!vkRetryNote() && !conflict && Date.now() < nextSave) return;
-    const resumeMap = suspendMap?.();
     let endRequest: (() => void) | undefined;
     busy = true;
     message = conflict ? 'Проверяем копию…' : 'Сохраняем и проверяем запись…';
@@ -182,7 +181,6 @@ export function vkSyncMenu(city: City, open: () => void, suspendMap?: () => (() 
       message = conflict ? 'Копию загрузить не удалось. Игра остаётся на этом устройстве.' : 'Запись не подтверждена. Проверь связь и статус облака.';
     } finally {
       endRequest?.();
-      resumeMap?.();
       busy = false;
       refresh();
     }

@@ -394,28 +394,43 @@ const coachCtx = {
     syncPlaying();
   },
 };
-// A VK sync can require many sequential Bridge round trips. Avoid
-// redrawing the paused map behind the modal while waiting for them.
-let resumeSyncMap: (() => void) | undefined;
-function suspendSyncMap() {
-  if (hud.speed !== 0 || game.isPaused || !game.loop.running) return;
-  game.pause();
-  const resume = () => {
-    if (resumeSyncMap !== resume) return;
-    resumeSyncMap = undefined;
+// Keep DOM controls and SDK callbacks live without continually repainting
+// the paused city. Wait for both scenes to finish loading and draw once.
+function pauseMenuMap() {
+  if (PLATFORM !== 'vk' && PLATFORM !== 'yandex') return;
+  let held = false;
+  const freeze = () => {
+    if (!scene.sys.isActive() || !sky.sys.isActive()) return;
+    game.events.off(Phaser.Core.Events.POST_RENDER, freeze);
+    if (game.isPaused || hud.speed !== 0) return;
+    game.pause();
+    held = true;
+  };
+  const redraw = () => {
+    if (!held) return;
+    held = false;
+    game.events.on(Phaser.Core.Events.POST_RENDER, freeze);
     game.resume();
   };
-  resumeSyncMap = resume;
-  return resume;
+  game.events.on(Phaser.Core.Events.POST_RENDER, freeze);
+  window.addEventListener('resize', redraw);
+  window.addEventListener(LANGUAGE_CHANGE, redraw);
+  return () => {
+    game.events.off(Phaser.Core.Events.POST_RENDER, freeze);
+    window.removeEventListener('resize', redraw);
+    window.removeEventListener(LANGUAGE_CHANGE, redraw);
+    if (held) game.resume();
+  };
 }
 initMenu(
   {
-    sync: !challenge && !params.has('seed') ? PLATFORM === 'vk' ? vkSyncMenu(city, openMenu, suspendSyncMap) : PLATFORM === 'yandex' ? yandexSyncMenu(city, openMenu) : undefined : undefined,
+    sync: !challenge && !params.has('seed') ? PLATFORM === 'vk' ? vkSyncMenu(city, openMenu) : PLATFORM === 'yandex' ? yandexSyncMenu(city, openMenu) : undefined : undefined,
     started: () => city.main.cafe.opened || city.main.today > 1,
     pause: () => {
       const was = hud.speed;
       hud.setSpeed(0);
-      return () => { resumeSyncMap?.(); hud.setSpeed(was); };
+      const release = pauseMenuMap();
+      return () => { release?.(); hud.setSpeed(was); };
     },
     replayTutorial: () => {
       resetCoach();
