@@ -57,7 +57,7 @@ declare global {
 /** Общий вид облака площадки: прочитать и записать сохранение */
 interface Cloud {
   read(): Promise<{ count?: number; save?: unknown; savedAt?: unknown; day?: unknown }>;
-  write(save: string | null, savedAt: number, urgent: boolean, day?: number, reviewed?: string): void;
+  write(save: string | null, savedAt: number, urgent: boolean, day?: number, reviewed?: {save:string; day:number; at:number; json:string}): void;
 }
 
 let ya: YaSdk | null = null;
@@ -137,6 +137,15 @@ let vkEvery = IS_VK_QA ? vkInterval(0) : 300_000;
 const budget = new VkWriteBudget();
 let knownSave: string | null = null;
 let verifiedJson: string | null = null;
+let requestedJson: string | undefined;
+
+// Do not present an older autosave receipt as confirmation of a queued
+// manual snapshot while the latter is waiting for its local transaction.
+export function requestVkConfirmation(json: string) {
+  requestedJson = json;
+  if (vkCloudReadState === 'synced') updateVkCloudStatus('ready');
+  return () => { if (requestedJson === json) requestedJson = undefined; };
+}
 let verified: (VkProgress & { at: number }) | null = null;
 export const lastVkSync = () => verified;
 let queuedJson: string | null = null;
@@ -174,6 +183,7 @@ export function vkRetryNote(): string {
 }
 
 function updateVkCloudStatus(status: VkCloudReadState): void {
+  if (status === 'synced' && requestedJson !== undefined && verifiedJson !== requestedJson) status = 'ready';
   if (status !== 'failed') retryStage = undefined;
   vkCloudReadState = status;
   if (status === 'conflict') {
@@ -263,7 +273,14 @@ async function initVk(): Promise<void> {
         if (vkResetExpired || !canWriteVkCloud(vkCloudReadState)) return;
         const previous = typeof current.save === 'string' ? current.save : null;
         const remoteCount = current.count ?? 0;
-        if (previous !== knownSave || Number(current.savedAt ?? 0) !== knownVkAt) {
+        if (reviewed) {
+          if (previous !== reviewed.save || Number(current.savedAt) !== reviewed.at || Number(current.day) !== reviewed.day) {
+            updateVkCloudStatus('conflict');
+            return;
+          }
+          knownSave = previous;
+          knownVkAt = reviewed.at;
+        } else if (previous !== knownSave || Number(current.savedAt ?? 0) !== knownVkAt) {
           updateVkCloudStatus('conflict');
           return;
         }
@@ -277,10 +294,17 @@ async function initVk(): Promise<void> {
         if (previous && progress) {
           const prior = vkProgress(decompressFromBase64(previous), Number(current.day));
           // Исключение действует только для одной записи после сравнения именно этой копии.
-          const differentRun = prior.runId !== progress.runId && reviewed !== previous;
+          const differentRun = prior.runId !== progress.runId && reviewed?.save !== previous;
           if (differentRun || progress.time < prior.time || prior.seed !== progress.seed) {
             updateVkCloudStatus('conflict');
             return;
+          }
+          // The queue owns the fresh comparison. Persist both local copies only
+          // after the exact reviewed generation has been verified under lock.
+          if (reviewed && json) {
+            backupVk((client?.key ?? SAVE_KEY) + ':before-vk-upload', reviewed.json);
+            if (client) await client.commit(json);
+            else backupVk(SAVE_KEY, json);
           }
           if (save === previous) {
             verifiedJson = json;
@@ -624,21 +648,15 @@ export async function readVkConflict() {
 
 /** Явный выбор локальной версии после сравнения. Старший облачный город не замещаем. */
 export async function keepVkLocal(expected: Awaited<ReturnType<typeof readVkConflict>>, json: string) {
-  if (!cloud || vkResetPending) return false;
-  const current = await readVkConflict();
-  if (current.at !== expected.at || current.day !== expected.day || current.json !== expected.json) return false;
+  if (!cloud || vkResetPending || vkStatus() !== 'conflict') return false;
   const local = vkProgress(json);
-  const remote = vkProgress(current.json, current.day);
+  const remote = vkProgress(expected.json, expected.day);
   if (local.seed !== remote.seed || local.time < remote.time) return false;
-  backupVk((client?.key ?? SAVE_KEY) + ':before-vk-upload', current.json);
-  if (client) await client.commit(json);
-  else backupVk(SAVE_KEY, json);
-  knownSave = compressToBase64(current.json);
-  knownVkAt = current.at;
+  const reviewed = {...expected,save:compressToBase64(expected.json)};
   updateVkCloudStatus('ready');
-  // Снимок и разрешение на его замену идут в очередь вместе. Обычный автосейв
-  // никогда не получает это разрешение. Перед записью очередь повторно читает облако.
-  cloud.write(compressToBase64(json), Date.now(), true, local.day, knownSave);
+  // Queue preflight compares all fields. Backup, pre-overwrite recheck and
+  // readback stay in the same critical section, including every owner guard.
+  cloud.write(compressToBase64(json), Date.now(), true, local.day, reviewed);
   await vkWriteQueue;
   const ok = vkStatus() === 'synced' && verifiedJson === json;
   if (ok) localStorage.removeItem(VK_CONFLICT_KEY);

@@ -3,7 +3,7 @@ import { formatMoney } from '../sim/economy';
 import { City } from '../sim/city';
 import { dayNumber, formatClock } from '../sim/clock';
 import { vkProgress } from './vkProgress';
-import { retryVkSnapshot, vkRetryNote, VkResetAwaitingSave, keepVkLocal, lastVkSync, vkDelayed, VK_CONFLICT_KEY, readVkConflict, uploadVkSnapshot, vkStatus } from './platform';
+import { requestVkConfirmation, retryVkSnapshot, vkRetryNote, VkResetAwaitingSave, keepVkLocal, lastVkSync, vkDelayed, VK_CONFLICT_KEY, readVkConflict, uploadVkSnapshot, vkStatus } from './platform';
 import { appendVkDiagnostics, recordVkFailure } from './vkDiagnostics';
 import { IS_VK_QA, SAVE_KEY, STORAGE_NS } from './vkQa';
 import { canWriteVkCloud } from './vkCloudSafety';
@@ -56,7 +56,7 @@ async function timed<T>(task: Promise<T>): Promise<T> {
 }
 
 // VK использует русский интерфейс независимо от языка браузера (game/lang.ts).
-export function vkSyncMenu(city: City, open: () => void) {
+export function vkSyncMenu(city: City, open: () => void, suspendMap?: () => (() => void) | undefined) {
   let busy = false;
   let message = '';
   let preview: Snapshot | undefined;
@@ -122,20 +122,24 @@ export function vkSyncMenu(city: City, open: () => void) {
     if (busy) return;
     const conflict = vkStatus() === 'conflict';
     if (!vkRetryNote() && !conflict && Date.now() < nextSave) return;
+    const resumeMap = suspendMap?.();
+    let endRequest: (() => void) | undefined;
     busy = true;
     message = conflict ? 'Проверяем копию…' : 'Сохраняем и проверяем запись…';
     refresh();
     try {
       if (conflict) {
+        if (keepLocal) {
+          const expected = preview;
+          if (!expected || original !== JSON.stringify(city.serialize())) throw Error('Local city changed');
+          const ok = await timed(client!.run(() => keepVkLocal(expected, original)));
+          preview = undefined;
+          message = ok ? 'Запись проверена.' : 'Облако изменилось. Сравни копии ещё раз.';
+          return;
+        }
         const copy = await timed(readVkConflict());
         const time = checkSnapshot(copy);
         if (preview && original === JSON.stringify(city.serialize()) && preview.at === copy.at && preview.day === copy.day && preview.json === copy.json) {
-          if (keepLocal) {
-            const ok = await timed(client!.run(() => keepVkLocal(copy, original)));
-            preview = undefined;
-            message = ok ? 'Запись проверена.' : 'Облако изменилось. Сравни копии ещё раз.';
-            return;
-          }
           const installed = await client!.run(async () => {
             const latest = await readVkConflict();
             if (copy.json !== latest.json || copy.at !== latest.at || copy.day !== latest.day ||
@@ -158,6 +162,7 @@ export function vkSyncMenu(city: City, open: () => void) {
         const day = city.main.today;
         const time = formatClock(city.main.time) + ' · ' + snapshotCash(city.main.cash);
         const save = vkRetryNote() ? retryVkSnapshot : uploadVkSnapshot;
+        endRequest = requestVkConfirmation(json);
         if (await timed(client!.run(async () => {
           await client!.commit(json);
           return save(json,day);
@@ -176,6 +181,8 @@ export function vkSyncMenu(city: City, open: () => void) {
       if (IS_VK_QA) recordVkFailure(conflict ? 'compare' : 'manual', error);
       message = conflict ? 'Копию загрузить не удалось. Игра остаётся на этом устройстве.' : 'Запись не подтверждена. Проверь связь и статус облака.';
     } finally {
+      endRequest?.();
+      resumeMap?.();
       busy = false;
       refresh();
     }

@@ -394,14 +394,28 @@ const coachCtx = {
     syncPlaying();
   },
 };
+// A VK sync can require many sequential Bridge round trips. Avoid
+// redrawing the paused map behind the modal while waiting for them.
+let resumeSyncMap: (() => void) | undefined;
+function suspendSyncMap() {
+  if (hud.speed !== 0 || game.isPaused || !game.loop.running) return;
+  game.pause();
+  const resume = () => {
+    if (resumeSyncMap !== resume) return;
+    resumeSyncMap = undefined;
+    game.resume();
+  };
+  resumeSyncMap = resume;
+  return resume;
+}
 initMenu(
   {
-    sync: !challenge && !params.has('seed') ? PLATFORM === 'vk' ? vkSyncMenu(city, openMenu) : PLATFORM === 'yandex' ? yandexSyncMenu(city, openMenu) : undefined : undefined,
+    sync: !challenge && !params.has('seed') ? PLATFORM === 'vk' ? vkSyncMenu(city, openMenu, suspendSyncMap) : PLATFORM === 'yandex' ? yandexSyncMenu(city, openMenu) : undefined : undefined,
     started: () => city.main.cafe.opened || city.main.today > 1,
     pause: () => {
       const was = hud.speed;
       hud.setSpeed(0);
-      return () => hud.setSpeed(was);
+      return () => { resumeSyncMap?.(); hud.setSpeed(was); };
     },
     replayTutorial: () => {
       resetCoach();

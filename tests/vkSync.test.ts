@@ -141,6 +141,20 @@ describe('VK-06 · перенос между устройствами', () => {
     expect(local.get(key + ':before-vk-upload')).toBe(alternative);
     expect(local.has(p.VK_CONFLICT_KEY)).toBe(false);
   });
+  it('008 does not reuse a receipt from a different autosave while a manual snapshot waits',async () => {
+    const p = await import('../src/game/platform');
+    await p.initPlatform();
+    expect(await p.uploadVkSnapshot(pc,19)).toBe(true);
+    const next = build(517,340000);
+    const end = p.requestVkConfirmation(next);
+    expect(p.vkStatus()).toBe('ready');
+    await p.savedLocally(pc,true,19,true);
+    expect(p.vkStatus()).toBe('ready');
+    expect(await p.uploadVkSnapshot(next,19)).toBe(true);
+    expect(p.vkStatus()).toBe('synced');
+    expect(p.lastVkSync()?.cash).toBe(340000);
+    end();
+  });
   it('пауза и уход в фон не дублируют отправку, подтверждение привязано к снимку', async () => {
     const p = await import('../src/game/platform');
     await p.initPlatform();
