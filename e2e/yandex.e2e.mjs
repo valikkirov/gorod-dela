@@ -15,6 +15,7 @@ async function device(context, state, locale = 'ru', seeded = false) {
       features: { LoadingAPI: { ready() {} }, GameplayAPI: { start() {}, stop() {} } },
       on() {},
       getPlayer: async () => ({
+        getUniqueID: () => "test", isAuthorized: () => true,
         getData: () => window.mockYaRead(),
         setData: (data, flush) => window.mockYaWrite(data, flush),
       }),
@@ -73,7 +74,7 @@ test('synthetic phone and desktop: price, time and confirmed cloud transfer', as
     await Promise.all([phone.waitForEvent('framenavigated', f => f === phone.mainFrame()), dialog.locator('[data-ya=confirm]').click()]);
     await expect(phone.locator('[data-menu=play]')).toBeVisible();
     expect((await snapshot(phone))[2]).toBe(140);
-    expect(await phone.evaluate(() => localStorage.getItem('gorod-dela:save:ya-before-load'))).toContain('"price":130');
+    expect(await phone.evaluate(() => localStorage.getItem('gorod-dela:save:ya-owner:user:test:ya-before-load'))).toContain('"price":130');
     expect(await phone.pageErrors()).toEqual([]);
     expect(await pc.pageErrors()).toEqual([]);
   } finally { await desktop.close(); await mobile.close(); }
@@ -181,7 +182,7 @@ test('stale SDK snapshot cannot roll back confirmed price on reload', async ({ c
   await action('upload');
   await action('confirm');
   await expect(panel).toContainText('Копия подтверждена SDK');
-  expect(await next.evaluate(() => JSON.parse(localStorage.getItem('gorod-dela:save:ya-before-upload')))).toEqual(displaced);
+  expect(await next.evaluate(() => JSON.parse(localStorage.getItem('gorod-dela:save:ya-owner:user:test:ya-before-upload')))).toEqual(displaced);
   expect(cloudGame(cloud).cafe.menu.find(item => item.id === 'americano').price).toBe(150);
 });
 
@@ -198,7 +199,7 @@ for (const fault of ['both', 'quota', 'cloud-recovery']) test('005 protects dama
   const expected = {...state};
   await context.addInitScript(fault => {
     if (!sessionStorage.getItem('prepared')) {
-      localStorage.setItem('gorod-dela:save','corrupt-local');
+      localStorage.setItem('gorod-dela:save:ya-owner:user:test','corrupt-local');
       sessionStorage.setItem('prepared','1');
     }
     if (fault === 'quota') {
@@ -216,7 +217,7 @@ for (const fault of ['both', 'quota', 'cloud-recovery']) test('005 protects dama
   await context.addInitScript(lang => {
     window.YaGames = {init:async()=>({
       environment:{i18n:{lang}}, features:{LoadingAPI:{ready(){}},GameplayAPI:{start(){},stop(){}}}, on(){},
-      getPlayer:async()=>({getData:()=>window.readRecovery(),setData:data=>window.writeRecovery(data)}),
+      getPlayer:async()=>({getUniqueID:()=>"test",isAuthorized:()=>true,getData:()=>window.readRecovery(),setData:data=>window.writeRecovery(data)}),
     })};
   },fault === 'quota' ? 'en' : 'ru');
   const page = await context.newPage();
@@ -224,7 +225,7 @@ for (const fault of ['both', 'quota', 'cloud-recovery']) test('005 protects dama
   const accept = page.locator('[data-recover]');
   await expect(accept).toBeVisible();
   await testInfo.attach('recovery-'+fault,{body:await page.screenshot(),contentType:'image/png'});
-  const local = () => page.evaluate(()=>localStorage.getItem('gorod-dela:save'));
+  const local = () => page.evaluate(()=>localStorage.getItem('gorod-dela:save:ya-owner:user:test'));
   if (fault === 'both') {
     await page.waitForTimeout(6200);
     await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
@@ -241,7 +242,7 @@ for (const fault of ['both', 'quota', 'cloud-recovery']) test('005 protects dama
     expect(await local()).toBe('corrupt-local');
   } else {
     await expect(page.locator('[data-menu=play]')).toBeVisible();
-    expect(await page.evaluate(()=>localStorage.getItem('gorod-dela:save:ya-damaged:1'))).toBe('corrupt-local');
+    expect(await page.evaluate(()=>localStorage.getItem('gorod-dela:save:ya-owner:user:test:ya-damaged:1'))).toBe('corrupt-local');
     expect(JSON.parse(await local()).city).toBe(1);
     if (fault === 'cloud-recovery') expect((await snapshot(page))[2]).toBe(150);
   }
@@ -309,7 +310,7 @@ test('005 existing RU reports and district paper switch to EN with custom venue 
   await expect(paper).toContainText('Лёша впервые зашёл');
 });
 
-const slotKey = 'gorod-dela:save';
+const slotKey = 'gorod-dela:save:ya-owner:user:test';
 let fixture170;
 async function prepareTabs(browser, context, mode) {
   if (!fixture170) {
@@ -341,6 +342,7 @@ async function prepareTabs(browser, context, mode) {
       features: { LoadingAPI: { ready() {} }, GameplayAPI: { start() {}, stop() {} } },
       on() {},
       getPlayer: async () => ({
+        getUniqueID: () => "test", isAuthorized: () => true,
         getData: async () => {
           if (mode === 'offline') throw Error('offline');
           return window.readSlot();
@@ -626,5 +628,146 @@ test('008 exhausted SDK budget survives restart',async ({browser,context})=>{
   await attempt(p,200);
   await expect.poll(async()=>priceOf(JSON.parse((await checkpoint(p)).raw).main)).toBe(200);
   expect(reads()).toBe(calls);
+  expect(writes).toEqual([]);
+});
+
+// 010: a single browser profile and independent, synthetic SDK accounts.
+const legacyKey = 'gorod-dela:save';
+async function profiles(context, legacy = null) {
+  const writes = [];
+  const clouds = new Map();
+  await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  await context.exposeFunction('profileRead', id => ({ ...clouds.get(id) }));
+  await context.exposeFunction('profileWrite', (id,data,flush) => {
+    if (flush !== true) throw Error('Missing confirmation');
+    writes.push(id);
+    clouds.set(id,{...data});
+  });
+  await context.addInitScript(({key,legacy,origin}) => {
+    if (location.origin !== origin) return;
+    if (!localStorage.identity) {
+      localStorage.identity = 'A';
+      if (legacy) localStorage.setItem(key,legacy);
+    }
+    window.YaGames = {init:async()=>({
+      features:{LoadingAPI:{ready(){}},GameplayAPI:{start(){},stop(){}}},on(){},
+      getPlayer:async()=>{
+        const id = localStorage.identity;
+        const signed = localStorage.guest !== '1';
+        const current = () => (localStorage.guest === '1' ? 'guest-' : '') + localStorage.identity;
+        return {
+          getUniqueID:()=>id, isAuthorized:()=>signed,
+          getData:async()=>{
+            const data = await window.profileRead(current());
+            if (window.swapDuringRead) localStorage.identity = 'B';
+            return data;
+          },
+          setData:(data,flush)=>window.profileWrite(current(),data,flush),
+        };
+      },
+    })};
+  },{key:legacyKey,legacy,origin});
+  const page = await context.newPage();
+  await page.goto(origin+'/?season=off&lang=ru');
+  const ready = () => page.locator('[data-menu=play]').waitFor();
+  const change = async (id,guest=false) => {
+    await page.evaluate(([id,guest])=>{
+      localStorage.identity=id;
+      localStorage.guest=guest?'1':'0';
+    },[id,guest]);
+    await page.reload();
+    await ready();
+  };
+  return {page,writes,clouds,change,ready};
+}
+
+test('010 RC-YA-01 empty B, populated B, guest with same ID and return to A',async({context})=>{
+  const {page,writes,clouds,change,ready} = await profiles(context);
+  await ready();
+  const edit = async price=>{
+    await page.evaluate(price=>{
+      if (!sim.cafe.opened) sim.openCafe('kiosk');
+      sim.setPrice('americano',price);
+    },price);
+    await save(page);
+  };
+  await edit(220);
+  expect(priceOf(cloudGame(clouds.get('A')))).toBe(220);
+  await change('B');
+  expect(await page.evaluate(()=>sim.cafe.opened)).toBeFalsy();
+  expect(writes).not.toContain('B');
+  await edit(130);
+  await change('A',true);
+  expect(await page.evaluate(()=>sim.cafe.opened)).toBeFalsy();
+  await edit(180);
+  await change('A');
+  expect((await snapshot(page))[2]).toBe(220);
+  await change('B');
+  expect((await snapshot(page))[2]).toBe(130);
+  expect(priceOf(cloudGame(clouds.get('guest-A')))).toBe(180);
+});
+
+test('010 owner changes during cloud preflight, old queue cannot send',async({context})=>{
+  const {page,writes,ready} = await profiles(context);
+  await ready();
+  await page.evaluate(()=>{
+    sim.openCafe('kiosk');
+    sim.setPrice('americano',220);
+    window.swapDuringRead=true;
+    dispatchEvent(new Event('pagehide'));
+  });
+  await page.locator('[data-save-blocked]').waitFor();
+  await page.evaluate(()=>dispatchEvent(new Event('pagehide')));
+  await page.reload();
+  await ready();
+  expect(await page.evaluate(()=>sim.cafe.opened)).toBeFalsy();
+  expect(writes).toEqual([]);
+});
+
+test('010 no identity cannot read a local city or start cloud writes',async({context})=>{
+  const {page,writes,ready} = await profiles(context);
+  await ready();
+  await page.evaluate(()=>{localStorage.identity=' ';});
+  await page.reload();
+  await page.locator('[data-save-blocked]').waitFor();
+  expect(await page.evaluate(()=>!!window.sim)).toBe(false);
+  expect(writes).toEqual([]);
+});
+
+test('010 unsigned legacy city stays private and intact, verified cloud restores separately',async({browser,context})=>{
+  const source = await browser.newContext();
+  let raw;
+  try {
+    const p = await device(source,{},'ru',true);
+    raw = await p.evaluate(()=>{
+      sim.openCafe('kiosk'); sim.setPrice('americano',190);
+      return JSON.stringify(city.serialize());
+    });
+  } finally { await source.close(); }
+  const {page,writes,clouds,change,ready} = await profiles(context,raw);
+  await page.locator('[data-legacy-owner]').waitFor();
+  expect(await page.evaluate(()=>!!window.sim)).toBe(false);
+  expect(writes).toEqual([]);
+  await page.locator('[data-separate-game]').click();
+  await ready();
+  expect(await page.evaluate(()=>sim.cafe.opened)).toBeFalsy();
+  clouds.set('B',{save:lz.compressToBase64(raw),savedAt:123});
+  await change('B');
+  expect((await snapshot(page))[2]).toBe(190);
+  expect(await page.evaluate(k=>localStorage.getItem(k),legacyKey)).toBe(raw);
+  expect(await page.evaluate(k=>localStorage.getItem(k+':ya-owner:user:B'),legacyKey)).toBe(raw);
+});
+
+test('010 backup list requires a current owner even without a visibility event',async({context})=>{
+  const {page,writes,ready} = await profiles(context);
+  await ready();
+  await page.evaluate(k=>{
+    sim.openCafe('kiosk');
+    localStorage.setItem(k+':ya-owner:user:A:ya-before-reset', JSON.stringify(city.serialize()));
+    localStorage.identity='B';
+    document.querySelector('[data-backups]').click();
+  },legacyKey);
+  await page.locator('[data-save-blocked]').waitFor();
+  await expect(page.locator('[data-backup]')).toHaveCount(0);
   expect(writes).toEqual([]);
 });

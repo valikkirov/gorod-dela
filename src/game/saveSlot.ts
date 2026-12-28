@@ -22,6 +22,9 @@ export class SaveSlot {
     this.dateKey = key + ':ya-local-date';
   }
 
+  private verifyOwner?: () => Promise<unknown>;
+  bindOwner(check: () => Promise<unknown>) { this.verifyOwner = check; }
+
   get baseline() { return this.expected?.raw; }
   get active() { return this.held && !this.stopped; }
   stop() {
@@ -80,6 +83,8 @@ export class SaveSlot {
     if (this.stopped) return false;
     try {
       return await this.lock('gorod-dela:exclusive:' + this.key, async () => {
+        if (this.stopped) return false;
+        if (this.verifyOwner) await this.verifyOwner();
         if (this.stopped) return false;
         this.held = true;
         try {

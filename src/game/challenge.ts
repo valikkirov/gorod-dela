@@ -9,7 +9,7 @@ import { FEEDBACK_URL } from './feedback';
 import { goal } from './metrika';
 
 import { L, tr } from '../sim/i18n';
-import { SAVE_KEY, SAVE_NS } from './vkQa';
+import { SAVE_KEY, SAVE_NS, LEGACY_KEY } from './vkQa';
 export interface Challenge {
   id: number;
   seed: number;
@@ -22,12 +22,12 @@ export const CHALLENGE: Challenge = { id: 2, seed: 20261015, days: 14, get title
 
 /** Превью веток лежат в папке preview/ того же сайта: их игры хранятся отдельно и не трогают настоящую */
 // Основной ключ, метки времени и облако обязаны использовать один namespace.
-const RESULT_KEY = `${SAVE_NS}:challenge-${CHALLENGE.id}-result`;
+const resultKey = () => `${SAVE_NS}:challenge-${CHALLENGE.id}-result` + SAVE_KEY.slice(LEGACY_KEY.length);
 
 export const isChallenge = (): boolean => new URLSearchParams(location.search).has('challenge');
 export const challengeUrl = (): string => `${location.pathname}?challenge`;
 export const saveKeyFor = (challenge: boolean): string =>
-  challenge ? `${SAVE_NS}:challenge-${CHALLENGE.id}` : SAVE_KEY;
+  challenge ? `${SAVE_NS}:challenge-${CHALLENGE.id}` + SAVE_KEY.slice(LEGACY_KEY.length) : SAVE_KEY;
 
 export interface ChallengeResult {
   cash: number;
@@ -39,7 +39,7 @@ export interface ChallengeResult {
 
 export function savedResult(): ChallengeResult | null {
   try {
-    const raw = localStorage.getItem(RESULT_KEY);
+    const raw = localStorage.getItem(resultKey());
     return raw ? (JSON.parse(raw) as ChallengeResult) : null;
   } catch {
     return null;
@@ -73,8 +73,8 @@ interface SpeedControl {
 /** Карточка итога: показывается один раз, потом можно играть дальше — результат уже не меняется */
 export function showChallengeResult(r: ChallengeResult, hud: SpeedControl): void {
   try {
-    if (!localStorage.getItem(RESULT_KEY)) {
-      localStorage.setItem(RESULT_KEY, JSON.stringify(r));
+    if (!localStorage.getItem(resultKey())) {
+      localStorage.setItem(resultKey(), JSON.stringify(r));
       goal('challenge_done', { cash: r.cash, premises: r.premises, bankrupt: r.bankrupt });
     }
   } catch {

@@ -46,7 +46,11 @@ export function yandexSyncMenu(city: City, open: () => void) {
     copies.dataset.backups = '';
     copies.textContent = L('Резервные копии');
     copies.disabled = busy || slot.writing;
-    copies.onclick = () => openBackups(KEY,() => JSON.stringify(city.serialize()));
+    copies.onclick = () => void slot.run(async () => {
+      if (!document.querySelector('.main-menu') || document.querySelector('dialog[open]')) return false;
+      openBackups(KEY,() => JSON.stringify(city.serialize()));
+      return true;
+    });
     box.replaceChildren(header, note, button, copies);
   };
   type Direction = 'upload' | 'download';

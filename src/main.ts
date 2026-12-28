@@ -1,5 +1,6 @@
 // Язык — первым: от него зависят тексты-константы в остальных модулях
 import './game/lang';
+import { openYandexOwner, identityBlocked, separateLegacy } from './game/yandexOwner';
 import { openClient } from './game/clientSlot';
 
 import { prepareYandexSdk } from './game/yandexSdk';
@@ -38,8 +39,8 @@ import { initSoundPanel } from './game/soundPanel';
 import logoRu from './game/art/logo-ru.webp';
 import logoEn from './game/art/logo-en.webp';
 import { getLang } from './sim/i18n';
-import { gameReady, initPlatform, identifyOwner, takeCloudSave, newVkRunId, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying, yandexSync } from './game/platform';
-import { IS_VK_QA } from './game/vkQa';
+import { bindYandexOwner, gameReady, initPlatform, identifyOwner, takeCloudSave, newVkRunId, IS_PORTAL, onPlatformPause, PLATFORM, setPlaying, yandexSync } from './game/platform';
+import { IS_VK_QA, LEGACY_KEY, scopeYandexKeys } from './game/vkQa';
 
 // Маркер изолированной тестовой VK-сборки: её нельзя путать с действующей игрой.
 if (IS_VK_QA) document.documentElement.classList.add('vk-qa');
@@ -70,6 +71,21 @@ const params = new URLSearchParams(location.search);
 // ?seed=N — новый город с этим seed (без загрузки сохранения); ?challenge — испытание недели
 const challenge = isChallenge();
 const scoped = PLATFORM === 'web' || PLATFORM === 'vk';
+let owner: Awaited<ReturnType<typeof openYandexOwner>> | undefined;
+if (PLATFORM === 'yandex') {
+  try {
+    owner = await openYandexOwner(() => {
+      saveSlot(saveKey).stop();
+      identityBlocked();
+    });
+    scopeYandexKeys(owner.scope);
+    bindYandexOwner(owner);
+  } catch {
+    identityBlocked();
+    (await prepareYandexSdk())?.features.LoadingAPI?.ready();
+    await new Promise<never>(() => {});
+  }
+}
 const saveKey = params.has('seed') && (scoped || PLATFORM === 'yandex')
   ? saveKeyFor(challenge) + (scoped ? ':sandbox' : ':ya-seed') : saveKeyFor(challenge);
 async function startSession(): Promise<City | null> {
@@ -108,10 +124,12 @@ async function startSession(): Promise<City | null> {
   }
   let loaded: City | null = null;
   const slot = saveSlot(saveKey,true);
+  if (owner) slot.bindOwner(owner.check);
   const opened = await slot.open(async () => {
     await slot.watchDraft();
     await slot.recoverClose(raw => !!restoreYandex(raw));
     await initPlatform();
+    await owner?.check();
     if (slot.pendingReset) throw Error('Cannot verify interrupted reset');
     slot.assertCurrent();
     loaded = load();
@@ -126,6 +144,15 @@ async function startSession(): Promise<City | null> {
 }
 const restored = await startSession();
 if (PLATFORM === 'yandex' && !challenge && !params.has('seed') && !restored) {
+  if (owner && saveSlot(saveKey).baseline === null && yandexSync()?.status === 'ready') {
+    try { await separateLegacy(LEGACY_KEY, owner.check, gameReady); }
+    catch {
+      saveSlot(saveKey).stop();
+      showReload();
+      gameReady();
+      await new Promise<never>(() => {});
+    }
+  }
   await awaitRecovery(saveKey, yandexSync(), () => JSON.stringify(new City(new Simulation(1)).serialize()), gameReady);
 }
 const city = restored ??

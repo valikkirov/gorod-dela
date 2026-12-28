@@ -37,6 +37,15 @@ export class YaLedger {
     });
   }
 
+  read(): Promise<Head | undefined> {
+    return new Promise((resolve,reject) => {
+      const tx = this.db.transaction('cities','readonly');
+      const request = tx.objectStore('cities').get(this.key);
+      tx.onabort = () => reject(tx.error ?? Error('Read aborted'));
+      tx.oncomplete = () => resolve(request.result);
+    });
+  }
+
   // Compare and install in the same transaction, even if another document's
   // localStorage cache has not caught up yet. Never await SDK calls inside IDB.
   transact(update: (current?: Head) => Head): Promise<Head> {

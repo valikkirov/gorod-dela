@@ -16,7 +16,12 @@ export const SAVE_NS = saveNamespaceForMode(
   IS_VK_QA,
   typeof location !== 'undefined' ? location.pathname : '/',
 );
-export const SAVE_KEY = `${SAVE_NS}:save`;
+export const LEGACY_KEY = `${SAVE_NS}:save`;
+export let SAVE_KEY = LEGACY_KEY;
+export function scopeYandexKeys(scope: string) {
+  if (SAVE_KEY !== LEGACY_KEY) throw Error('Session already bound');
+  SAVE_KEY = LEGACY_KEY + scope;
+}
 
 /** VK Bridge хранит данные на уровне appId, а не адреса мини-приложения. */
 export function vkCloudKeys(qa: boolean): {

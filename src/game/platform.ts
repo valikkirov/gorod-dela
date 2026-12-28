@@ -1,3 +1,4 @@
+import type { openYandexOwner } from './yandexOwner';
 import { vkBackup } from './vkBackup';
 import { client } from './clientSlot';
 import { WebReplica } from './webReplica';
@@ -26,6 +27,8 @@ export const IS_YANDEX = PLATFORM === 'yandex';
 export const IS_PORTAL = PLATFORM !== 'web';
 
 interface YaPlayer {
+  getUniqueID(): string;
+  isAuthorized(): boolean;
   getData(keys?: string[]): Promise<Record<string, unknown>>;
   setData(data: Record<string, unknown>, flush?: boolean): Promise<void>;
 }
@@ -99,12 +102,16 @@ function stamp(): number {
   }
 }
 
+let owner: Awaited<ReturnType<typeof openYandexOwner>> | undefined;
+export function bindYandexOwner(session: NonNullable<typeof owner>) { owner = session; }
+
 async function initYandex(): Promise<void> {
   ya = await prepareYandexSdk();
   if (!ya) return;
   ya.on('game_api_pause', () => onPause?.());
-  ya.on('game_api_resume', () => onResume?.());
-  const player = await ya.getPlayer();
+  ya.on('game_api_resume', () => { void owner?.check().then(() => onResume?.()).catch(() => {}); });
+  if (!owner) return;
+  const player = owner.player;
   if (new URLSearchParams(location.search).has('seed')) return;
   const slot = saveSlot(SAVE_KEY);
   if (!slot.active) return;

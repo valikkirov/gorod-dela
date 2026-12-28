@@ -4,11 +4,11 @@ import { restoreYandex } from './saveRecovery';
 import { City, type CitySave } from '../sim/city';
 import type { SaveData } from '../sim/simulation';
 import { clearCloud, IS_PORTAL, PLATFORM, savedLocally, takeCloudSave, yandexSync } from './platform';
-import { SAVE_KEY } from './vkQa';
+import { SAVE_KEY as KEY } from './vkQa';
 
 import { L } from '../sim/i18n';
 // Сохранение в браузере игрока. Каждый браузер и устройство — своя игра.
-export const KEY = SAVE_KEY;
+export { KEY };
 // Испытание недели хранится под своим ключом — обычная игра не затирается
 
 export function loadGame(key = KEY): City | null {
