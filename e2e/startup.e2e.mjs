@@ -38,3 +38,35 @@ test.describe('mobile startup', () => {
     await expect(page.locator('.main-menu')).toHaveCount(1);
   });
 });
+
+test.describe('winter map input', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('first pause survives pending winter textures and scene creation', async ({ page, baseURL }) => {
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== baseURL) return route.abort();
+      if (url.pathname.includes('buildings-winter-')) await gate;
+      await route.continue();
+    });
+    const winter = page.waitForRequest(req => req.url().includes('buildings-winter-'));
+    await page.goto('/?seed=42&season=ny&lang=ru');
+    const pause = page.locator('[data-role=pause]');
+    try {
+      await winter;
+      await pause.tap();
+      await expect(pause).toHaveAccessibleName('Продолжить');
+    } finally {
+      release();
+    }
+    const clock = await page.evaluate(() => window.sim.time);
+    await page.waitForFunction(() => window.scene?.textures?.exists('ground-map-klenovaya'));
+    expect(await page.evaluate(() => window.sim.time)).toBe(clock);
+    await expect(pause).toHaveAccessibleName('Продолжить');
+    await pause.tap();
+    await expect(pause).toHaveAccessibleName('Пауза');
+    await page.waitForFunction(t => window.sim.time > t, clock);
+  });
+});

@@ -1577,9 +1577,13 @@ export class StreetScene extends Phaser.Scene {
       this.add.image(0, top, key).setOrigin(0).setScale(1 / S).setDepth(DEPTH.ground);
       return;
     }
-    const canvas = this.textures.createCanvas(key, WORLD.width * S, rows * GRID.size * S);
-    if (!canvas) return;
-    const ctx = canvas.getContext();
+    // Register the finished surface once. createCanvas + refresh uploads
+    // the full blank ground first, blocking input during scene startup.
+    const surface = document.createElement('canvas');
+    surface.width = WORLD.width * S;
+    surface.height = rows * GRID.size * S;
+    const ctx = surface.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
     const cells: Cell[] = [];
     for (let row = 0; row < rows; row++)
       for (let col = 0; col < cols; col++) cells.push({ x: col * GRID.size - GRID.offsetX, y: row * GRID.size, size: GRID.size });
@@ -1587,7 +1591,7 @@ export class StreetScene extends Phaser.Scene {
     const district = this.district;
     paintGround(this, ctx, S, cells, (x, y) => groundTile(x, Math.max(0, y + top), district));
     if (district === 'delovoy') paintPlaza(ctx, S);
-    canvas.refresh();
+    if (!this.textures.addCanvas(key, surface)) return;
     this.add.image(0, top, key).setOrigin(0).setScale(1 / S).setDepth(DEPTH.ground);
   }
 

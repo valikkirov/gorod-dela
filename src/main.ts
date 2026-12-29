@@ -220,7 +220,12 @@ hud.onExpand = () => drawer.open();
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   // Leave time for Bridge callbacks and taps while street textures load.
-  loader: PLATFORM === 'vk' ? { maxParallelDownloads: 6, imageLoadType: 'HTMLImageElement' } : {},
+  loader: scoped ? {
+    // Web loads both sign atlases. Bound concurrent decodes so touch input
+    // can run between batches of large texture uploads.
+    maxParallelDownloads: PLATFORM === 'web' ? 2 : 6,
+    imageLoadType: 'HTMLImageElement',
+  } : {},
   antialiasGL: !scoped || useWebMultisampling(),
   parent: 'game',
   backgroundColor: '#9cc27a',
