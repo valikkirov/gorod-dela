@@ -1,18 +1,48 @@
 import { getLang } from '../sim/i18n';
-import { appendBackups } from './saveRecovery';
+import { appendBackups, restoreYandex } from './saveRecovery';
 import { saveSlot } from './saveSlot';
-import { YaLedger, type Head } from './yaLedger';
+import { YaLedger, type CityRecord } from './yaLedger';
 
 // Neither an old timestamp nor a matching run ID proves ownership.
 // These bytes are only a filter for backups already available to this player.
-function legacyCopies(row: Head | undefined, mirror: string | null) {
-  return new Set([row?.raw, row?.reset?.backup?.raw, mirror].filter((v): v is string => typeof v === 'string'));
+export function closedCity(value: string | null, head: CityRecord): string | undefined {
+  if (!value) return;
+  try {
+    const candidate = JSON.parse(value);
+    const base = candidate?.base;
+    if (!base || base.raw !== head.raw || base.revision !== head.revision || base.date !== head.date) return;
+    if (candidate.draft !== undefined && typeof candidate.draft !== 'boolean') return;
+    if (typeof candidate.raw === 'string' && candidate.raw !== head.raw && restoreYandex(candidate.raw)) {
+      return candidate.raw;
+    }
+  } catch { /* A damaged proposal cannot block the verified city. */ }
+}
+
+async function legacyCopies(ledger: YaLedger, legacy: string) {
+  const row = await ledger.read();
+  const mirror = localStorage.getItem(legacy);
+  const copies = new Set([row?.raw, row?.reset?.backup?.raw, mirror].filter((v): v is string => typeof v === 'string'));
+  if (row?.reset || row?.clearedAt !== undefined) return copies;
+  const head = row ?? { raw: mirror, revision: localStorage.getItem(legacy + ':ya-revision'),
+    date: localStorage.getItem(legacy + ':ya-local-date') };
+
+  // FIX-009 holds a lock named after each live draft. Do not wait behind
+  // a running game. A closed document's records remain read-only here.
+  const prefix = legacy + ':ya-close:';
+  for (const name of Object.keys(localStorage).filter(k => k.startsWith(prefix)).sort()) {
+    await navigator.locks.request(name, { ifAvailable: true }, lock => {
+      if (!lock) return;
+      const raw = closedCity(localStorage.getItem(name), head);
+      if (raw) copies.add(raw);
+    });
+  }
+  return copies;
 }
 
 export async function separateLegacy(legacy: string, key: string, restored: boolean,
   check: () => Promise<unknown>, ready: () => void) {
   const ledger = await YaLedger.open(legacy);
-  const read = async () => legacyCopies(await ledger.read(), localStorage.getItem(legacy));
+  const read = () => legacyCopies(ledger, legacy);
   const copies = await read();
   const slot = saveSlot(key);
   const current = slot.baseline ?? null;
@@ -49,10 +79,10 @@ export async function separateLegacy(legacy: string, key: string, restored: bool
   if (restored) appendBackups(dialog,key,current,undefined,{copies,current:unchanged});
   const matching = dialog.querySelector('[data-backup]');
   message.textContent = en
-    ? 'This device has a save from an earlier version. It may contain progress missing from this profile. '
+    ? 'An earlier version left a save or unfinished changes on this device. This profile may be missing progress. '
       + (matching ? 'A backup in this profile matches it. You can restore that backup or keep your current game.'
         : 'We cannot verify its owner, so the original will stay separate. To check another account, sign in and reload.')
-    : 'На устройстве есть сохранение из прежней версии. В нём может быть прогресс, которого нет в этом профиле. '
+    : 'На устройстве остались данные прежней версии игры. В этом профиле может не хватать последних изменений. '
       + (matching ? 'В этом профиле есть такая же резервная копия. Можно восстановить её или продолжить текущую игру.'
         : 'Владелец не подтверждён, поэтому оригинал останется отдельно. Чтобы проверить другой аккаунт, войдите в него и перезагрузите игру.');
   dialog.oncancel = event => event.preventDefault();

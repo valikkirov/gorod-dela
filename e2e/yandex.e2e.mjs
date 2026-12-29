@@ -850,3 +850,59 @@ test('011 owner change while notice open invalidates restoration',async({browser
   expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(current);
   expect(writes).toEqual([]);
 });
+
+test('012 closed legacy drafts require a matching base, a released lock and a profile backup', async ({browser,context})=>{
+  const seed=await browser.newContext();
+  let current,first,second;
+  try {
+    const source=await device(seed,{},'ru',true);
+    [current,first,second]=await source.evaluate(()=>{
+      sim.openCafe('kiosk');
+      return [170,220,230].map(v=>{sim.setPrice('americano',v);return JSON.stringify(city.serialize());});
+    });
+  } finally {await seed.close();}
+  const holder=await context.newPage();
+  await holder.route('**/blank',r=>r.fulfill({contentType:'text/html',body:'<html></html>'}));
+  await holder.goto(origin+'/blank');
+  const prefix=legacyKey+':ya-close:';
+  const base={raw:current,date:null,revision:null};
+  const entries={
+    live:JSON.stringify({raw:first,base,draft:true}),
+    damaged:'{',
+    stale:JSON.stringify({raw:second,base:{...base,revision:'obsolete'}}),
+  };
+  await holder.evaluate(({entries,prefix})=>new Promise(ok=>{
+    for(const [name,v] of Object.entries(entries))localStorage.setItem(prefix+name,v);
+    navigator.locks.request(prefix+'live',()=>new Promise(release=>{window.release=release;ok();}));
+  }),{entries,prefix});
+  const {page,writes,ready}=await profiles(context,current,{save:lz.compressToBase64(current),savedAt:123});
+  await ready();
+  expect((await snapshot(page))[2]).toBe(170);
+  await holder.evaluate(()=>window.release());
+  await page.reload();
+  const notice=page.locator('[data-legacy-owner]');
+  await notice.waitFor();
+  expect(await page.evaluate(()=>!!window.sim)).toBe(false);
+  await expect(notice).not.toContainText('220');
+  await expect(page.locator('[data-backup]')).toHaveCount(0);
+  await page.locator('[data-separate-game]').click();
+  await ready();
+  const closed=JSON.stringify({raw:second,base,draft:false});
+  await holder.evaluate(({prefix,closed,first,second,key})=>{
+    localStorage.setItem(prefix+'closed',closed);
+    localStorage.setItem(key+':ya-owner:user:A:ya-before-reset',first);
+    localStorage.setItem(key+':ya-owner:user:B:ya-before-reset',second);
+  },{prefix,closed,first,second,key:legacyKey});
+  await page.reload();
+  await notice.waitFor();
+  await expect(page.locator('[data-backup]')).toHaveCount(1);
+  page.once('dialog',d=>d.accept());
+  await Promise.all([page.waitForEvent('framenavigated',f=>f===page.mainFrame()),page.locator('[data-backup]').click()]);
+  await notice.waitFor();
+  expect(await holder.evaluate(k=>localStorage.getItem(k+':ya-owner:user:A'),legacyKey)).toBe(first);
+  expect(await holder.evaluate(k=>localStorage.getItem(k+':ya-owner:user:A:ya-damaged:1'),legacyKey)).toBe(current);
+  for (const [name,v] of Object.entries({...entries,closed})) {
+    expect(await holder.evaluate(k=>localStorage.getItem(k),prefix+name)).toBe(v);
+  }
+  expect(writes).toEqual([]);
+});
