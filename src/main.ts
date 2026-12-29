@@ -219,7 +219,9 @@ const gameEl = document.getElementById('game')!;
 hud.onExpand = () => drawer.open();
 const game = new Phaser.Game({
   type: Phaser.AUTO,
-  antialiasGL: PLATFORM !== 'web' || useWebMultisampling(),
+  // Leave time for Bridge callbacks and taps while street textures load.
+  loader: PLATFORM === 'vk' ? { maxParallelDownloads: 6, imageLoadType: 'HTMLImageElement' } : {},
+  antialiasGL: !scoped || useWebMultisampling(),
   parent: 'game',
   backgroundColor: '#9cc27a',
   scale: {

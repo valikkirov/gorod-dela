@@ -579,8 +579,15 @@ export class StreetScene extends Phaser.Scene {
     }
   }
 
+  // The VK build is Russian-only. Avoid decoding and uploading a second
+  // building atlas while Bridge requests and menu input are pending.
+  private streetAtlases() {
+    return Object.entries(ATLASES).filter(([key]) =>
+      import.meta.env.VITE_PLATFORM !== 'vk' || key !== 'buildings-en');
+  }
+
   preload(): void {
-    for (const [key, atlas] of Object.entries(ATLASES)) this.load.image(key, atlas.url);
+    for (const [key, atlas] of this.streetAtlases()) this.load.image(key, atlas.url);
     // Значки причин над уходящими жителями — из общего набора иконок
     const names = new Set([...Object.values(REASON_ICON), ...Object.values(WANT_ICON)]);
     for (const n of names) {
@@ -591,7 +598,7 @@ export class StreetScene extends Phaser.Scene {
   }
 
   create(): void {
-    for (const [key, atlas] of Object.entries(ATLASES)) {
+    for (const [key, atlas] of this.streetAtlases()) {
       const tex = this.textures.get(key);
       for (const [name, [x, y, w, h]] of Object.entries(atlas.frames)) {
         if (!tex.has(name)) tex.add(name, 0, x * ART_SCALE, y * ART_SCALE, w * ART_SCALE, h * ART_SCALE);

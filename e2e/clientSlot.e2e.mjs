@@ -72,6 +72,61 @@ for (const platform of ['Web','VK']) test.describe(platform + ' writer safety', 
     return {tab, writes};
   }
 
+  if (platform === 'VK') for (const abort of [true,false]) {
+    test('014 price publication at IDB boundary · abort=' + abort, async ({context}) => {
+      const {tab,writes} = await profile(context,'normal');
+      const p = await tab();
+      const observed = await p.evaluate(async ({key,abort}) => {
+        const price = () => JSON.parse(localStorage.getItem(key)).main.cafe.menu.find(i=>i.id==='americano').price;
+        const put = IDBObjectStore.prototype.put;
+        const before = localStorage.getItem(key+':savedAt');
+        const result = new Promise(resolve => {
+          IDBObjectStore.prototype.put = function(value,k) {
+            const req = put.call(this,value,k);
+            if (k === key && value.raw && JSON.parse(value.raw).main.cafe.menu.find(i=>i.id==='americano').price === 200) {
+              const snapshot = { price:price(), oldDate:before === localStorage.getItem(key+':savedAt') };
+              this.transaction.addEventListener(abort?'abort':'complete',()=>resolve(snapshot));
+              if (abort) this.transaction.abort();
+            }
+            return req;
+          };
+        });
+        window.sim.setPrice('americano',200);
+        window.dispatchEvent(new Event('pagehide'));
+        return result;
+      },{key,abort});
+      if (abort) await p.locator('[data-save-blocked]').waitFor();
+      else await p.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).main.cafe.menu.find(i=>i.id==='americano').price===200,key);
+      await p.close();
+      const again = await tab();
+      expect(await again.evaluate(()=>window.sim.cafe.item('americano').price)).toBe(abort?170:200);
+      expect(writes).toEqual([]);
+      expect(observed).toEqual({price:170,oldDate:true});
+    });
+  }
+
+  if (platform === 'VK') test('014 confirmed IDB survives interrupted mirror and retains the old mirror', async ({context}) => {
+    const {tab} = await profile(context,'normal');
+    const page = await tab();
+    const stamp = await page.evaluate(k=>localStorage.getItem(k+':savedAt'),key);
+    await page.evaluate(k => {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(name,value) {
+        if (name === k) throw new DOMException('Mirror unavailable','QuotaExceededError');
+        return set.call(this,name,value);
+      };
+      window.sim.setPrice('americano',200);
+      window.dispatchEvent(new Event('pagehide'));
+    },key);
+    await page.locator('[data-save-blocked]').waitFor();
+    expect(cityPrice(await page.evaluate(k=>localStorage.getItem(k),key))).toBe(170);
+    expect(await page.evaluate(k=>localStorage.getItem(k+':savedAt'),key)).toBe(stamp);
+    await page.close();
+    const next = await tab();
+    expect(await next.evaluate(()=>window.sim.cafe.item('americano').price)).toBe(200);
+    expect(await next.evaluate(([k,old])=>Object.keys(localStorage).some(id=>id.startsWith(k+':displaced:')&&localStorage.getItem(id)===old),[key,initial])).toBe(true);
+  });
+
   test('two tabs, stale pagehide, legacy overwrite, reload', async ({context}) => {
     const {tab,writes} = await profile(context,'normal');
     const a=await tab(), b=await tab();

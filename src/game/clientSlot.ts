@@ -202,16 +202,43 @@ export class ClientSlot {
       return;
     }
     if (this.pending) throw Error('Concurrent commit');
-    let touched = false;
+    // Reserve the mirror's growth without exposing a speculative city. JSON
+    // whitespace keeps the old checkpoint readable even if the tab dies here.
+    const previous = this.record!;
+    const growth = (next.raw?.length ?? 0) - (old.raw?.length ?? 0);
+    const reserved = previous.padEnd(encoded.length + Math.max(0,growth) + 32);
+    let attempted = false;
     return this.pending = this.ledger.transact(current => {
       this.check(current);
-      touched = true;
-      write();
+      attempted = true;
+      this.put(this.head,reserved);
       return this.entry(next);
-    }).then(accept, error => {
+    }).then(() => {
+      // Only IDB complete confirms this revision. A failed mirror must stop
+      // upload and be repaired from IDB on reload, never undo the commit.
+      if (this.stopped || !this.sameAccount() || this.store.getItem(this.head) !== reserved ||
+          this.store.getItem(this.key) !== old.raw) throw Error('Mirror changed during commit');
+      this.put(this.head,encoded);
+      try {
+        this.put(this.stamp,next.at ? String(next.at) : null);
+        this.put(this.day,next.day ? String(next.day) : null);
+        this.put(this.key,next.raw);
+      } catch (error) {
+        // Keep legacy metadata paired with the old payload where possible.
+        if (this.store.getItem(this.key) === old.raw) {
+          this.put(this.stamp,stamp);
+          this.put(this.day,day);
+        }
+        throw error;
+      }
+      accept();
+    }, error => {
+      if (attempted && reserved !== previous && this.store.getItem(this.head) === reserved)
+        this.put(this.head,previous);
+      throw error;
+    }).catch(error => {
       this.stop();
       this.warn();
-      if (touched) rollback();
       throw error;
     }).finally(() => { this.pending = undefined; });
   }
