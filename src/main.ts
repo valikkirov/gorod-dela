@@ -3,6 +3,7 @@ import './game/lang';
 import { openYandexOwner, identityBlocked } from './game/yandexOwner';
 import { separateLegacy } from './game/yandexLegacy';
 import { openClient } from './game/clientSlot';
+import { useWebMultisampling } from './game/webRendering';
 
 import { prepareYandexSdk } from './game/yandexSdk';
 import { saveSlot, showReload } from './game/saveSlot';
@@ -218,6 +219,7 @@ const gameEl = document.getElementById('game')!;
 hud.onExpand = () => drawer.open();
 const game = new Phaser.Game({
   type: Phaser.AUTO,
+  antialiasGL: PLATFORM !== 'web' || useWebMultisampling(),
   parent: 'game',
   backgroundColor: '#9cc27a',
   scale: {
