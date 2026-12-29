@@ -12,7 +12,7 @@ export function initMobileControls(): void {
   const mobile = matchMedia('(max-width: 899px)');
   const menu = document.getElementById('menu-btn')!;
   const speeds = document.getElementById('speeds')!;
-  const row = document.createElement('div');
+  const row = document.getElementById('mobile-actions') ?? document.createElement('div');
   row.id = 'mobile-actions';
   const toggle = document.createElement('button');
   toggle.id = 'map-tools';
@@ -41,8 +41,14 @@ export function initMobileControls(): void {
   };
   const move = () => {
     if (mobile.matches) {
-      row.append(menu, toggle, speeds);
-      bar.append(row, tools);
+      if (menu.parentElement === row) {
+        // Keep an in-flight Web touch attached to the original element.
+        menu.after(toggle);
+      } else {
+        row.append(menu, toggle, speeds);
+        bar.append(row);
+      }
+      bar.append(tools);
     } else {
       tools.prepend(menu);
       bar.insertBefore(speeds, document.getElementById('cash'));

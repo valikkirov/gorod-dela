@@ -13,6 +13,24 @@
       // (бакет Selectel привязан к www), голый домен ведёт на него
       if (location.hostname === 'gorod-dela.ru') location.replace('https://www.gorod-dela.ru' + location.pathname + location.search + location.hash);
       // Web: the menu is visible while the asynchronous game entry is still loading.
+      // Place the mobile touch target before the language button can shift the zoom strip.
+      document.addEventListener('readystatechange', () => {
+        if (document.readyState !== 'interactive' || !matchMedia('(max-width: 899px)').matches) return;
+        const row = document.createElement('div');
+        row.id = 'mobile-actions';
+        const menu = document.getElementById('menu-btn');
+        menu.textContent = menu.title;
+        row.append(menu, document.getElementById('speeds'));
+        document.getElementById('topbar').append(row);
+        document.getElementById('zoom').hidden = true;
+        // Reserve both calendar lines until the first simulation snapshot.
+        const clock = document.getElementById('clock');
+        const day = document.createElement('b');
+        day.textContent = clock.textContent;
+        const detail = document.createElement('small');
+        detail.textContent = '\u00a0';
+        clock.replaceChildren(day, detail);
+      }, { once: true });
       function rememberMenu(event) {
         if (event.target.closest?.('#menu-btn, #menu-top')) document.documentElement.dataset.pendingMenu = '1';
       }
