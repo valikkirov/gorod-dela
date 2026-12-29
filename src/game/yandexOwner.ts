@@ -1,4 +1,3 @@
-import { YaLedger } from './yaLedger';
 import type { YaSdk } from './platform';
 import type { YaPlayerData } from './yandexSave';
 import { prepareYandexSdk } from './yandexSdk';
@@ -80,34 +79,4 @@ export function identityBlocked() {
   dialog.oncancel = event => event.preventDefault();
   document.body.replaceChildren(dialog);
   dialog.showModal();
-}
-
-// A legacy row has no verifiable owner. Only the SDK's own copy can
-// populate a new profile. Never offer previews of other local cities.
-export async function separateLegacy(legacy: string, check: () => Promise<unknown>, ready: () => void) {
-  const ledger = await YaLedger.open(legacy);
-  const row = await ledger.read();
-  if (!row?.raw && !row?.reset && localStorage.getItem(legacy) === null) return;
-  const en = getLang() === 'en';
-  const dialog = document.createElement('dialog');
-  dialog.className = 'save-recovery';
-  dialog.dataset.legacyOwner = '';
-  const message = document.createElement('p');
-  message.textContent = en
-    ? 'An older save on this device has no verified owner. It will stay separate. Sign in with the original account and reload to check its cloud, or start a separate game.'
-    : 'У старого города на устройстве не подтверждён владелец. Копия останется отдельно. Войдите в прежний аккаунт и перезагрузите игру для проверки облака или начните отдельную игру.';
-  const reload = document.createElement('button');
-  reload.textContent = en ? 'Reload' : 'Перезагрузить';
-  reload.onclick = () => location.reload();
-  const fresh = document.createElement('button');
-  fresh.textContent = en ? 'Start a separate game' : 'Начать отдельную игру';
-  fresh.dataset.separateGame = '';
-  dialog.append(message,reload,fresh);
-  dialog.oncancel = event => event.preventDefault();
-  document.body.append(dialog);
-  dialog.showModal();
-  ready();
-  await new Promise<void>(resolve => { fresh.onclick = () => resolve(); });
-  await check();
-  dialog.remove();
 }

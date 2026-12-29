@@ -1,6 +1,7 @@
 // Язык — первым: от него зависят тексты-константы в остальных модулях
 import './game/lang';
-import { openYandexOwner, identityBlocked, separateLegacy } from './game/yandexOwner';
+import { openYandexOwner, identityBlocked } from './game/yandexOwner';
+import { separateLegacy } from './game/yandexLegacy';
 import { openClient } from './game/clientSlot';
 
 import { prepareYandexSdk } from './game/yandexSdk';
@@ -143,9 +144,9 @@ async function startSession(): Promise<City | null> {
   return loaded;
 }
 const restored = await startSession();
-if (PLATFORM === 'yandex' && !challenge && !params.has('seed') && !restored) {
-  if (owner && saveSlot(saveKey).baseline === null && yandexSync()?.status === 'ready') {
-    try { await separateLegacy(LEGACY_KEY, owner.check, gameReady); }
+if (PLATFORM === 'yandex' && !challenge && !params.has('seed')) {
+  if (owner) {
+    try { await separateLegacy(LEGACY_KEY, saveKey, !!restored, owner.check, gameReady); }
     catch {
       saveSlot(saveKey).stop();
       showReload();
@@ -153,7 +154,7 @@ if (PLATFORM === 'yandex' && !challenge && !params.has('seed') && !restored) {
       await new Promise<never>(() => {});
     }
   }
-  await awaitRecovery(saveKey, yandexSync(), () => JSON.stringify(new City(new Simulation(1)).serialize()), gameReady);
+  if (!restored) await awaitRecovery(saveKey, yandexSync(), () => JSON.stringify(new City(new Simulation(1)).serialize()), gameReady);
 }
 const city = restored ??
   new City(new Simulation(challenge ? CHALLENGE.seed : Number(params.get('seed') ?? 1)));

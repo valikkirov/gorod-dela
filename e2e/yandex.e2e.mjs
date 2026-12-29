@@ -633,9 +633,10 @@ test('008 exhausted SDK budget survives restart',async ({browser,context})=>{
 
 // 010: a single browser profile and independent, synthetic SDK accounts.
 const legacyKey = 'gorod-dela:save';
-async function profiles(context, legacy = null) {
+async function profiles(context, legacy = null, initialCloud) {
   const writes = [];
   const clouds = new Map();
+  if (initialCloud) clouds.set("A",initialCloud);
   await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   await context.exposeFunction('profileRead', id => ({ ...clouds.get(id) }));
   await context.exposeFunction('profileWrite', (id,data,flush) => {
@@ -769,5 +770,83 @@ test('010 backup list requires a current owner even without a visibility event',
   },legacyKey);
   await page.locator('[data-save-blocked]').waitFor();
   await expect(page.locator('[data-backup]')).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+async function legacyPair(browser,context,backup=false) {
+  const seed = await browser.newContext();
+  let old, current;
+  try {
+    const p = await device(seed,{},'ru',true);
+    [old,current] = await p.evaluate(()=>{
+      sim.openCafe('kiosk');
+      return [220,170].map(price=>{
+        sim.setPrice('americano',price);
+        return JSON.stringify(city.serialize());
+      });
+    });
+  } finally { await seed.close(); }
+  const key = legacyKey+':ya-owner:user:A';
+  if (backup) await context.addInitScript(({key,old,origin})=>{
+    if (location.origin===origin) localStorage.setItem(key+':ya-before-reset',old);
+  },{key,old,origin});
+  const profile = await profiles(context,old,{save:lz.compressToBase64(current),savedAt:123});
+  await profile.page.locator('[data-legacy-owner]').waitFor();
+  return {...profile,old,current,key};
+}
+
+test('011 RC2-YA-01 warns before play, isolates old 220, keeps 170 and scopes acknowledgement',async({browser,context})=>{
+  const {page,old,ready,writes} = await legacyPair(browser,context);
+  await expect(page.locator('[data-backup]')).toHaveCount(0);
+  await expect(page.locator('[data-legacy-owner]')).not.toContainText('220');
+  expect(await page.evaluate(()=>!!window.sim)).toBe(false);
+  await page.locator('[data-separate-game]').click();
+  await ready();
+  expect((await snapshot(page))[2]).toBe(170);
+  await page.reload();
+  await ready();
+  expect(await page.evaluate(k=>localStorage.getItem(k),legacyKey)).toBe(old);
+  expect(writes).toEqual([]);
+  await page.evaluate(()=>localStorage.identity='B');
+  await page.reload();
+  await page.locator('[data-legacy-owner]').waitFor();
+  await expect(page.locator('[data-backup]')).toHaveCount(0);
+});
+
+test('011 verified profile backup restores after preserving current city, no automatic upload',async({browser,context})=>{
+  const {page,old,current,key,ready,writes} = await legacyPair(browser,context,true);
+  page.once('dialog',d=>d.accept());
+  await Promise.all([page.waitForEvent('framenavigated',f=>f===page.mainFrame()),page.locator('[data-backup]').click()]);
+  await ready();
+  expect((await snapshot(page))[2]).toBe(220);
+  expect(await page.evaluate(k=>localStorage.getItem(k+':ya-damaged:1'),key)).toBe(current);
+  expect(await page.evaluate(k=>localStorage.getItem(k),legacyKey)).toBe(old);
+  expect(writes).toEqual([]);
+});
+
+test('011 backup quota failure keeps both copies',async({browser,context})=>{
+  const {page,old,current,key,writes} = await legacyPair(browser,context,true);
+  await page.evaluate(()=>{
+    const set=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(k,v){
+      if(k.includes(':ya-damaged:'))throw new DOMException('Full','QuotaExceededError');
+      return set.call(this,k,v);
+    };
+  });
+  page.once('dialog',d=>d.accept());
+  await page.locator('[data-backup]').click();
+  await expect(page.locator('[data-backup]')).toContainText('Замена отменена');
+  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(current);
+  expect(await page.evaluate(k=>localStorage.getItem(k),legacyKey)).toBe(old);
+  expect(writes).toEqual([]);
+});
+
+test('011 owner change while notice open invalidates restoration',async({browser,context})=>{
+  const {page,current,key,writes} = await legacyPair(browser,context,true);
+  await page.evaluate(()=>localStorage.identity='B');
+  page.once('dialog',d=>d.accept());
+  await page.locator('[data-backup]').click();
+  await page.locator('[data-save-blocked]').waitFor();
+  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(current);
   expect(writes).toEqual([]);
 });

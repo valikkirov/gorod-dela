@@ -4,7 +4,7 @@ import { formatClock } from '../sim/clock';
 import { saveSlot } from './saveSlot';
 import { City } from '../sim/city';
 import { vkProgress } from './vkProgress';
-import { L } from '../sim/i18n';
+import { L, getLang } from '../sim/i18n';
 import type { YandexSaveSync } from './yandexSave';
 
 // City.restore accepts legacy single venues and may silently omit invalid secondary venues.
@@ -135,18 +135,22 @@ function backups(key: string, current: string | null) {
   return found;
 }
 
-function appendBackups(dialog: HTMLDialogElement, key: string, current: string | null, live?: () => string) {
+export function appendBackups(dialog: HTMLDialogElement, key: string, current: string | null, live?: () => string,
+  legacy?: { copies: Set<string>; current: () => Promise<boolean> }) {
   const slot = saveSlot(key);
   const atOpen = live?.();
   for (const [raw,label] of backups(key,current)) {
+    if (legacy && !legacy.copies.has(raw)) continue;
     const p = vkProgress(raw);
     const choice = document.createElement('button');
     choice.dataset.backup = '';
     choice.textContent = label + ' · ' + L('День') + ' ' + p.day + ', ' + formatClock(p.time) + ' · ' + formatMoney(p.cash);
+    if (legacy) choice.textContent = (getLang() === 'en' ? 'Restore · ' : 'Восстановить · ') + choice.textContent;
     choice.onclick = async () => {
       if (!confirm(L('Восстановить эту копию? Текущую игру сохраним отдельно.'))) return;
       choice.disabled = true;
       const ok = await slot.run(async () => {
+        if (legacy && !await legacy.current()) return false;
         if (slot.baseline !== current || !backups(key,current).has(raw) || live?.() !== atOpen) return false;
         if (!backupOriginal(slot,key,current)) return false;
         if (atOpen && atOpen !== current) slot.setItem(key + ':ya-before-restore:' + crypto.randomUUID(),atOpen);
