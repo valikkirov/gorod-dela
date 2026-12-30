@@ -72,6 +72,40 @@ for (const platform of ['Web','VK']) test.describe(platform + ' writer safety', 
     return {tab, writes};
   }
 
+  test('016 damaged close records never block the verified city, including full quarantine', async ({context}) => {
+    const {tab,writes} = await profile(context,'normal');
+    const page = await tab();
+    const records = await page.evaluate(k => {
+      const head = localStorage.getItem(k+':committed-v1');
+      const bad = JSON.stringify({revision:JSON.parse(head).revision,raw:'broken'});
+      localStorage.setItem(k+':closing:a','{"revision":');
+      localStorage.setItem(k+':closing:b',bad);
+      return {head,bad};
+    },key);
+    await page.addInitScript(k => {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(name,value) {
+        if (name===k+':invalid-close:b') throw new DOMException('Full','QuotaExceededError');
+        return set.call(this,name,value);
+      };
+    },key);
+    for (let i=0;i<2;i++) {
+      await page.reload();
+      await page.waitForFunction(()=>window.sim || document.querySelector('[data-save-blocked]'));
+      await expect(page.locator('[data-save-blocked]')).toHaveCount(0);
+      expect(await page.evaluate(k=>[
+        window.sim.cafe.item('americano').price,localStorage.getItem(k+':committed-v1'),
+        localStorage.getItem(k+':closing:a'),localStorage.getItem(k+':invalid-close:a'),
+        localStorage.getItem(k+':closing:b'),localStorage.getItem(k+':invalid-close:b')
+      ],key)).toEqual([170,records.head,null,'{"revision":',records.bad,null]);
+    }
+    await page.close();
+    const fresh = await tab();
+    expect(await fresh.evaluate(k=>[localStorage.getItem(k+':closing:b'),
+      localStorage.getItem(k+':invalid-close:b')],key)).toEqual([null,records.bad]);
+    expect(writes).toEqual([]);
+  });
+
   if (platform === 'VK') for (const abort of [true,false]) {
     test('014 price publication at IDB boundary · abort=' + abort, async ({context}) => {
       const {tab,writes} = await profile(context,'normal');

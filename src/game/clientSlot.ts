@@ -147,16 +147,31 @@ export class ClientSlot {
 
   private async recoverClose(c: Copy) {
     const proposals = new Map<string,string[]>();
+    const prefix = this.key + ':closing:';
     for (const k of this.store.keys?.() ?? []) {
-      if (!k.startsWith(this.key + ':closing:')) continue;
+      if (!k.startsWith(prefix)) continue;
       const value = this.store.getItem(k);
-      if (!value) continue;
-      const pending = JSON.parse(value);
+      if (value === null) continue;
+      let pending;
+      try {
+        pending = JSON.parse(value);
+        if (typeof pending?.revision !== 'string' || !pending.revision ||
+            typeof pending.raw !== 'string' || !restoreCity(pending.raw)) throw Error('Invalid close proposal');
+      } catch {
+        // A damaged proposal cannot invalidate the verified checkpoint.
+        // Keep the original if quarantine is full or either value changes.
+        const archive = this.key + ':invalid-close:' + k.slice(prefix.length);
+        try {
+          if (this.store.getItem(archive) === null) this.put(archive,value);
+          if (this.store.getItem(archive) === value && this.store.getItem(k) === value)
+            this.store.removeItem(k);
+        } catch { /* retry quarantine on the next launch */ }
+        continue;
+      }
       if (pending.revision !== c.revision) {
         this.store.removeItem(k);
         continue;
       }
-      if (typeof pending.raw !== 'string' || !restoreCity(pending.raw)) throw Error('Invalid close proposal');
       proposals.set(pending.raw,[...(proposals.get(pending.raw) ?? []),k]);
     }
     if (proposals.size === 1) {

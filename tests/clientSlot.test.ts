@@ -161,3 +161,66 @@ it('does not silently choose conflicting close proposals',async () => {
   b.stageClose(state(190));
   expect((await p.open()).baseline).toBe(old);
 });
+
+const draft = key + ':closing:rc004', archive = key + ':invalid-close:rc004';
+for (const bytes of ['{"revision":', 'null', '', '{}', '{"revision":"old","raw":"broken"}']) {
+  it('016 isolates an invalid close record without changing the city: ' + JSON.stringify(bytes), async () => {
+    const p = profile();
+    await p.open();
+    const base = p.values.get(head);
+    p.values.set(draft,bytes);
+    p.values.set(key + '-other:closing:rc004',bytes);
+    for (let i=0;i<2;i++) expect((await p.open()).baseline).toBe(old);
+    expect(p.values.get(head)).toBe(base);
+    expect(p.values.get(archive)).toBe(bytes);
+    expect(p.values.has(draft)).toBe(false);
+    expect(p.values.get(key + '-other:closing:rc004')).toBe(bytes);
+    expect(p.warn).not.toHaveBeenCalled();
+  });
+}
+
+for (const failure of ['full','dropped','collision','changed','remove']) {
+  it('016 preserves a damaged proposal on quarantine failure: ' + failure, async () => {
+    const p = profile();
+    await p.open();
+    const bytes = JSON.stringify({revision:JSON.parse(p.values.get(head)!).revision,raw:'broken'});
+    p.values.set(draft,bytes);
+    if (failure==='collision') p.values.set(archive,'earlier');
+    const set = p.store.setItem;
+    p.store.setItem = (k,v) => {
+      if (k===archive) {
+        if (failure==='full') throw Error('QuotaExceededError');
+        if (failure==='dropped') return;
+        if (failure==='changed') p.values.set(draft,'changed');
+      }
+      set(k,v);
+    };
+    if (failure==='remove') p.store.removeItem = () => {throw Error('blocked');};
+    for (let i=0;i<2;i++) expect((await p.open()).baseline).toBe(old);
+    expect(p.values.get(draft)).toBe(failure==='changed'?'changed':bytes);
+    if (failure==='collision') expect(p.values.get(archive)).toBe('earlier');
+    if (failure==='changed') expect(p.values.get(archive)).toBe(bytes);
+  });
+}
+
+it('016 recovers the only valid proposal alongside damaged records', async () => {
+  const p = profile(), slot = await p.open();
+  slot.stageClose(next);
+  p.values.set(draft,'null');
+  expect((await p.open()).baseline).toBe(next);
+  expect(p.values.get(archive)).toBe('null');
+});
+
+it('016 still blocks a damaged authoritative checkpoint before handling proposals', async () => {
+  const p = profile();
+  await p.open();
+  p.values.set(head,'broken');
+  p.values.set(draft,'null');
+  const slot = new ClientSlot(key,p.store,p.warn,async (_,work)=>work());
+  const start = vi.fn(()=>true);
+  expect(await slot.run(start)).toBe(false);
+  expect(start).not.toHaveBeenCalled();
+  expect(p.warn).toHaveBeenCalledOnce();
+  expect(p.values.get(head)).toBe('broken');
+  expect(p.values.get(draft)).toBe('null');
+});
